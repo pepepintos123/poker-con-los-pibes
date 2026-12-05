@@ -44,6 +44,12 @@ input{font:16px Archivo,sans-serif;min-height:44px;border-radius:10px;border:1px
 .inicio .box h2{font-size:20px;margin-bottom:6px}
 .inicio .big{width:100%;min-height:56px;font-size:18px}
 .inicio input{text-transform:uppercase;letter-spacing:.2em;font-weight:700;text-align:center;flex:1 1 140px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{flex:1}.tabs button.on{background:#f3efe4;color:#122019;border-color:#f3efe4}
+.campo{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;font-size:14px;color:var(--mut)}
+.campo input{flex:none;text-transform:none;letter-spacing:normal;text-align:left;font-weight:600}
+.campo input.pin{letter-spacing:.4em;text-align:center;font-size:22px}
+.ulist{list-style:none;padding:0;margin:8px 0 0;max-height:320px;overflow:auto}.ulist li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.ok{color:#7fe0a5}
 .err{color:#ff8a80;min-height:1.5em;margin-top:8px;font-size:15px}
 .share{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:#101c16;border:1px solid var(--line);border-radius:14px;padding:10px 14px}
 .share .code{font:400 24px "Archivo Black";letter-spacing:.12em}
@@ -53,9 +59,11 @@ input{font:16px Archivo,sans-serif;min-height:44px;border-radius:10px;border:1px
 <main id="inicio" class="inicio" hidden>
   <h1>Póker entre amigos</h1>
   <p>Caja de 5.000 · ciegas 100/200. Creá una sala y pasales el link.</p>
+  <div class="box" id="cuentaBox"><p class="note">Cargando tu cuenta…</p></div>
   <div class="box"><h2>Armar una mesa</h2><p style="margin-bottom:12px">Vos vas a ser el líder de la sala.</p><button class="btnMain big" id="bCrear">Crear sala</button></div>
   <div class="box"><h2>Ya tengo un código</h2><form id="fEntrar" class="row" style="margin-top:10px"><input id="cod" maxlength="4" placeholder="ABCD" autocomplete="off" aria-label="Código de sala"><button class="btnMain">Entrar</button></form></div>
   <div class="err" id="err"></div>
+  <div class="box" id="adminBox" hidden></div>
 </main>
 <div id="juego" hidden>
 <header class="wrap top">
@@ -219,6 +227,9 @@ let sala=(new URLSearchParams(location.search).get('sala')||'').toUpperCase().re
 
 /* identidad: un código guardado en el teléfono para recuperar el lugar si se corta */
 let token='';try{token=localStorage.getItem('pokerToken')||''}catch(e){}
+let sesion='';try{sesion=localStorage.getItem('pokerSesion')||''}catch(e){}
+let cuenta=null,cuentaCargada=false,tabCuenta='entrar',cambiandoPin=false,adminLista=null,adminMsg='';
+const guardarSesion=t=>{sesion=t||'';try{t?localStorage.setItem('pokerSesion',t):localStorage.removeItem('pokerSesion')}catch(e){}};
 if(token.length<16){const a=new Uint8Array(16);crypto.getRandomValues(a);token=[...a].map(b=>b.toString(16).padStart(2,'0')).join('');try{localStorage.setItem('pokerToken',token)}catch(e){}}
 
 function eval5(cs){
@@ -233,11 +244,45 @@ function miJuego(){const cs=[...myCards,...(S.comunidad||[]).filter(okCard)];if(
 
 const socket=io({transports:['websocket','polling']});
 function vista(){$('#inicio').hidden=!!sala;$('#juego').hidden=!sala}
-function irSala(c){sala=c;S=null;me=null;myCards=null;history.replaceState(null,'','?sala='+c);vista();render();socket.emit('hola',{token,sala})}
-socket.on('connect',()=>{$('#conn').style.display='none';if(sala)socket.emit('hola',{token,sala})});
+function irSala(c){sala=c;S=null;me=null;myCards=null;history.replaceState(null,'','?sala='+c);vista();render();socket.emit('hola',{token,sesion,sala})}
+socket.on('connect',()=>{$('#conn').style.display='none';
+  socket.emit('cuenta',{sesion},c=>{cuenta=c;cuentaCargada=true;if(!c&&sesion)guardarSesion('');renderCuenta();if(sala)socket.emit('hola',{token,sesion,sala})})});
 socket.on('noSala',d=>{sala='';history.replaceState(null,'',location.pathname);vista();$('#err').textContent='Esa sala no existe o ya se cerró. Revisá el código o creá una nueva.'});
-$('#bCrear').onclick=()=>{$('#bCrear').disabled=true;socket.emit('crear',{token},r=>{$('#bCrear').disabled=false;if(r&&r.sala)irSala(r.sala)})};
+$('#bCrear').onclick=()=>{$('#bCrear').disabled=true;socket.emit('crear',{token,sesion},r=>{$('#bCrear').disabled=false;if(r&&r.sala)irSala(r.sala)})};
 $('#fEntrar').onsubmit=e=>{e.preventDefault();const c=$('#cod').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==4){$('#err').textContent='El código tiene 4 letras o números.';return}$('#err').textContent='';irSala(c)};
+function renderCuenta(){
+  const b=$('#cuentaBox');if(!b)return;
+  if(!cuentaCargada){b.innerHTML='<p class="note">Cargando tu cuenta…</p>';return}
+  if(cuenta){
+    b.innerHTML=cambiandoPin?`<h2>Cambiar mi PIN</h2><form id="fPin"><label class="campo">PIN actual<input class="pin" id="pAct" inputmode="numeric" maxlength="4" autocomplete="current-password"></label>
+      <label class="campo">PIN nuevo<input class="pin" id="pNue" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
+      <div class="row"><button class="btnMain">Guardar</button><button type="button" id="bCanc">Cancelar</button></div><div class="err" id="eCta"></div></form>`
+    :`<h2>Hola, ${esc(cuenta.nombre)}</h2><p style="margin:4px 0 12px">Jugás con tu cuenta: tus resultados quedan guardados.</p>
+      <div class="row"><button class="small" id="bCambiar">Cambiar PIN</button><button class="small" id="bSalirCta">Salir de la cuenta</button></div>`;
+    if(cambiandoPin){$('#bCanc').onclick=()=>{cambiandoPin=false;renderCuenta()};
+      $('#fPin').onsubmit=e=>{e.preventDefault();socket.emit('cambiarPin',{sesion,actual:$('#pAct').value,nuevo:$('#pNue').value},r=>{if(r.error){$('#eCta').textContent=r.error;return}guardarSesion(r.sesion);cambiandoPin=false;renderCuenta()})}}
+    else{$('#bCambiar').onclick=()=>{cambiandoPin=true;renderCuenta()};
+      $('#bSalirCta').onclick=()=>{socket.emit('salirCuenta',{sesion});guardarSesion('');cuenta=null;adminLista=null;renderCuenta()}}
+    renderAdmin();return}
+  b.innerHTML=`<div class="tabs"><button class="small ${tabCuenta==='entrar'?'on':''}" data-tab="entrar">Entrar</button><button class="small ${tabCuenta==='crear'?'on':''}" data-tab="crear">Crear cuenta</button></div>
+    <form id="fCta"><label class="campo">Usuario<input id="cUsr" maxlength="16" autocomplete="username" autocapitalize="none" placeholder="Ej: nacho"></label>
+    <label class="campo">PIN de 4 números<input class="pin" id="cPin" inputmode="numeric" maxlength="4" autocomplete="${tabCuenta==='crear'?'new-password':'current-password'}"></label>
+    <button class="btnMain big">${tabCuenta==='crear'?'Crear mi cuenta':'Entrar'}</button><div class="err" id="eCta"></div></form>
+    <p class="note" style="margin-top:10px">Con cuenta se guarda cuánto ganaste o perdiste. Si no, podés jugar igual como invitado.</p>`;
+  b.querySelectorAll('[data-tab]').forEach(x=>x.onclick=()=>{tabCuenta=x.dataset.tab;renderCuenta()});
+  $('#fCta').onsubmit=e=>{e.preventDefault();const usuario=$('#cUsr').value.trim(),pin=$('#cPin').value.trim();
+    if(!usuario||!/^\d{4}$/.test(pin)){$('#eCta').textContent='Completá el usuario y un PIN de 4 números.';return}
+    socket.emit(tabCuenta==='crear'?'registrar':'login',{usuario,pin},r=>{if(r.error){$('#eCta').textContent=r.error;return}
+      guardarSesion(r.sesion);cuenta=r.cuenta;renderCuenta()})};
+  $('#adminBox').hidden=true;
+}
+function renderAdmin(){
+  const b=$('#adminBox');b.hidden=!(cuenta&&cuenta.admin);if(b.hidden)return;
+  if(!adminLista){b.innerHTML='<h2>Admin</h2><p>Cargando usuarios…</p>';socket.emit('adminUsuarios',{sesion},r=>{adminLista=r.usuarios||[];renderAdmin()});return}
+  b.innerHTML=`<h2>Admin · resetear PINs</h2><p class="note">Si alguien se olvidó el PIN, tocá Resetear y pasale el número nuevo.</p>${adminMsg?`<p class="ok">${esc(adminMsg)}</p>`:''}
+    <ul class="ulist">${adminLista.map(u=>`<li><span>${esc(u.nombre)}</span><button class="small" data-reset="${Number(u.id)}" data-n="${esc(u.nombre)}">Resetear PIN</button></li>`).join('')||'<li>Todavía no hay cuentas.</li>'}</ul>`;
+  b.querySelectorAll('[data-reset]').forEach(x=>x.onclick=()=>socket.emit('adminResetPin',{sesion,id:+x.dataset.reset},r=>{adminMsg=r.pin?`Nuevo PIN de ${x.dataset.n}: ${r.pin}`:(r.error||'');renderAdmin()}));
+}
 vista();
 socket.on('disconnect',()=>{$('#conn').style.display='block'});
 socket.on('connect_error',()=>{$('#conn').style.display='block'});
@@ -353,8 +398,11 @@ function renderSeatPanel(){
   if(!S||!me){p.innerHTML='<h2>Tu lugar</h2><p>Conectando con la mesa…</p>';return}
   const j=(S.jugadores||{})[me.pid]||{},a=S.asientos[sIdx(me.pid)];
   let saved='';try{saved=localStorage.getItem('apodo')||''}catch(e){}
+  if(!a&&!j.sentado&&cuenta){
+    p.innerHTML=`<h2>Tu lugar</h2><p>Arrancás con una caja de ${fmt(S.caja)}.</p><div class="row"><button class="btnMain" id="bSitC">Sentarme como ${esc(cuenta.nombre)}</button></div>`;
+    $('#bSitC').onclick=()=>socket.emit('sentarse',{});return}
   if(!a&&!j.sentado){
-    p.innerHTML=`<h2>Tu lugar</h2><p>Escribí tu nombre y tocá <b>Sentarme</b>. Arrancás con una caja de ${fmt(S.caja)}.</p>
+    p.innerHTML=`<h2>Tu lugar</h2><p>Escribí tu nombre y tocá <b>Sentarme</b> (jugás como invitado: tus resultados no se guardan). Arrancás con una caja de ${fmt(S.caja)}.</p>
     <form id="fSit" class="row"><input id="apodo" maxlength="18" placeholder="Tu nombre" value="${esc(j.apodo||saved)}" style="flex:1 1 160px" autocomplete="nickname"><button class="btnMain">Sentarme</button></form>`;
     $('#fSit').onsubmit=e=>{e.preventDefault();const v=$('#apodo').value.trim();if(!v){flash('Poné tu nombre para sentarte.');return}
       try{localStorage.setItem('apodo',v)}catch(e){}socket.emit('sentarse',{apodo:v})};return}
@@ -373,7 +421,7 @@ function renderCuentas(){
   if(!ids.length){$('#cuentas').innerHTML='<tr><td colspan="4" class="note">Todavía no se sentó nadie.</td></tr>';return}
   let tot=0;
   const rows=ids.map(id=>{const a=s.asientos[sIdx(id)],x=c[id];const f=(a?a.fichas+(s.fase==='apuestas'?a.total:0):0)+(x.guard||0)+(x.pend||0)*s.caja;const caj=(x.cajas||0)+(x.pend||0);const net=f-caj*s.caja;tot+=net;return{id,f,caj,net}}).sort((a,b)=>b.net-a.net);
-  $('#cuentas').innerHTML=rows.map(r=>`<tr><td>${esc(nom(r.id))}</td><td class="r num">${r.caj}</td><td class="r num">${fmt(r.f)}</td><td class="r num ${r.net>0?'pos':r.net<0?'neg':''}">${r.net>0?'+':''}${fmt(r.net)}</td></tr>`).join('')+`<tr><td class="note">Control (tiene que dar 0)</td><td></td><td></td><td class="r num note">${fmt(tot)}</td></tr>`;
+  $('#cuentas').innerHTML=rows.map(r=>`<tr><td>${esc(nom(r.id))}${(S.jugadores||{})[r.id]?.invitado?' <span class="note">(invitado)</span>':''}</td><td class="r num">${r.caj}</td><td class="r num">${fmt(r.f)}</td><td class="r num ${r.net>0?'pos':r.net<0?'neg':''}">${r.net>0?'+':''}${fmt(r.net)}</td></tr>`).join('')+`<tr><td class="note">Control (tiene que dar 0)</td><td></td><td></td><td class="r num note">${fmt(tot)}</td></tr>`;
 }
 function renderLog(){const l=(S.log||[]).slice().reverse();$('#log').innerHTML=l.length?l.map(t=>`<li>${esc(t)}</li>`).join(''):'<li>Sin jugadas todavía.</li>'}
 function renderHost(){

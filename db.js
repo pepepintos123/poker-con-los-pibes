@@ -1,0 +1,123 @@
+// Guardado permanente: cuentas, sesiones y mesas en juego.
+// Con DATABASE_URL (Neon) usa Postgres; sin eso, un archivo local (se borra si el servidor se reinicia).
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const URL = process.env.DATABASE_URL || '';
+let pool = null;
+
+/* ---------- archivo local (para probar o mientras no hay Neon) ---------- */
+const ARCHIVO = path.join(__dirname, 'datos.json');
+let mem = { usuarios: [], sesiones: {}, mesas: {}, sig: 1 };
+let tArch = null;
+const persistir = () => { clearTimeout(tArch); tArch = setTimeout(() => fs.writeFile(ARCHIVO, JSON.stringify(mem), () => {}), 300); };
+
+async function init() {
+  if (URL) {
+    const { Pool } = require('pg');
+    const local = /localhost|127\.0\.0\.1/.test(URL);
+    pool = new Pool({ connectionString: URL, ssl: local ? false : { rejectUnauthorized: false }, max: 5 });
+    await pool.query(`
+      create table if not exists usuarios (
+        id serial primary key,
+        usuario text unique not null,
+        nombre text not null,
+        pin_hash text not null,
+        creado timestamptz default now()
+      );
+      create table if not exists sesiones (
+        token text primary key,
+        usuario_id int references usuarios(id) on delete cascade,
+        creado timestamptz default now()
+      );
+      create table if not exists mesas (
+        codigo text primary key,
+        datos jsonb not null,
+        actualizado timestamptz default now()
+      );`);
+    console.log('Base de datos: Postgres');
+  } else {
+    try { mem = { ...mem, ...JSON.parse(fs.readFileSync(ARCHIVO, 'utf8')) }; } catch (e) { /* vacío */ }
+    console.log('Base de datos: archivo local (configurá DATABASE_URL para que no se borre)');
+  }
+}
+
+/* ---------- PIN ---------- */
+function hashPin(pin) {
+  const sal = crypto.randomBytes(16).toString('hex');
+  return sal + ':' + crypto.scryptSync(String(pin), sal, 32).toString('hex');
+}
+function pinOk(pin, guardado) {
+  const [sal, h] = String(guardado).split(':');
+  if (!sal || !h) return false;
+  const a = Buffer.from(h, 'hex'), b = crypto.scryptSync(String(pin), sal, 32);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+/* ---------- usuarios ---------- */
+const fila = r => r && { id: r.id, usuario: r.usuario, nombre: r.nombre, pin_hash: r.pin_hash };
+async function crearUsuario(usuario, nombre, pin) {
+  const h = hashPin(pin);
+  if (pool) {
+    const r = await pool.query('insert into usuarios (usuario, nombre, pin_hash) values ($1,$2,$3) on conflict (usuario) do nothing returning *', [usuario, nombre, h]);
+    return fila(r.rows[0]) || null;
+  }
+  if (mem.usuarios.some(u => u.usuario === usuario)) return null;
+  const u = { id: mem.sig++, usuario, nombre, pin_hash: h }; mem.usuarios.push(u); persistir(); return u;
+}
+async function usuarioPorNombre(usuario) {
+  if (pool) return fila((await pool.query('select * from usuarios where usuario=$1', [usuario])).rows[0]) || null;
+  return mem.usuarios.find(u => u.usuario === usuario) || null;
+}
+async function listarUsuarios() {
+  if (pool) return (await pool.query('select id, usuario, nombre from usuarios order by usuario')).rows;
+  return mem.usuarios.map(({ id, usuario, nombre }) => ({ id, usuario, nombre })).sort((a, b) => a.usuario.localeCompare(b.usuario));
+}
+async function setPin(id, pin) {
+  const h = hashPin(pin);
+  if (pool) { await pool.query('update usuarios set pin_hash=$1 where id=$2', [h, id]); await pool.query('delete from sesiones where usuario_id=$1', [id]); return; }
+  const u = mem.usuarios.find(x => x.id === id); if (u) u.pin_hash = h;
+  for (const [t, uid] of Object.entries(mem.sesiones)) if (uid === id) delete mem.sesiones[t];
+  persistir();
+}
+
+/* ---------- sesiones (el celu queda logueado) ---------- */
+async function crearSesion(usuarioId) {
+  const t = crypto.randomBytes(24).toString('hex');
+  if (pool) await pool.query('insert into sesiones (token, usuario_id) values ($1,$2)', [t, usuarioId]);
+  else { mem.sesiones[t] = usuarioId; persistir(); }
+  return t;
+}
+async function usuarioPorSesion(t) {
+  if (!t || t.length < 20) return null;
+  if (pool) return fila((await pool.query('select u.* from sesiones s join usuarios u on u.id=s.usuario_id where s.token=$1', [t])).rows[0]) || null;
+  const id = mem.sesiones[t]; return mem.usuarios.find(u => u.id === id) || null;
+}
+async function borrarSesion(t) {
+  if (pool) await pool.query('delete from sesiones where token=$1', [t]);
+  else { delete mem.sesiones[t]; persistir(); }
+}
+
+/* ---------- mesas en juego (para recuperarlas si el servidor se reinicia) ---------- */
+async function guardarMesas(mesas) { // { codigo: datos }
+  if (pool) {
+    for (const [c, d] of Object.entries(mesas))
+      await pool.query('insert into mesas (codigo, datos, actualizado) values ($1,$2,now()) on conflict (codigo) do update set datos=excluded.datos, actualizado=now()', [c, d]);
+    return;
+  }
+  Object.assign(mem.mesas, mesas); persistir();
+}
+async function borrarMesa(c) {
+  if (pool) await pool.query('delete from mesas where codigo=$1', [c]);
+  else { delete mem.mesas[c]; persistir(); }
+}
+async function cargarMesas(horas) {
+  if (pool) {
+    const r = await pool.query(`select codigo, datos from mesas where actualizado > now() - ($1 || ' hours')::interval`, [String(horas)]);
+    return Object.fromEntries(r.rows.map(x => [x.codigo, x.datos]));
+  }
+  return { ...mem.mesas };
+}
+
+module.exports = { init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };

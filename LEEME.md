@@ -24,3 +24,14 @@ sacar a alguien, darle el mando a otro y reiniciar la mesa.
 
 ## Probar en tu compu
 `npm install` y después `npm start`, y abrí http://localhost:3000
+
+
+## Cuentas y base de datos (Neon)
+Para que las cuentas, los PINs y las mesas no se borren cuando Render reinicia el servidor,
+la página guarda todo en una base Postgres gratis de Neon.
+
+En Render → tu servicio → Environment, agregá:
+- `DATABASE_URL`: la "connection string" que te da Neon (empieza con `postgresql://`).
+- `ADMIN_USUARIO`: tu usuario de la página (por ejemplo `nacho`). Ese usuario puede resetear PINs.
+
+Sin `DATABASE_URL` la página funciona igual, pero las cuentas se borran cada vez que el servidor se duerme.

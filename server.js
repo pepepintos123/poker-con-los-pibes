@@ -4,7 +4,7 @@
 const express = require('express');
 const http = require('http');
 const path = require('path');
-const fs = require('fs');
+const db = require('./db');
 const crypto = require('crypto');
 const { Server } = require('socket.io');
 
@@ -12,7 +12,7 @@ const PORT = process.env.PORT || 3000;
 const CAJA = 5000, PAUSA = 9000, MAXSEATS = 9;
 const UMBRAL_CAJA = 1000; // se puede comprar caja con esta cantidad de fichas o menos // PAUSA: tiempo para ver las cartas antes de la próxima mano
 const SALA_VIEJA = 1000 * 60 * 60 * 18; // se borran salas sin uso por 18 horas
-const DATA = path.join(__dirname, 'mesas.json');
+const ADMIN = String(process.env.ADMIN_USUARIO || '').toLowerCase(); // tu usuario: puede resetear PINs
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 const app = express();
@@ -61,6 +61,7 @@ const salas = {}; // code -> sala
 
 function crearSala(code, guardado) {
   let s = (guardado && guardado.s) || nuevaMesa();
+  const guardar = () => guardarSala(code);
   let Q = (guardado && guardado.Q) || { mazo: [], cartas: {}, mano: 0 }; // secreto
   const players = (guardado && guardado.players) || {};                 // pid -> {pid, token, apodo, sentado}
   let liderToken = (guardado && guardado.liderToken) || '';
@@ -180,7 +181,7 @@ function crearSala(code, guardado) {
 
   function publico() {
     const jug = {};
-    for (const p of Object.values(players)) jug[p.pid] = { apodo: p.apodo, sentado: !!p.sentado, online: online(p.pid) };
+    for (const p of Object.values(players)) jug[p.pid] = { apodo: p.apodo, sentado: !!p.sentado, online: online(p.pid), invitado: !p.usuarioId };
     return { ...s, sala: code, jugadores: jug, umbral: UMBRAL_CAJA };
   }
   const cartasDe = pid => Q.mano === s.mano && Q.cartas[pid] ? { mano: s.mano, cartas: Q.cartas[pid] } : null;
@@ -198,9 +199,10 @@ function crearSala(code, guardado) {
     get vacia() { return !Object.values(sockets).some(x => x.size); },
     datos: () => ({ s, Q, players, liderToken, ultimo }),
     setLider(tok) { liderToken = tok; },
-    entrar(so, tok) {
+    entrar(so, tok, user) {
       let p = Object.values(players).find(x => x.token === tok);
       if (!p) { const pid = crypto.randomBytes(6).toString('hex'); p = players[pid] = { pid, token: tok, apodo: '', sentado: false }; }
+      if (user) { p.usuarioId = user.id; p.apodo = user.nombre; }
       if (!s.lider && tok === liderToken) s.lider = p.pid;
       so.data.pid = p.pid; so.data.sala = code;
       (sockets[p.pid] = sockets[p.pid] || new Set()).add(so);
@@ -209,7 +211,7 @@ function crearSala(code, guardado) {
       ultimo = Date.now(); emitir(); guardar();
     },
     salir(so) { const pid = so.data.pid; if (sockets[pid]) sockets[pid].delete(so); emitir(); },
-    sentarse(pid, apodo) { const p = players[pid]; if (!p || !apodo) return; p.apodo = apodo; p.sentado = true; tick(); },
+    sentarse(pid, apodo) { const p = players[pid]; if (!p) return; if (!p.usuarioId) { if (!apodo) return; p.apodo = apodo; } p.sentado = true; tick(); },
     levantarse(pid) { const p = players[pid]; if (!p) return; p.sentado = false; tick(); },
     accion(pid, d) { if (aplicar(pid, String(d.tipo), d.monto)) tick(); },
     // Se compra caja con 1.000 fichas o menos, de a una, y entra en la próxima mano.
@@ -254,20 +256,18 @@ function crearSala(code, guardado) {
   };
 }
 
-/* ---------- guardado ---------- */
-let tSave = null;
-function guardar() {
-  clearTimeout(tSave);
-  tSave = setTimeout(() => {
-    const out = {}; for (const [c, sa] of Object.entries(salas)) out[c] = sa.datos();
-    fs.writeFile(DATA, JSON.stringify(out), () => {});
-  }, 500);
+/* ---------- guardado (en la base, para recuperar mesas si el servidor se reinicia) ---------- */
+const sucias = new Set(); let tSave = null;
+function guardarSala(code) {
+  sucias.add(code); clearTimeout(tSave);
+  tSave = setTimeout(async () => {
+    const out = {}; for (const c of sucias) if (salas[c]) out[c] = salas[c].datos(); sucias.clear();
+    try { await db.guardarMesas(out); } catch (e) { console.error('No se pudo guardar la mesa', e.message); }
+  }, 800);
 }
-try { const d = JSON.parse(fs.readFileSync(DATA, 'utf8')); for (const [c, g] of Object.entries(d)) salas[c] = crearSala(c, g); } catch (e) { /* sin salas guardadas */ }
 setInterval(() => { // limpiar salas abandonadas
-  const now = Date.now(); let cambio = false;
-  for (const [c, sa] of Object.entries(salas)) if (sa.vacia && now - sa.ultimo > SALA_VIEJA) { delete salas[c]; cambio = true; }
-  if (cambio) guardar();
+  const now = Date.now();
+  for (const [c, sa] of Object.entries(salas)) if (sa.vacia && now - sa.ultimo > SALA_VIEJA) { delete salas[c]; db.borrarMesa(c).catch(() => {}); }
 }, 1000 * 60 * 30);
 
 function codigoNuevo() {
@@ -277,18 +277,69 @@ function codigoNuevo() {
 /* ---------- conexiones ---------- */
 const limpio = (t, n) => String(t || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
 const codigo = c => limpio(c, 8).toUpperCase().replace(/[^A-Z0-9]/g, '');
+const esAdmin = u => !!(u && ADMIN && u.usuario === ADMIN);
+const pubCuenta = u => u && { usuario: u.usuario, nombre: u.nombre, admin: esAdmin(u) };
+const intentos = {}; // usuario -> {n, hasta}: frena a quien prueba PINs al azar
+async function ident(d) {
+  const user = await db.usuarioPorSesion(limpio(d && d.sesion, 64)).catch(() => null);
+  return { user, tok: user ? 'u' + user.id : limpio(d && d.token, 64) };
+}
+const ack = f => (typeof f === 'function' ? f : () => {});
+
 io.on('connection', so => {
   const sala = () => salas[so.data.sala];
-  so.on('crear', (d, ack) => {
-    const tok = limpio(d && d.token, 64); if (tok.length < 16 || typeof ack !== 'function') return;
-    const c = codigoNuevo(); salas[c] = crearSala(c); salas[c].setLider(tok); guardar(); ack({ sala: c });
+
+  /* cuentas */
+  so.on('cuenta', async (d, cb) => { const { user } = await ident(d); ack(cb)(pubCuenta(user)); });
+  so.on('registrar', async (d, cb) => {
+    cb = ack(cb); const nombre = limpio(d && d.usuario, 16), usuario = nombre.toLowerCase(), pin = String(d && d.pin || '');
+    if (!/^[a-z0-9_.ñáéíóú]{3,16}$/.test(usuario)) return cb({ error: 'El usuario tiene que tener entre 3 y 16 letras o números, sin espacios.' });
+    if (!/^\d{4}$/.test(pin)) return cb({ error: 'El PIN tiene que ser de 4 números.' });
+    try {
+      const u = await db.crearUsuario(usuario, nombre, pin);
+      if (!u) return cb({ error: 'Ese usuario ya existe. Probá con otro.' });
+      cb({ sesion: await db.crearSesion(u.id), cuenta: pubCuenta(u) });
+    } catch (e) { cb({ error: 'No se pudo crear la cuenta. Probá de nuevo en un rato.' }); }
   });
-  so.on('hola', d => {
-    const tok = limpio(d && d.token, 64), c = codigo(d && d.sala);
-    if (tok.length < 16) return;
+  so.on('login', async (d, cb) => {
+    cb = ack(cb); const usuario = limpio(d && d.usuario, 16).toLowerCase(), pin = String(d && d.pin || '');
+    const it = intentos[usuario] || (intentos[usuario] = { n: 0, hasta: 0 });
+    if (it.hasta > Date.now()) return cb({ error: 'Muchos intentos. Esperá unos minutos o pedile al admin que te resetee el PIN.' });
+    try {
+      const u = await db.usuarioPorNombre(usuario);
+      if (!u || !db.pinOk(pin, u.pin_hash)) {
+        if (++it.n >= 5) { it.n = 0; it.hasta = Date.now() + 10 * 60 * 1000; }
+        return cb({ error: 'Usuario o PIN incorrecto.' });
+      }
+      it.n = 0; cb({ sesion: await db.crearSesion(u.id), cuenta: pubCuenta(u) });
+    } catch (e) { cb({ error: 'No se pudo entrar. Probá de nuevo en un rato.' }); }
+  });
+  so.on('salirCuenta', async d => { try { await db.borrarSesion(limpio(d && d.sesion, 64)); } catch (e) { /* nada */ } });
+  so.on('cambiarPin', async (d, cb) => {
+    cb = ack(cb); const { user } = await ident(d);
+    if (!user) return cb({ error: 'Tenés que entrar a tu cuenta.' });
+    if (!db.pinOk(String(d.actual || ''), user.pin_hash)) return cb({ error: 'El PIN actual no es correcto.' });
+    if (!/^\d{4}$/.test(String(d.nuevo || ''))) return cb({ error: 'El PIN nuevo tiene que ser de 4 números.' });
+    await db.setPin(user.id, String(d.nuevo)); cb({ sesion: await db.crearSesion(user.id) });
+  });
+  so.on('adminUsuarios', async (d, cb) => { const { user } = await ident(d); if (!esAdmin(user)) return ack(cb)({ error: 'No sos admin.' }); ack(cb)({ usuarios: await db.listarUsuarios() }); });
+  so.on('adminResetPin', async (d, cb) => {
+    cb = ack(cb); const { user } = await ident(d); if (!esAdmin(user)) return cb({ error: 'No sos admin.' });
+    const pin = String(crypto.randomInt(10000)).padStart(4, '0');
+    await db.setPin(Number(d.id), pin); cb({ pin });
+  });
+
+  /* salas */
+  so.on('crear', async (d, cb) => {
+    const { tok, user } = await ident(d); if ((!user && tok.length < 16) || typeof cb !== 'function') return;
+    const c = codigoNuevo(); salas[c] = crearSala(c); salas[c].setLider(tok); guardarSala(c); cb({ sala: c });
+  });
+  so.on('hola', async d => {
+    const { tok, user } = await ident(d), c = codigo(d && d.sala);
+    if (!user && tok.length < 16) return;
     if (!salas[c]) { so.emit('noSala', { sala: c }); return; }
     if (so.data.sala && so.data.sala !== c && salas[so.data.sala]) salas[so.data.sala].salir(so);
-    salas[c].entrar(so, tok);
+    salas[c].entrar(so, tok, user);
   });
   so.on('sentarse', d => { const sa = sala(); if (sa) sa.sentarse(so.data.pid, limpio(d && d.apodo, 18)); });
   so.on('levantarse', () => { const sa = sala(); if (sa) sa.levantarse(so.data.pid); });
@@ -298,4 +349,9 @@ io.on('connection', so => {
   so.on('disconnect', () => { const sa = sala(); if (sa) sa.salir(so); });
 });
 
-server.listen(PORT, () => console.log(`Mesas abiertas en el puerto ${PORT}`));
+(async () => {
+  await db.init();
+  try { const m = await db.cargarMesas(18); for (const [c, g] of Object.entries(m)) salas[c] = crearSala(c, g); console.log(`Mesas recuperadas: ${Object.keys(m).length}`); }
+  catch (e) { console.error('No se pudieron recuperar las mesas', e.message); }
+  server.listen(PORT, () => console.log(`Mesas abiertas en el puerto ${PORT}`));
+})();
