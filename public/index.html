@@ -81,8 +81,21 @@ input{font:16px Archivo,sans-serif;min-height:44px;border-radius:10px;border:1px
 .card b{font:400 19px "Archivo Black",sans-serif}.card span{font-size:20px}
 .card.red{color:#c8261c}
 .card.back{background:repeating-linear-gradient(45deg,#b8322a 0 5px,#9b241d 5px 10px);border:3px solid var(--card)}
-.card.deal{animation:deal .35s ease-out}
-@keyframes deal{from{transform:translateY(-14px) scale(.9);opacity:0}}
+.card{position:relative}
+/* reparto: la carta sale del mazo en el centro y vuela hasta el jugador */
+.card.dealIn{animation:dealIn .5s cubic-bezier(.2,.75,.3,1) var(--d,0ms) both}
+@keyframes dealIn{0%{transform:translate(var(--dx,0),var(--dy,0)) rotate(-160deg) scale(.55);opacity:0}12%{opacity:1}100%{transform:none;opacity:1}}
+/* vuelta: se ve el dorso y gira hasta mostrar la cara */
+.card.flipIn{animation:flipIn .6s ease-out var(--d,0ms) both}
+.card.flipIn::after{content:"";position:absolute;inset:0;border-radius:inherit;background:repeating-linear-gradient(45deg,#b8322a 0 5px,#9b241d 5px 10px);box-shadow:inset 0 0 0 3px var(--card);animation:backOff .6s linear var(--d,0ms) both}
+@keyframes flipIn{0%{transform:translateY(-22px) scaleX(1);opacity:0}18%{transform:translateY(-10px) scaleX(1);opacity:1}50%{transform:translateY(-4px) scaleX(0)}100%{transform:none;opacity:1}}
+/* showdown: el dorso queda a la vista hasta que le toca girar */
+.card.revealIn{animation:revealIn .6s ease-in-out var(--d,0ms) both}
+.card.revealIn::after{content:"";position:absolute;inset:0;border-radius:inherit;background:repeating-linear-gradient(45deg,#b8322a 0 5px,#9b241d 5px 10px);box-shadow:inset 0 0 0 3px var(--card);animation:backOff .6s linear var(--d,0ms) both}
+@keyframes revealIn{0%{transform:scaleX(1)}50%{transform:scaleX(0)}100%{transform:none}}
+@keyframes backOff{0%,49%{opacity:1}50%,100%{opacity:0}}
+.seat.win .plate{animation:winPulse 1.2s ease-in-out 2}
+@keyframes winPulse{50%{transform:scale(1.07)}}
 .seat{position:absolute;transform:translate(-50%,-50%);width:118px;text-align:center;z-index:2}
 .seat .hc{display:flex;justify-content:center;gap:3px;height:46px;margin-bottom:-8px}
 .seat .hc .card{width:33px;height:46px}.seat .hc .card b{font-size:14px}.seat .hc .card span{font-size:15px}
@@ -178,6 +191,29 @@ const fmt=n=>Math.round(Number(n)||0).toLocaleString('es-AR');
 const RANKS='23456789TJQKA',SUITS={s:'♠',h:'♥',d:'♦',c:'♣'};
 const NOMBRES=['Carta alta','Par','Doble par','Trío','Escalera','Color','Full','Póker','Escalera de color'];
 let S=null,me=null,myCards=null,myCardsMano=-1,sentV=-1,confirmReset=false;
+/* animaciones: guardo cuándo empezó cada una para que no se corten si la mesa se redibuja */
+const DEAL_GAP=170,DEAL_DUR=500,FLIP_GAP=320,FLIP_DUR=600;
+const anim={mano:null,dealT:-1e9,board:[],ver:{}};
+const nowMs=()=>performance.now();
+function animSync(s){
+  const t=nowMs(),primera=anim.mano===null;
+  if(s.mano!==anim.mano){anim.mano=s.mano;anim.board=[];anim.ver={};anim.dealT=!primera&&s.fase==='apuestas'?t:-1e9}
+  const com=(s.comunidad||[]).filter(okCard),nuevas=com.length-anim.board.length;
+  // las cartas del medio esperan a que termine el reparto
+  const base=Math.max(t,anim.dealT+dealTotal(s));
+  for(let i=anim.board.length;i<com.length;i++)anim.board[i]=primera?-1e9:base+(i-(com.length-nuevas))*FLIP_GAP;
+  // en el showdown las cartas de los jugadores se dan vuelta después de las del medio
+  const tras=Math.max(t,...anim.board.map(x=>x+FLIP_DUR));
+  let k=0;for(const a of s.asientos)if(a.ver&&a.ver.length&&anim.ver[a.id]===undefined){anim.ver[a.id]=primera?-1e9:tras+k*FLIP_GAP*1.4;k++}
+}
+function ordenReparto(s){
+  const n=s.asientos.length,bi=s.asientos.findIndex(a=>a.id===s.botonId),out={};let k=0;
+  for(let i=1;i<=n;i++){const a=s.asientos[((bi+i)%n+n)%n];if(a&&a.estado!=='afuera')out[a.id]=k++}
+  out._n=k;return out;
+}
+const dealTotal=s=>{const o=ordenReparto(s);return o._n?(2*o._n-1)*DEAL_GAP+DEAL_DUR:0};
+// devuelve la clase y el retraso (negativo si ya arrancó) mientras la animación siga viva
+function animAttr(start,dur,cls,extra=''){const el=nowMs()-start;if(el>=dur)return extra?` style="${extra}"`:'';return ` data-a="${cls}" style="--d:${Math.round(-el)}ms;${extra}"`}
 let sala=(new URLSearchParams(location.search).get('sala')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);
 
 /* identidad: un código guardado en el teléfono para recuperar el lugar si se corta */
@@ -216,13 +252,21 @@ const okCard=c=>typeof c==='string'&&/^[2-9TJQKA][shdc]$/.test(c);
 const nom=id=>(S&&S.jugadores&&S.jugadores[id]&&S.jugadores[id].apodo)||'Alguien';
 const sIdx=id=>S?S.asientos.findIndex(a=>a.id===id):-1;
 const potOf=()=>S.asientos.reduce((t,a)=>t+(a.total||0),0);
-function card(c){if(!okCard(c))return'<i class="card back"></i>';const red=c[1]==='h'||c[1]==='d';return`<i class="card ${red?'red':''}"><b>${c[0]==='T'?'10':c[0]}</b><span>${SUITS[c[1]]}</span></i>`}
+function card(c,at=''){
+  const m=at.match(/data-a="(\w+)"/),cls=m?' '+m[1]:'';
+  if(!okCard(c))return`<i class="card back${cls}"${at}></i>`;const red=c[1]==='h'||c[1]==='d';
+  return`<i class="card${red?' red':''}${cls}"${at}><b>${c[0]==='T'?'10':c[0]}</b><span>${SUITS[c[1]]}</span></i>`}
 
 function render(){
   const s=S;
   $('#tBl').textContent=s?`${fmt(s.sb)}/${fmt(s.bb)}`+(s.prox?` → ${fmt(s.prox.sb)}/${fmt(s.prox.bb)}`:''):'100/200';
   $('#tMano').textContent=s&&s.mano?'#'+s.mano:'—';
   if(!s){renderDock();renderSeatPanel();return}
+  animSync(s);
+  const finAnim=Math.max(0,...Object.values(anim.ver).map(v=>v+FLIP_DUR+300),...anim.board.map(v=>v+FLIP_DUR+150));
+  const suspenso=s.fase==='fin'&&nowMs()<finAnim;
+  if(suspenso){clearTimeout(render._t);render._t=setTimeout(render,finAnim-nowMs()+30)}
+  const orden=ordenReparto(s),tb=$('#table'),TW=tb.clientWidth,TH=tb.clientHeight;
   const n=s.asientos.length,mi=me?sIdx(me.pid):-1,narrow=innerWidth<600,rx=narrow?41:43,ry=narrow?43:41;
   const winners=new Set((s.resultado||[]).map(r=>r.id));let html='';
   for(let k=0;k<n;k++){
@@ -230,18 +274,21 @@ function render(){
     const x=50+rx*Math.cos(ang),y=50+ry*Math.sin(ang),bx=50+(rx-17)*Math.cos(ang),by=50+(ry-17)*Math.sin(ang);
     const isMe=me&&a.id===me.pid,inHand=a.estado==='activo'||a.estado==='allin',j=(s.jugadores||{})[a.id]||{};
     let cards='';
-    if(a.ver&&a.ver.length)cards=a.ver.map(card).join('');
-    else if(isMe&&myCards&&myCardsMano===s.mano&&a.estado!=='afuera')cards=myCards.map(card).join('');
-    else if(inHand)cards=card(null)+card(null);
-    const cls=['seat',s.turno===a.id?'turn':'',a.estado==='fold'?'fold':'',a.estado==='afuera'&&s.fase==='apuestas'?'out':'',s.fase==='fin'&&winners.has(a.id)?'win':'',j.online===false?'off':''].join(' ');
-    html+=`<div class="${cls}" style="left:${x}%;top:${y}%"><div class="hc">${cards}</div><div class="plate">${s.botonId===a.id?'<span class="dealer">D</span>':''}<b>${esc(nom(a.id))}${isMe?' (vos)':''}${s.lider===a.id?'<span class="lid">Líder</span>':''}</b><span class="num">${fmt(a.fichas)}</span></div><div class="ult">${esc(s.fase==='fin'&&a.gano?'+'+fmt(a.gano):a.ult||'')}</div></div>`;
+    const dx=Math.round((50-x)/100*TW)+'px',dy=Math.round((47-y)/100*TH)+'px';
+    const dealt=c=>animAttr(anim.dealT+(c*orden._n+(orden[a.id]||0))*DEAL_GAP,DEAL_DUR,'dealIn',`--dx:${dx};--dy:${dy}`);
+    if(a.ver&&a.ver.length)cards=a.ver.map((c,i)=>card(c,anim.ver[a.id]!==undefined&&nowMs()-anim.ver[a.id]<FLIP_DUR+200||anim.ver[a.id]>nowMs()?animAttr(anim.ver[a.id]+i*120,FLIP_DUR,'revealIn'):'')).join('');
+    else if(isMe&&myCards&&myCardsMano===s.mano&&a.estado!=='afuera')cards=myCards.map((c,i)=>card(c,dealt(i))).join('');
+    else if(inHand||a.estado==='fold')cards=a.estado==='fold'&&nowMs()-anim.dealT>dealTotal(s)?'':card(null,dealt(0))+card(null,dealt(1));
+    const cls=['seat',s.turno===a.id?'turn':'',a.estado==='fold'?'fold':'',a.estado==='afuera'&&s.fase==='apuestas'?'out':'',!suspenso&&s.fase==='fin'&&winners.has(a.id)?'win':'',j.online===false?'off':''].join(' ');
+    html+=`<div class="${cls}" style="left:${x}%;top:${y}%"><div class="hc">${cards}</div><div class="plate">${s.botonId===a.id?'<span class="dealer">D</span>':''}<b>${esc(nom(a.id))}${isMe?' (vos)':''}${s.lider===a.id?'<span class="lid">Líder</span>':''}</b><span class="num">${fmt(suspenso?a.fichas-(a.gano||0):a.fichas)}</span></div><div class="ult">${esc(!suspenso&&s.fase==='fin'&&a.gano?'+'+fmt(a.gano):a.ult||'')}</div></div>`;
     if(a.apuesta>0)html+=`<div class="bet num" style="left:${bx}%;top:${by}%"><i></i>${fmt(a.apuesta)}</div>`;
   }
   if(!n)html=`<div class="empty">Mesa vacía. Poné tu nombre abajo y tocá “Sentarme”.</div>`;
   $('#seats').innerHTML=html;
   const com=(s.comunidad||[]).filter(okCard);
-  $('#board').innerHTML=com.map(card).join('')+'<i class="slot"></i>'.repeat(Math.max(0,5-com.length));
+  $('#board').innerHTML=com.map((c,i)=>card(c,animAttr(anim.board[i]??-1e9,FLIP_DUR,'flipIn'))).join('')+'<i class="slot"></i>'.repeat(Math.max(0,5-com.length));
   $('#pot').textContent='Pozo '+fmt(potOf());
+  if(suspenso){$('#msg').textContent='Se dan vuelta las cartas…';renderShare();renderDock();renderSeatPanel();renderHost();return}
   let m='';
   if(s.fase==='espera')m=n<2?'Esperando que se sienten al menos dos.':s.pausa?'Mesa en pausa.':'Arranca en unos segundos…';
   else if(s.fase==='fin')m=(s.resultado||[]).map(r=>`${nom(r.id)} gana ${fmt(r.monto)}${r.mano?' con '+r.mano:''}`).join(' · ')+(s.pausa?' · Pausa':'');
@@ -260,7 +307,8 @@ function renderDock(){
   const s=S,mine=$('#mine'),acts=$('#acts');
   const a=s&&me?s.asientos[sIdx(me.pid)]:null;
   const has=a&&myCards&&myCardsMano===s.mano&&a.estado!=='afuera';
-  mine.innerHTML=has?myCards.map(card).join(''):card(null)+card(null);
+  if(has){const o=s?ordenReparto(s):{},k=o[me.pid]||0;mine.innerHTML=myCards.map((c,i)=>card(c,animAttr(anim.dealT+(i*(o._n||1)+k)*DEAL_GAP+DEAL_DUR*.6,FLIP_DUR,'flipIn'))).join('')}
+  else mine.innerHTML=card(null)+card(null);
   mine.style.opacity=has&&a.estado!=='fold'?1:.5;
   if(!s){acts.innerHTML='<p class="status">Conectando…</p>';return}
   if(!a){acts.innerHTML='<p class="status">Sentate en la mesa para jugar (abajo).</p>';return}

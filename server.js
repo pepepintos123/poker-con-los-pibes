@@ -9,7 +9,7 @@ const crypto = require('crypto');
 const { Server } = require('socket.io');
 
 const PORT = process.env.PORT || 3000;
-const CAJA = 5000, PAUSA = 6000, MAXSEATS = 9;
+const CAJA = 5000, PAUSA = 9000, MAXSEATS = 9; // PAUSA: tiempo para ver las cartas antes de la próxima mano
 const SALA_VIEJA = 1000 * 60 * 60 * 18; // se borran salas sin uso por 18 horas
 const DATA = path.join(__dirname, 'mesas.json');
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
