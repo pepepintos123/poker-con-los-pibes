@@ -9,7 +9,8 @@ const crypto = require('crypto');
 const { Server } = require('socket.io');
 
 const PORT = process.env.PORT || 3000;
-const CAJA = 5000, PAUSA = 9000, MAXSEATS = 9; // PAUSA: tiempo para ver las cartas antes de la próxima mano
+const CAJA = 5000, PAUSA = 9000, MAXSEATS = 9;
+const UMBRAL_CAJA = 1000; // se puede comprar caja con esta cantidad de fichas o menos // PAUSA: tiempo para ver las cartas antes de la próxima mano
 const SALA_VIEJA = 1000 * 60 * 60 * 18; // se borran salas sin uso por 18 horas
 const DATA = path.join(__dirname, 'mesas.json');
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -180,7 +181,7 @@ function crearSala(code, guardado) {
   function publico() {
     const jug = {};
     for (const p of Object.values(players)) jug[p.pid] = { apodo: p.apodo, sentado: !!p.sentado, online: online(p.pid) };
-    return { ...s, sala: code, jugadores: jug };
+    return { ...s, sala: code, jugadores: jug, umbral: UMBRAL_CAJA };
   }
   const cartasDe = pid => Q.mano === s.mano && Q.cartas[pid] ? { mano: s.mano, cartas: Q.cartas[pid] } : null;
   function emitir() {
@@ -211,13 +212,11 @@ function crearSala(code, guardado) {
     sentarse(pid, apodo) { const p = players[pid]; if (!p || !apodo) return; p.apodo = apodo; p.sentado = true; tick(); },
     levantarse(pid) { const p = players[pid]; if (!p) return; p.sentado = false; tick(); },
     accion(pid, d) { if (aplicar(pid, String(d.tipo), d.monto)) tick(); },
-    // Solo se compra caja cuando perdiste las fichas (o te queda menos que la ciega grande), y de a una.
+    // Se compra caja con 1.000 fichas o menos, de a una, y entra en la próxima mano.
     recompra(pid) {
       const a = s.asientos[sIdx(pid)]; if (!a) return;
-      const c = cta(pid); if (c.pend > 0) return;
-      const enJuego = s.fase === 'apuestas' && (a.estado === 'activo' || a.estado === 'allin');
-      if (a.fichas >= s.bb || enJuego) return; // si estás all-in, primero se define la mano
-      a.fichas += s.caja; c.cajas++; log(`${nom(pid)} compró otra caja (lleva ${c.cajas})`);
+      const c = cta(pid); if (c.pend > 0 || a.fichas > UMBRAL_CAJA) return;
+      c.pend = 1; log(`${nom(pid)} compró otra caja (entra en la próxima mano)`);
       tick();
     },
     lider(pid, d) {

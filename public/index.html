@@ -339,13 +339,12 @@ function renderDock(){
 }
 function buyBlock(a){
   const c=(S.cuentas||{})[me.pid]||{},pend=c.pend||0;
-  const enJuego=S.fase==='apuestas'&&(a.estado==='activo'||a.estado==='allin');
-  const puede=!pend&&a.fichas<S.bb&&!enJuego;
-  if(pend)return`<p class="aviso">Pediste otra caja de ${fmt(S.caja)}. Entra sola cuando termine la mano.</p>`;
+  const umbral=S.umbral??1000,puede=!pend&&a.fichas<=umbral;
+  if(pend)return`<p class="aviso">Ya compraste otra caja de ${fmt(S.caja)}. Entra cuando arranque la próxima mano.</p>`;
   if(!puede)return'';
   if(buyV===S.v)return`<p class="aviso">Comprando…</p>`;
-  if(confirmBuy)return`<div class="aviso"><b>¿Comprás otra caja de ${fmt(S.caja)}?</b> Se suma a tu cuenta (sería tu caja número ${(c.cajas||0)+1}).<div class="row" style="margin-top:10px"><button class="btnRaise" data-buy="si">Sí, comprar 1 caja</button><button data-buy="no">Cancelar</button></div></div>`;
-  return`<div class="aviso"><b>Te quedaste sin fichas.</b><div class="row" style="margin-top:10px"><button class="btnRaise" data-buy="pedir">Comprar otra caja (${fmt(S.caja)})</button></div></div>`;
+  if(confirmBuy)return`<div class="aviso"><b>¿Comprás otra caja de ${fmt(S.caja)}?</b> Sería tu caja número ${(c.cajas||0)+1} y entra en la próxima mano.<div class="row" style="margin-top:10px"><button class="btnRaise" data-buy="si">Sí, comprar 1 caja</button><button data-buy="no">Cancelar</button></div></div>`;
+  return`<div class="aviso"><b>${a.fichas?`Te quedan ${fmt(a.fichas)} fichas.`:'Te quedaste sin fichas.'}</b> Ya podés comprar otra caja.<div class="row" style="margin-top:10px"><button class="btnRaise" data-buy="pedir">Comprar otra caja (${fmt(S.caja)})</button></div></div>`;
 }
 function bindBuy(root){root.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{const v=b.dataset.buy;
   if(v==='pedir')confirmBuy=true;else if(v==='no')confirmBuy=false;else{confirmBuy=false;buyV=S.v;socket.emit('recompra')}render()})}
@@ -362,8 +361,8 @@ function renderSeatPanel(){
   if(!a){p.innerHTML=`<h2>Tu lugar</h2><p>Listo, <b>${esc(nom(me.pid))}</b>. Entrás cuando termine la mano que se está jugando.</p><div class="row"><button id="bUp">Mejor no</button></div>`;$('#bUp').onclick=()=>socket.emit('levantarse');return}
   const c=(S.cuentas||{})[me.pid]||{},pend=c.pend||0;
   const bb=buyBlock(a);
-  p.innerHTML=`<h2>Tu lugar</h2><p>Sos <b>${esc(nom(me.pid))}</b> · tenés <b class="num">${fmt(a.fichas)}</b> en fichas · ${c.cajas===1?'compraste 1 caja':`compraste ${c.cajas||0} cajas`}.</p>
-  ${bb||`<p class="note">Cuando te quedes sin fichas te va a aparecer el botón para comprar otra caja.</p>`}
+  p.innerHTML=`<h2>Tu lugar</h2><p>Sos <b>${esc(nom(me.pid))}</b> · tenés <b class="num">${fmt(a.fichas)}</b> en fichas · ${c.cajas===1?'compraste 1 caja':`compraste ${c.cajas||0} cajas`}${pend?' (+1 que entra en la próxima mano)':''}.</p>
+  ${bb||`<p class="note">Cuando te queden ${fmt(S.umbral??1000)} fichas o menos te va a aparecer el botón para comprar otra caja.</p>`}
   <div class="row"><button id="bUp">${j.sentado===false?'Volver a sentarme':'Levantarme'}</button></div>
   <p class="note">${j.sentado===false?'Te levantás al terminar la mano; tus fichas quedan guardadas.':'Si se te corta, volvé a abrir el mismo link desde el mismo teléfono y seguís en tu lugar.'}</p>`;
   bindBuy(p);
