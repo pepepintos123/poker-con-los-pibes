@@ -211,7 +211,15 @@ function crearSala(code, guardado) {
     sentarse(pid, apodo) { const p = players[pid]; if (!p || !apodo) return; p.apodo = apodo; p.sentado = true; tick(); },
     levantarse(pid) { const p = players[pid]; if (!p) return; p.sentado = false; tick(); },
     accion(pid, d) { if (aplicar(pid, String(d.tipo), d.monto)) tick(); },
-    recompra(pid) { if (sIdx(pid) < 0) return; cta(pid).pend++; log(`${nom(pid)} compra otra caja`); tick(); },
+    // Solo se compra caja cuando perdiste las fichas (o te queda menos que la ciega grande), y de a una.
+    recompra(pid) {
+      const a = s.asientos[sIdx(pid)]; if (!a) return;
+      const c = cta(pid); if (c.pend > 0) return;
+      const enJuego = s.fase === 'apuestas' && (a.estado === 'activo' || a.estado === 'allin');
+      if (a.fichas >= s.bb || enJuego) return; // si estás all-in, primero se define la mano
+      a.fichas += s.caja; c.cajas++; log(`${nom(pid)} compró otra caja (lleva ${c.cajas})`);
+      tick();
+    },
     lider(pid, d) {
       if (pid !== s.lider) return;
       if (d.cmd === 'forzar') { // pasar por el que se colgó (o al mazo si no puede pasar)
@@ -225,6 +233,13 @@ function crearSala(code, guardado) {
         if (s.prox.sb === s.sb) s.prox = null; log(`Ciegas ${up ? '200/400' : '100/200'} desde la próxima mano`);
       }
       else if (d.cmd === 'repartir') { s.pausa = false; if (s.fase !== 'apuestas') { s.finAt = 0; s.esperaDesde = 1; } }
+      else if (d.cmd === 'quitarCaja') { // corregir una caja comprada por error
+        const id = String(d.pid), c = s.cuentas[id], a = s.asientos[sIdx(id)];
+        const libre = !a || s.fase !== 'apuestas' || a.estado === 'afuera' || a.estado === 'fold';
+        if (c && c.pend > 0) { c.pend--; log(`El líder anuló la caja pedida por ${nom(id)}`); }
+        else if (c && c.cajas > 1 && a && libre && a.fichas >= s.caja) { a.fichas -= s.caja; c.cajas--; log(`El líder le sacó una caja a ${nom(id)} (queda en ${c.cajas})`); }
+        else if (c && c.cajas > 1 && !a && c.guard >= s.caja) { c.guard -= s.caja; c.cajas--; log(`El líder le sacó una caja a ${nom(id)} (queda en ${c.cajas})`); }
+      }
       else if (d.cmd === 'sacar') {
         const p = players[String(d.pid)]; if (p && p.pid !== pid) { p.sentado = false; if (s.turno === p.pid) aplicar(p.pid, 'fold', 0, true); log(`${nom(p.pid)} sale de la mesa`); }
       }
