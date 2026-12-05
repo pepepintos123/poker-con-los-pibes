@@ -9,8 +9,36 @@ const crypto = require('crypto');
 const { Server } = require('socket.io');
 
 const PORT = process.env.PORT || 3000;
-const CAJA = 5000, PAUSA = 9000, MAXSEATS = 9;
-const UMBRAL_CAJA = 1000; // se puede comprar caja con esta cantidad de fichas o menos // PAUSA: tiempo para ver las cartas antes de la próxima mano
+const PAUSA = 9000; // tiempo para ver las cartas antes de la próxima mano
+
+/* ---------- reglas de la mesa (se eligen al crearla) ---------- */
+const REGLAS = {
+  caja: 5000,          // fichas por caja
+  valor: 5000,         // cuánta plata vale una caja
+  sb: 100, bb: 200,    // ciegas iniciales
+  subida: 'manual',    // 'manual' | 'tiempo' | 'cajas'
+  cadaMin: 30,         // con 'tiempo': suben cada tantos minutos
+  cadaCajas: 4,        // con 'cajas': suben cada tantas recompras en la mesa
+  umbral: 1000,        // se puede comprar caja con esta cantidad de fichas o menos
+  maxCajas: 0,         // máximo de cajas por jugador (0 = sin límite)
+  aprobarCompras: false,
+  entrada: 'libre',    // 'libre' | 'aprobacion'
+  maxJug: 9,
+  tiempo: 0,           // segundos por jugada (0 = sin tiempo)
+};
+const num = (v, min, max, def) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def; };
+function limpiarReglas(r = {}) {
+  const c = num(r.caja, 500, 1000000, REGLAS.caja), bb = num(r.bb, 2, c, REGLAS.bb);
+  return {
+    caja: c, valor: num(r.valor, 0, 100000000, REGLAS.valor),
+    sb: num(r.sb, 1, bb - 1, Math.floor(bb / 2)), bb,
+    subida: ['manual', 'tiempo', 'cajas'].includes(r.subida) ? r.subida : 'manual',
+    cadaMin: num(r.cadaMin, 5, 240, REGLAS.cadaMin), cadaCajas: num(r.cadaCajas, 1, 50, REGLAS.cadaCajas),
+    umbral: num(r.umbral, 0, c, Math.min(REGLAS.umbral, c)), maxCajas: num(r.maxCajas, 0, 100, 0),
+    aprobarCompras: !!r.aprobarCompras, entrada: r.entrada === 'aprobacion' ? 'aprobacion' : 'libre',
+    maxJug: num(r.maxJug, 2, 9, 9), tiempo: [0, 30, 60].includes(+r.tiempo) ? +r.tiempo : 0,
+  };
+}
 const SALA_VIEJA = 1000 * 60 * 60 * 18; // se borran salas sin uso por 18 horas
 const ADMIN = String(process.env.ADMIN_USUARIO || '').toLowerCase(); // tu usuario: puede resetear PINs
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -52,22 +80,36 @@ function mazo() {
 const fmt = n => Math.round(Number(n) || 0).toLocaleString('es-AR');
 
 /* ---------- una sala ---------- */
-function nuevaMesa() {
-  return { v: 0, fase: 'espera', mano: 0, sb: 100, bb: 200, prox: null, caja: CAJA, boton: -1, botonId: null,
-    asientos: [], comunidad: [], calle: '', turno: null, max: 0, minR: 200, resultado: null,
-    cuentas: {}, log: [], pausa: false, finAt: 0, esperaDesde: 0, lider: null };
+function nuevaMesa(reglas) {
+  const cfg = limpiarReglas(reglas);
+  return { v: 0, fase: 'espera', mano: 0, sb: cfg.sb, bb: cfg.bb, prox: null, caja: cfg.caja, boton: -1, botonId: null,
+    asientos: [], comunidad: [], calle: '', turno: null, max: 0, minR: cfg.bb, resultado: null,
+    cuentas: {}, log: [], pausa: false, finAt: 0, esperaDesde: 0, lider: null,
+    cfg, nivel: 0, nivelProx: 0, nivelDesde: Date.now(), recompras: 0, paso: 0,
+    turnoHasta: 0, relojParado: false, colideres: [], solic: { compras: {}, entradas: {} } };
+}
+// mesas guardadas antes de que existieran las reglas
+function completarMesa(s) {
+  if (!s.cfg) s.cfg = limpiarReglas({ caja: s.caja || 5000, sb: 100, bb: 200 });
+  const d = { nivel: s.bb > s.cfg.bb ? Math.round(Math.log2(s.bb / s.cfg.bb)) : 0, nivelDesde: Date.now(), recompras: 0, paso: 0, turnoHasta: 0, relojParado: false, colideres: [], solic: { compras: {}, entradas: {} } };
+  for (const [k, v] of Object.entries(d)) if (s[k] === undefined) s[k] = v;
+  if (s.nivelProx === undefined) s.nivelProx = s.nivel;
+  return s;
 }
 const salas = {}; // code -> sala
 
-function crearSala(code, guardado) {
-  let s = (guardado && guardado.s) || nuevaMesa();
+function crearSala(code, guardado, reglas) {
+  let s = guardado && guardado.s ? completarMesa(guardado.s) : nuevaMesa(reglas);
   const guardar = () => guardarSala(code);
   let Q = (guardado && guardado.Q) || { mazo: [], cartas: {}, mano: 0 }; // secreto
   const players = (guardado && guardado.players) || {};                 // pid -> {pid, token, apodo, sentado}
   let liderToken = (guardado && guardado.liderToken) || '';
   let ultimo = (guardado && guardado.ultimo) || Date.now();
   const sockets = {};                                                     // pid -> Set
-  let tNext = null, tEmit = null;
+  let tNext = null, tEmit = null, tTurno = null, turnoKey = '';
+  const esLider = pid => pid === s.lider || s.colideres.includes(pid);
+  const nivelCiegas = n => ({ sb: s.cfg.sb * 2 ** n, bb: s.cfg.bb * 2 ** n });
+  const avisar = (pid, texto) => { for (const so of sockets[pid] || []) so.emit('aviso', texto); };
 
   const online = pid => !!(sockets[pid] && sockets[pid].size);
   const nom = pid => (players[pid] && players[pid].apodo) || 'Alguien';
@@ -78,8 +120,18 @@ function crearSala(code, guardado) {
   const cta = id => s.cuentas[id] || (s.cuentas[id] = { cajas: 0, guard: 0, pend: 0 });
 
   function post(a, x, t) { const p = Math.min(x, a.fichas); a.fichas -= p; a.apuesta += p; a.total += p; if (a.fichas === 0) a.estado = 'allin'; a.ult = t; }
+  function subirAuto() { // subida automática de ciegas, se aplica al arrancar cada mano
+    const c = s.cfg; let objetivo = s.nivel;
+    if (c.subida === 'tiempo' && Date.now() - s.nivelDesde >= c.cadaMin * 60000) objetivo = s.nivel + 1;
+    if (c.subida === 'cajas') objetivo = Math.max(s.nivel, Math.floor(s.recompras / c.cadaCajas));
+    if (objetivo > s.nivel && (!s.prox || s.nivelProx < objetivo)) { s.nivelProx = objetivo; s.prox = nivelCiegas(objetivo); }
+  }
   function startHand() {
-    if (s.prox) { s.sb = s.prox.sb; s.bb = s.prox.bb; s.prox = null; }
+    subirAuto();
+    if (s.prox) {
+      s.sb = s.prox.sb; s.bb = s.prox.bb; s.prox = null;
+      if (s.nivelProx !== s.nivel) { s.nivel = s.nivelProx; s.nivelDesde = Date.now(); log(`Suben las ciegas: ${fmt(s.sb)}/${fmt(s.bb)}`); }
+    }
     if (s.asientos.filter(a => a.fichas > 0).length < 2) return false;
     s.mano++;
     s.asientos.forEach(a => Object.assign(a, { estado: a.fichas > 0 ? 'activo' : 'afuera', apuesta: 0, total: 0, actuo: false, ver: null, ult: '', gano: 0 }));
@@ -94,7 +146,7 @@ function crearSala(code, guardado) {
     s.max = Math.max(s.asientos[sbI].apuesta, s.asientos[bbI].apuesta); s.minR = s.bb;
     s.calle = 'preflop'; s.comunidad = []; s.fase = 'apuestas'; s.resultado = null; s.turno = null;
     log(`Mano #${s.mano} · ciegas ${fmt(s.sb)}/${fmt(s.bb)}`);
-    advance(bbI); return true;
+    s.paso++; advance(bbI); return true;
   }
   function advance(from) {
     const en = s.asientos.filter(a => a.estado === 'activo' || a.estado === 'allin');
@@ -150,8 +202,9 @@ function crearSala(code, guardado) {
         a.ult = (a.estado === 'allin' ? 'All-in ' : apuesta ? 'Apuesta ' : 'Sube a ') + fmt(t);
       }
     } else return false;
-    if (porLider) a.ult += ' (lo tocó el líder)';
-    a.actuo = true; log(`${nom(id)}: ${a.ult}`); advance(i); return true;
+    if (porLider === 'tiempo') a.ult += ' (se le acabó el tiempo)';
+    else if (porLider) a.ult += ' (lo tocó el líder)';
+    a.actuo = true; s.paso++; log(`${nom(id)}: ${a.ult}`); advance(i); return true;
   }
 
   // sentar, recomprar y arrancar la próxima mano
@@ -162,13 +215,13 @@ function crearSala(code, guardado) {
         if (players[a.id] && players[a.id].sentado) return true;
         cta(a.id).guard = a.fichas; log(`${nom(a.id)} se levanta con ${fmt(a.fichas)}`); return false;
       });
-      for (const p of Object.values(players)) if (p.sentado && sIdx(p.pid) < 0 && s.asientos.length < MAXSEATS) {
+      for (const p of Object.values(players)) if (p.sentado && sIdx(p.pid) < 0 && s.asientos.length < s.cfg.maxJug) {
         const c = cta(p.pid); let f = c.guard || 0; c.guard = 0;
         if (f <= 0 && !c.pend) { c.cajas++; f = s.caja; }
         s.asientos.push({ id: p.pid, fichas: f, apuesta: 0, total: 0, estado: 'afuera', actuo: false, ult: '', gano: 0 });
         log(`${nom(p.pid)} se sienta`);
       }
-      for (const a of s.asientos) { const c = s.cuentas[a.id]; if (c && c.pend > 0) { a.fichas += c.pend * s.caja; c.cajas += c.pend; c.pend = 0; } }
+      for (const a of s.asientos) { const c = s.cuentas[a.id]; if (c && c.pend > 0) { a.fichas += c.pend * s.caja; c.cajas += c.pend; s.recompras += c.pend; c.pend = 0; } }
       if (!s.pausa && s.asientos.filter(a => a.fichas > 0).length >= 2) {
         if (s.fase === 'espera' && !s.esperaDesde) s.esperaDesde = Date.now();
         const left = s.fase === 'espera' ? 4000 - (Date.now() - s.esperaDesde) : s.finAt + PAUSA - Date.now();
@@ -176,13 +229,36 @@ function crearSala(code, guardado) {
         else { clearTimeout(tNext); tNext = setTimeout(tick, left + 50); }
       }
     }
+    reloj();
+    s.v++; emitir(); guardar();
+  }
+  // reloj de la jugada (si la mesa tiene tiempo)
+  function reloj() {
+    const key = s.fase === 'apuestas' && s.turno ? `${s.mano}|${s.paso}|${s.turno}` : '';
+    if (key === turnoKey) return;
+    turnoKey = key; clearTimeout(tTurno); s.relojParado = false; s.turnoHasta = 0;
+    if (key && s.cfg.tiempo) {
+      s.turnoHasta = Date.now() + s.cfg.tiempo * 1000;
+      tTurno = setTimeout(() => vencer(key), s.cfg.tiempo * 1000);
+    }
+  }
+  function vencer(key) {
+    if (key !== turnoKey || !s.turno || s.relojParado) return;
+    const a = s.asientos[sIdx(s.turno)];
+    aplicar(s.turno, a && a.apuesta >= s.max ? 'check' : 'fold', 0, 'tiempo');
+    tick();
+  }
+  function pararReloj(pid) {
+    if (!s.cfg.tiempo || !s.turno || s.relojParado || (pid !== s.turno && !esLider(pid))) return;
+    clearTimeout(tTurno); s.relojParado = true; s.turnoHasta = 0;
+    log(pid === s.turno ? `${nom(pid)} paró el tiempo` : `${nom(pid)} paró el tiempo de ${nom(s.turno)}`);
     s.v++; emitir(); guardar();
   }
 
   function publico() {
     const jug = {};
     for (const p of Object.values(players)) jug[p.pid] = { apodo: p.apodo, sentado: !!p.sentado, online: online(p.pid), invitado: !p.usuarioId };
-    return { ...s, sala: code, jugadores: jug, umbral: UMBRAL_CAJA };
+    return { ...s, sala: code, jugadores: jug, ahora: Date.now() };
   }
   const cartasDe = pid => Q.mano === s.mano && Q.cartas[pid] ? { mano: s.mano, cartas: Q.cartas[pid] } : null;
   function emitir() {
@@ -208,47 +284,78 @@ function crearSala(code, guardado) {
       (sockets[p.pid] = sockets[p.pid] || new Set()).add(so);
       so.emit('yo', { pid: p.pid, apodo: p.apodo });
       so.emit('estado', publico()); so.emit('cartas', cartasDe(p.pid));
+      if (!turnoKey && s.fase === 'apuestas') reloj(); // mesa recuperada: arranca el reloj de nuevo
       ultimo = Date.now(); emitir(); guardar();
     },
     salir(so) { const pid = so.data.pid; if (sockets[pid]) sockets[pid].delete(so); emitir(); },
-    sentarse(pid, apodo) { const p = players[pid]; if (!p) return; if (!p.usuarioId) { if (!apodo) return; p.apodo = apodo; } p.sentado = true; tick(); },
-    levantarse(pid) { const p = players[pid]; if (!p) return; p.sentado = false; tick(); },
+    sentarse(pid, apodo) {
+      const p = players[pid]; if (!p) return;
+      if (!p.usuarioId) { if (!apodo) return; p.apodo = apodo; }
+      if (s.cfg.entrada === 'aprobacion' && !p.aprobado && !esLider(pid) && sIdx(pid) < 0 && !(s.cuentas[pid])) {
+        s.solic.entradas[pid] = true; log(`${nom(pid)} quiere sentarse`); s.v++; emitir(); guardar(); return;
+      }
+      p.sentado = true; tick();
+    },
+    parar(pid) { pararReloj(pid); },
+    levantarse(pid) { const p = players[pid]; if (!p) return; p.sentado = false; delete s.solic.entradas[pid]; tick(); },
     accion(pid, d) { if (aplicar(pid, String(d.tipo), d.monto)) tick(); },
     // Se compra caja con 1.000 fichas o menos, de a una, y entra en la próxima mano.
     recompra(pid) {
       const a = s.asientos[sIdx(pid)]; if (!a) return;
-      const c = cta(pid); if (c.pend > 0 || a.fichas > UMBRAL_CAJA) return;
+      const c = cta(pid); if (c.pend > 0 || s.solic.compras[pid] || a.fichas > s.cfg.umbral) return;
+      if (s.cfg.maxCajas && c.cajas >= s.cfg.maxCajas) return avisar(pid, `En esta mesa se pueden comprar hasta ${s.cfg.maxCajas} cajas.`);
+      if (s.cfg.aprobarCompras && !esLider(pid)) { s.solic.compras[pid] = true; log(`${nom(pid)} pide otra caja`); s.v++; emitir(); guardar(); return; }
       c.pend = 1; log(`${nom(pid)} compró otra caja (entra en la próxima mano)`);
       tick();
     },
     lider(pid, d) {
-      if (pid !== s.lider) return;
+      if (!esLider(pid)) return;
+      const jefe = pid === s.lider; // algunas cosas solo las hace el líder principal
       if (d.cmd === 'forzar') { // pasar por el que se colgó (o al mazo si no puede pasar)
         const t = s.turno, a = t && s.asientos[sIdx(t)];
         if (!a || t === pid) return;
         aplicar(t, d.tipo === 'fold' || a.apuesta < s.max ? 'fold' : 'check', 0, true);
       }
       else if (d.cmd === 'pausa') { s.pausa = !s.pausa; log(s.pausa ? 'El líder pausó la mesa' : 'Se reanuda la mesa'); }
-      else if (d.cmd === 'ciegas') {
-        const up = (s.prox || { sb: s.sb }).sb === 100; s.prox = up ? { sb: 200, bb: 400 } : { sb: 100, bb: 200 };
-        if (s.prox.sb === s.sb) s.prox = null; log(`Ciegas ${up ? '200/400' : '100/200'} desde la próxima mano`);
+      else if (d.cmd === 'ciegas') { // dir: 1 sube un nivel (el doble), -1 baja
+        const base = s.prox ? s.nivelProx : s.nivel, n = Math.max(0, base + (d.dir < 0 ? -1 : 1));
+        if (n === s.nivel) { s.prox = null; s.nivelProx = s.nivel; log(`Las ciegas quedan en ${fmt(s.sb)}/${fmt(s.bb)}`); }
+        else { s.nivelProx = n; s.prox = nivelCiegas(n); log(`Ciegas ${fmt(s.prox.sb)}/${fmt(s.prox.bb)} desde la próxima mano`); }
+      }
+      else if (d.cmd === 'parar') pararReloj(pid);
+      else if (d.cmd === 'aprobarCompra' || d.cmd === 'rechazarCompra') {
+        const id = String(d.pid); if (!s.solic.compras[id]) return;
+        delete s.solic.compras[id];
+        if (d.cmd === 'aprobarCompra') { cta(id).pend = 1; log(`${nom(pid)} aprobó la caja de ${nom(id)} (entra en la próxima mano)`); }
+        else { log(`${nom(pid)} rechazó la caja de ${nom(id)}`); avisar(id, 'El líder rechazó tu pedido de caja.'); }
+      }
+      else if (d.cmd === 'aprobarEntrada' || d.cmd === 'rechazarEntrada') {
+        const id = String(d.pid), p = players[id]; if (!s.solic.entradas[id] || !p) return;
+        delete s.solic.entradas[id];
+        if (d.cmd === 'aprobarEntrada') { p.aprobado = true; p.sentado = true; log(`${nom(pid)} aceptó a ${nom(id)}`); }
+        else { log(`${nom(pid)} no aceptó a ${nom(id)}`); avisar(id, 'El líder no te aceptó en esta mesa.'); }
+      }
+      else if (d.cmd === 'colider' && jefe) {
+        const id = String(d.pid); if (!players[id] || id === s.lider) return;
+        if (s.colideres.includes(id)) { s.colideres = s.colideres.filter(x => x !== id); log(`${nom(id)} ya no es co-líder`); }
+        else { s.colideres = [...s.colideres, id]; log(`${nom(id)} ahora es co-líder`); }
       }
       else if (d.cmd === 'repartir') { s.pausa = false; if (s.fase !== 'apuestas') { s.finAt = 0; s.esperaDesde = 1; } }
       else if (d.cmd === 'quitarCaja') { // corregir una caja comprada por error
         const id = String(d.pid), c = s.cuentas[id], a = s.asientos[sIdx(id)];
         const libre = !a || s.fase !== 'apuestas' || a.estado === 'afuera' || a.estado === 'fold';
-        if (c && c.pend > 0) { c.pend--; log(`El líder anuló la caja pedida por ${nom(id)}`); }
-        else if (c && c.cajas > 1 && a && libre && a.fichas >= s.caja) { a.fichas -= s.caja; c.cajas--; log(`El líder le sacó una caja a ${nom(id)} (queda en ${c.cajas})`); }
-        else if (c && c.cajas > 1 && !a && c.guard >= s.caja) { c.guard -= s.caja; c.cajas--; log(`El líder le sacó una caja a ${nom(id)} (queda en ${c.cajas})`); }
+        if (c && c.pend > 0) { c.pend--; log(`${nom(pid)} anuló la caja pedida por ${nom(id)}`); }
+        else if (c && c.cajas > 1 && a && libre && a.fichas >= s.caja) { a.fichas -= s.caja; c.cajas--; s.recompras = Math.max(0, s.recompras - 1); log(`${nom(pid)} le sacó una caja a ${nom(id)} (queda en ${c.cajas})`); }
+        else if (c && c.cajas > 1 && !a && c.guard >= s.caja) { c.guard -= s.caja; c.cajas--; s.recompras = Math.max(0, s.recompras - 1); log(`${nom(pid)} le sacó una caja a ${nom(id)} (queda en ${c.cajas})`); }
       }
       else if (d.cmd === 'sacar') {
-        const p = players[String(d.pid)]; if (p && p.pid !== pid) { p.sentado = false; if (s.turno === p.pid) aplicar(p.pid, 'fold', 0, true); log(`${nom(p.pid)} sale de la mesa`); }
+        const p = players[String(d.pid)]; if (p && p.pid !== pid && p.pid !== s.lider) { p.sentado = false; p.aprobado = false; if (s.turno === p.pid) aplicar(p.pid, 'fold', 0, true); log(`${nom(p.pid)} sale de la mesa`); }
       }
-      else if (d.cmd === 'pasarMando') {
-        const p = players[String(d.pid)]; if (p && p.pid !== pid) { s.lider = p.pid; liderToken = p.token; log(`${nom(p.pid)} ahora es el líder`); }
+      else if (d.cmd === 'pasarMando' && jefe) {
+        const p = players[String(d.pid)]; if (p && p.pid !== pid) { s.lider = p.pid; liderToken = p.token; s.colideres = s.colideres.filter(x => x !== p.pid); log(`${nom(p.pid)} ahora es el líder`); }
       }
-      else if (d.cmd === 'reset') {
-        const lider = s.lider, viejos = s.asientos.map(a => a.id); s = nuevaMesa(); s.lider = lider; Q = { mazo: [], cartas: {}, mano: 0 };
+      else if (d.cmd === 'reset' && jefe) {
+        const lider = s.lider, co = s.colideres, viejos = s.asientos.map(a => a.id); s = nuevaMesa(s.cfg); s.lider = lider; s.colideres = co; Q = { mazo: [], cartas: {}, mano: 0 };
         viejos.forEach(id => { if (players[id]) players[id].sentado = true; }); log('Mesa reiniciada');
       }
       tick();
@@ -332,7 +439,7 @@ io.on('connection', so => {
   /* salas */
   so.on('crear', async (d, cb) => {
     const { tok, user } = await ident(d); if ((!user && tok.length < 16) || typeof cb !== 'function') return;
-    const c = codigoNuevo(); salas[c] = crearSala(c); salas[c].setLider(tok); guardarSala(c); cb({ sala: c });
+    const c = codigoNuevo(); salas[c] = crearSala(c, null, d && d.reglas); salas[c].setLider(tok); guardarSala(c); cb({ sala: c });
   });
   so.on('hola', async d => {
     const { tok, user } = await ident(d), c = codigo(d && d.sala);
@@ -345,6 +452,7 @@ io.on('connection', so => {
   so.on('levantarse', () => { const sa = sala(); if (sa) sa.levantarse(so.data.pid); });
   so.on('accion', d => { const sa = sala(); if (sa && d) sa.accion(so.data.pid, d); });
   so.on('recompra', () => { const sa = sala(); if (sa) sa.recompra(so.data.pid); });
+  so.on('parar', () => { const sa = sala(); if (sa) sa.parar(so.data.pid); });
   so.on('lider', d => { const sa = sala(); if (sa && d) sa.lider(so.data.pid, d); });
   so.on('disconnect', () => { const sa = sala(); if (sa) sa.salir(so); });
 });
