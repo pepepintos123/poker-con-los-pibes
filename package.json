@@ -1,0 +1,16 @@
+{
+  "name": "poker-entre-amigos",
+  "version": "1.0.0",
+  "description": "Mesa de Texas Hold'em online para jugar con amigos desde un link",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}

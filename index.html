@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Póker entre amigos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: noche de póker en casa de un amigo, cálida y sin vueltas
+   IDEA: la mesa de paño verde con baranda de madera, vista desde tu silla
+   PICTURE: la mesa ovalada con los asientos alrededor, vos siempre abajo
+   COLOUR and TYPE: paño verde, baranda caoba, ficha roja; Archivo Black + Archivo
+   LAYOUT: mesa arriba como protagonista, tus acciones debajo, cuentas y registro al final */
+:root{color-scheme:dark;--room:#0b1410;--room2:#122019;--felt:#13683f;--felt2:#0a4529;--rail:#4b2416;--rail2:#2e150c;--ink:#f3efe4;--mut:#a7b9ad;--chip:#e2463b;--line:#24382d;--card:#fbf8f1}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(ellipse at 50% 0%,#1b3226 0,var(--room) 60%) fixed,var(--room);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Archivo Black",Archivo,sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+button{font:600 16px Archivo,sans-serif;min-height:44px;border-radius:10px;border:1px solid #3c5446;background:#1c2e24;color:var(--ink);padding:0 16px;cursor:pointer}
+button:hover:not(:disabled){background:#25402f}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid #f3efe4;outline-offset:2px}
+input{font:16px Archivo,sans-serif;min-height:44px;border-radius:10px;border:1px solid #3c5446;background:#0f1c15;color:var(--ink);padding:0 12px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between;padding:18px max(4vw,14px) 10px}
+.top h1{font-size:clamp(26px,4vw,40px)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.tag{background:#16261d;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;color:var(--mut)}
+.tag b{color:var(--ink)}
+</style>
+<div id="conn" style="display:none;background:var(--chip);color:#fff;text-align:center;padding:8px;font-weight:700">Reconectando con la mesa…</div>
+<style>
+.inicio{max-width:560px;margin:7vh auto 40px;padding:0 18px;text-align:center}
+.inicio h1{font-size:clamp(34px,7vw,52px);margin-bottom:10px}
+.inicio p{color:var(--mut);margin:0 0 22px}
+.inicio .box{background:#101c16;border:1px solid var(--line);border-radius:18px;padding:22px;margin-bottom:14px;text-align:left}
+.inicio .box h2{font-size:20px;margin-bottom:6px}
+.inicio .big{width:100%;min-height:56px;font-size:18px}
+.inicio input{text-transform:uppercase;letter-spacing:.2em;font-weight:700;text-align:center;flex:1 1 140px}
+.err{color:#ff8a80;min-height:1.5em;margin-top:8px;font-size:15px}
+.share{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:#101c16;border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.share .code{font:400 24px "Archivo Black";letter-spacing:.12em}
+.share a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:#25d366;color:#08250f;font-weight:700;text-decoration:none}
+.lid{font-size:11px;font-weight:700;background:var(--chip);color:#fff;border-radius:6px;padding:1px 5px;margin-left:4px;vertical-align:1px}
+</style>
+<main id="inicio" class="inicio" hidden>
+  <h1>Póker entre amigos</h1>
+  <p>Caja de 5.000 · ciegas 100/200. Creá una sala y pasales el link.</p>
+  <div class="box"><h2>Armar una mesa</h2><p style="margin-bottom:12px">Vos vas a ser el líder de la sala.</p><button class="btnMain big" id="bCrear">Crear sala</button></div>
+  <div class="box"><h2>Ya tengo un código</h2><form id="fEntrar" class="row" style="margin-top:10px"><input id="cod" maxlength="4" placeholder="ABCD" autocomplete="off" aria-label="Código de sala"><button class="btnMain">Entrar</button></form></div>
+  <div class="err" id="err"></div>
+</main>
+<div id="juego" hidden>
+<header class="wrap top">
+  <h1>Póker entre amigos</h1>
+  <div class="chips">
+    <span class="tag">Ciegas <b id="tBl" class="num">100/200</b></span>
+    <span class="tag">Caja <b class="num">5.000</b></span>
+    <span class="tag">Mano <b id="tMano" class="num">—</b></span>
+  </div>
+</header>
+<div class="wrap"><div class="share" id="share"></div></div>
+
+<style>
+.tablebox{position:relative;width:100%;aspect-ratio:16/9;max-height:620px;margin:34px auto 0}
+.rail{position:absolute;inset:7% 9%;border-radius:50%;background:linear-gradient(180deg,#6a3420,var(--rail) 40%,var(--rail2));box-shadow:0 30px 60px #0009,inset 0 2px 0 #9a5a3c}
+.felt{position:absolute;inset:4.5%;border-radius:50%;background:radial-gradient(ellipse at 50% 40%,#1a8150,var(--felt) 45%,var(--felt2));box-shadow:inset 0 0 0 2px #0d3a24,inset 0 18px 50px #0006}
+.center{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);text-align:center;width:min(60%,420px)}
+.board{display:flex;gap:6px;justify-content:center;min-height:62px}
+.slot{width:44px;height:62px;border-radius:6px;border:1px dashed #ffffff30}
+.pot{margin-top:8px;font-weight:700;font-size:15px;color:#e8f3ea}
+.msg{margin-top:4px;font-size:14px;color:#d9eadf;min-height:1.5em}
+.card{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:44px;height:62px;border-radius:6px;background:var(--card);color:#151515;font-style:normal;box-shadow:0 2px 0 #0004,0 6px 12px #0005;line-height:1}
+.card b{font:400 19px "Archivo Black",sans-serif}.card span{font-size:20px}
+.card.red{color:#c8261c}
+.card.back{background:repeating-linear-gradient(45deg,#b8322a 0 5px,#9b241d 5px 10px);border:3px solid var(--card)}
+.card.deal{animation:deal .35s ease-out}
+@keyframes deal{from{transform:translateY(-14px) scale(.9);opacity:0}}
+.seat{position:absolute;transform:translate(-50%,-50%);width:118px;text-align:center;z-index:2}
+.seat .hc{display:flex;justify-content:center;gap:3px;height:46px;margin-bottom:-8px}
+.seat .hc .card{width:33px;height:46px}.seat .hc .card b{font-size:14px}.seat .hc .card span{font-size:15px}
+.plate{position:relative;background:#0e1813ee;border:2px solid #2f473a;border-radius:12px;padding:6px 6px 5px}
+.plate b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plate .num{font-size:13px;color:var(--mut)}
+.seat.turn .plate{border-color:#f3efe4;box-shadow:0 0 0 4px #f3efe433}
+.seat.fold{opacity:.45}.seat.out{opacity:.35}
+.seat.win .plate{border-color:var(--chip);box-shadow:0 0 0 4px #e2463b44}
+.ult{font-size:12px;color:#dfeee3;min-height:1.4em;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dealer{position:absolute;top:-10px;right:-10px;width:26px;height:26px;border-radius:50%;background:#f3efe4;color:#111;font:400 13px/26px "Archivo Black";box-shadow:0 2px 6px #0007}
+.bet{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:5px;font-size:13px;font-weight:700;z-index:1;white-space:nowrap}
+.bet i{width:16px;height:16px;border-radius:50%;background:var(--chip);border:3px dashed #fff;flex:none}
+.off .plate b::after{content:" · sin conexión";font-weight:400;color:var(--mut)}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:0 22%;color:#d9eadf;font-size:15px}
+@media(max-width:600px){
+  .tablebox{aspect-ratio:3/4;max-height:none}
+  .rail{inset:8% 6%}
+  .seat{width:86px}.plate b{font-size:12px}.plate .num{font-size:12px}
+  .seat .hc .card{width:27px;height:38px}.seat .hc{height:38px}
+  .card{width:36px;height:51px}.card b{font-size:16px}.card span{font-size:16px}.slot{width:36px;height:51px}.board{gap:4px;min-height:51px}
+  .center{width:78%}.ult{font-size:11px}
+}
+</style>
+<section class="wrap">
+  <div class="tablebox" id="table">
+    <div class="rail"><div class="felt"></div></div>
+    <div class="center">
+      <div class="board" id="board"><i class="slot"></i><i class="slot"></i><i class="slot"></i><i class="slot"></i><i class="slot"></i></div>
+      <div class="pot num" id="pot">Pozo 0</div>
+      <div class="msg" id="msg">Conectando con la mesa… si es la primera vez en la noche puede tardar un minuto.</div>
+    </div>
+    <div id="seats"></div>
+  </div>
+</section>
+
+<style>
+.dock{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px 26px;align-items:center;background:#101c16;border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:14px}
+.mine{display:flex;gap:8px}
+.mine .card{width:66px;height:92px}.mine .card b{font-size:28px}.mine .card span{font-size:28px}
+.acts{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btnFold{background:#2a1d1b;border-color:#5a3a35}
+.btnMain{background:#f3efe4;color:#122019;border-color:#f3efe4}.btnMain:hover:not(:disabled){background:#fff}
+.btnRaise{background:var(--chip);border-color:var(--chip);color:#fff}.btnRaise:hover:not(:disabled){background:#f05a4f}
+.raise{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.raise input[type=range]{flex:1 1 180px;accent-color:var(--chip);min-height:30px;padding:0;border:0;background:none}
+.raise input[type=number]{width:120px}
+.small{min-height:36px;font-size:14px;padding:0 10px}
+.status{color:var(--mut)}
+.status b{color:var(--ink)}
+@media(max-width:600px){.dock{grid-template-columns:1fr}.mine{justify-content:center}.row>button{flex:1 1 30%}}
+</style>
+<section class="wrap">
+  <div class="dock">
+    <div class="mine" id="mine"><i class="card back"></i><i class="card back"></i></div>
+    <div class="acts" id="acts"><p class="status">Cargando…</p></div>
+  </div>
+</section>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;margin:16px auto 40px}
+.panel{background:#101c16;border:1px solid var(--line);border-radius:18px;padding:18px}
+.panel h2{font-size:20px;margin-bottom:10px}
+.panel p{margin:6px 0;color:var(--mut);font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-weight:600;font-size:13px}
+td.r,th.r{text-align:right}
+.pos{color:#7fe0a5}.neg{color:#ff8a80}
+.log{max-height:260px;overflow:auto;font-size:14px;color:#cfdcd3;padding-left:0;list-style:none;margin:0}
+.log li{padding:4px 0;border-bottom:1px solid #1b2a22}
+.host .row{margin-top:8px}
+.note{font-size:13px;color:var(--mut)}
+</style>
+<section class="wrap grid">
+  <div class="panel" id="seatPanel"><h2>Tu lugar</h2><p>Cargando…</p></div>
+  <div class="panel"><h2>Cuentas</h2>
+    <table><thead><tr><th>Jugador</th><th class="r">Cajas</th><th class="r">Fichas</th><th class="r">Neto</th></tr></thead><tbody id="cuentas"><tr><td colspan="4" class="note">Todavía no se sentó nadie.</td></tr></tbody></table>
+    <p class="note">Neto = fichas que tiene menos lo que pagó en cajas. Sirve para arreglar al final.</p>
+  </div>
+  <div class="panel host" id="hostPanel" hidden><h2>Sos el líder</h2><div id="hostBody"></div></div>
+  <div class="panel"><h2>Lo que pasó</h2><ul class="log" id="log"><li>Sin jugadas todavía.</li></ul></div>
+</section>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(Number(n)||0).toLocaleString('es-AR');
+const RANKS='23456789TJQKA',SUITS={s:'♠',h:'♥',d:'♦',c:'♣'};
+const NOMBRES=['Carta alta','Par','Doble par','Trío','Escalera','Color','Full','Póker','Escalera de color'];
+let S=null,me=null,myCards=null,myCardsMano=-1,sentV=-1,confirmReset=false;
+let sala=(new URLSearchParams(location.search).get('sala')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);
+
+/* identidad: un código guardado en el teléfono para recuperar el lugar si se corta */
+let token='';try{token=localStorage.getItem('pokerToken')||''}catch(e){}
+if(token.length<16){const a=new Uint8Array(16);crypto.getRandomValues(a);token=[...a].map(b=>b.toString(16).padStart(2,'0')).join('');try{localStorage.setItem('pokerToken',token)}catch(e){}}
+
+function eval5(cs){
+  const r=cs.map(c=>RANKS.indexOf(c[0])).sort((a,b)=>b-a);const fl=cs.every(c=>c[1]===cs[0][1]);
+  const u=[...new Set(r)];let st=-1;if(u.length===5){if(u[0]-u[4]===4)st=u[0];else if(u[0]===12&&u[1]===3)st=3}
+  const cnt={};r.forEach(x=>cnt[x]=(cnt[x]||0)+1);const g=Object.entries(cnt).map(([k,v])=>[+k,v]).sort((a,b)=>b[1]-a[1]||b[0]-a[0]);
+  if(st>=0&&fl)return[8];if(g[0][1]===4)return[7];if(g[0][1]===3&&g[1][1]===2)return[6];if(fl)return[5];if(st>=0)return[4];
+  if(g[0][1]===3)return[3];if(g[0][1]===2&&g[1][1]===2)return[2];if(g[0][1]===2)return[1];return[0];
+}
+function miJuego(){const cs=[...myCards,...(S.comunidad||[]).filter(okCard)];if(cs.length<5)return -1;let b=-1;const n=cs.length;
+  for(let x=0;x<n;x++)for(let y=x;y<n;y++){const f=cs.filter((_,i)=>i!==x&&i!==y);if(f.length===5)b=Math.max(b,eval5(f)[0])}return b}
+
+const socket=io({transports:['websocket','polling']});
+function vista(){$('#inicio').hidden=!!sala;$('#juego').hidden=!sala}
+function irSala(c){sala=c;S=null;me=null;myCards=null;history.replaceState(null,'','?sala='+c);vista();render();socket.emit('hola',{token,sala})}
+socket.on('connect',()=>{$('#conn').style.display='none';if(sala)socket.emit('hola',{token,sala})});
+socket.on('noSala',d=>{sala='';history.replaceState(null,'',location.pathname);vista();$('#err').textContent='Esa sala no existe o ya se cerró. Revisá el código o creá una nueva.'});
+$('#bCrear').onclick=()=>{$('#bCrear').disabled=true;socket.emit('crear',{token},r=>{$('#bCrear').disabled=false;if(r&&r.sala)irSala(r.sala)})};
+$('#fEntrar').onsubmit=e=>{e.preventDefault();const c=$('#cod').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==4){$('#err').textContent='El código tiene 4 letras o números.';return}$('#err').textContent='';irSala(c)};
+vista();
+socket.on('disconnect',()=>{$('#conn').style.display='block'});
+socket.on('connect_error',()=>{$('#conn').style.display='block'});
+socket.on('yo',d=>{me=d;if(d.apodo)try{localStorage.setItem('apodo',d.apodo)}catch(e){};render()});
+socket.on('estado',d=>{if(d.sala!==sala)return;S=d;render()});
+socket.on('cartas',d=>{if(d&&Array.isArray(d.cartas)){myCards=d.cartas.filter(okCard);myCardsMano=d.mano}else{myCards=null;myCardsMano=-1}render()});
+
+const enviar=(tipo,extra={})=>{sentV=S?S.v:-1;socket.emit('accion',{tipo,...extra});render()};
+const cmd=(c,extra={})=>socket.emit('lider',{cmd:c,...extra});
+let flashT;function flash(t){$('#msg').textContent=t;clearTimeout(flashT);flashT=setTimeout(render,4000)}
+
+const okCard=c=>typeof c==='string'&&/^[2-9TJQKA][shdc]$/.test(c);
+const nom=id=>(S&&S.jugadores&&S.jugadores[id]&&S.jugadores[id].apodo)||'Alguien';
+const sIdx=id=>S?S.asientos.findIndex(a=>a.id===id):-1;
+const potOf=()=>S.asientos.reduce((t,a)=>t+(a.total||0),0);
+function card(c){if(!okCard(c))return'<i class="card back"></i>';const red=c[1]==='h'||c[1]==='d';return`<i class="card ${red?'red':''}"><b>${c[0]==='T'?'10':c[0]}</b><span>${SUITS[c[1]]}</span></i>`}
+
+function render(){
+  const s=S;
+  $('#tBl').textContent=s?`${fmt(s.sb)}/${fmt(s.bb)}`+(s.prox?` → ${fmt(s.prox.sb)}/${fmt(s.prox.bb)}`:''):'100/200';
+  $('#tMano').textContent=s&&s.mano?'#'+s.mano:'—';
+  if(!s){renderDock();renderSeatPanel();return}
+  const n=s.asientos.length,mi=me?sIdx(me.pid):-1,narrow=innerWidth<600,rx=narrow?41:43,ry=narrow?43:41;
+  const winners=new Set((s.resultado||[]).map(r=>r.id));let html='';
+  for(let k=0;k<n;k++){
+    const a=s.asientos[((mi<0?0:mi)+k)%n],ang=(90+k*360/n)*Math.PI/180;
+    const x=50+rx*Math.cos(ang),y=50+ry*Math.sin(ang),bx=50+(rx-17)*Math.cos(ang),by=50+(ry-17)*Math.sin(ang);
+    const isMe=me&&a.id===me.pid,inHand=a.estado==='activo'||a.estado==='allin',j=(s.jugadores||{})[a.id]||{};
+    let cards='';
+    if(a.ver&&a.ver.length)cards=a.ver.map(card).join('');
+    else if(isMe&&myCards&&myCardsMano===s.mano&&a.estado!=='afuera')cards=myCards.map(card).join('');
+    else if(inHand)cards=card(null)+card(null);
+    const cls=['seat',s.turno===a.id?'turn':'',a.estado==='fold'?'fold':'',a.estado==='afuera'&&s.fase==='apuestas'?'out':'',s.fase==='fin'&&winners.has(a.id)?'win':'',j.online===false?'off':''].join(' ');
+    html+=`<div class="${cls}" style="left:${x}%;top:${y}%"><div class="hc">${cards}</div><div class="plate">${s.botonId===a.id?'<span class="dealer">D</span>':''}<b>${esc(nom(a.id))}${isMe?' (vos)':''}${s.lider===a.id?'<span class="lid">Líder</span>':''}</b><span class="num">${fmt(a.fichas)}</span></div><div class="ult">${esc(s.fase==='fin'&&a.gano?'+'+fmt(a.gano):a.ult||'')}</div></div>`;
+    if(a.apuesta>0)html+=`<div class="bet num" style="left:${bx}%;top:${by}%"><i></i>${fmt(a.apuesta)}</div>`;
+  }
+  if(!n)html=`<div class="empty">Mesa vacía. Poné tu nombre abajo y tocá “Sentarme”.</div>`;
+  $('#seats').innerHTML=html;
+  const com=(s.comunidad||[]).filter(okCard);
+  $('#board').innerHTML=com.map(card).join('')+'<i class="slot"></i>'.repeat(Math.max(0,5-com.length));
+  $('#pot').textContent='Pozo '+fmt(potOf());
+  let m='';
+  if(s.fase==='espera')m=n<2?'Esperando que se sienten al menos dos.':s.pausa?'Mesa en pausa.':'Arranca en unos segundos…';
+  else if(s.fase==='fin')m=(s.resultado||[]).map(r=>`${nom(r.id)} gana ${fmt(r.monto)}${r.mano?' con '+r.mano:''}`).join(' · ')+(s.pausa?' · Pausa':'');
+  else if(s.turno)m=me&&s.turno===me.pid?'¡Te toca!':`Le toca a ${nom(s.turno)}`;
+  $('#msg').textContent=m;
+  renderShare();renderDock();renderSeatPanel();renderCuentas();renderLog();renderHost();
+}
+function renderShare(){
+  const link=location.origin+location.pathname+'?sala='+sala,txt='Sumate a jugar al póker: '+link;
+  $('#share').innerHTML=`<span>Sala</span><span class="code">${esc(sala)}</span><a href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Pasar por WhatsApp</a><button class="small" id="bCopy">Copiar link</button>`;
+  $('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('#bCopy').textContent='¡Copiado!'}catch(e){$('#bCopy').textContent=link}};
+}
+
+
+function renderDock(){
+  const s=S,mine=$('#mine'),acts=$('#acts');
+  const a=s&&me?s.asientos[sIdx(me.pid)]:null;
+  const has=a&&myCards&&myCardsMano===s.mano&&a.estado!=='afuera';
+  mine.innerHTML=has?myCards.map(card).join(''):card(null)+card(null);
+  mine.style.opacity=has&&a.estado!=='fold'?1:.5;
+  if(!s){acts.innerHTML='<p class="status">Conectando…</p>';return}
+  if(!a){acts.innerHTML='<p class="status">Sentate en la mesa para jugar (abajo).</p>';return}
+  const jg=has&&a.estado!=='fold'?miJuego():-1,tengo=jg>=0?` Tenés <b>${NOMBRES[jg]}</b>.`:'';
+  if(s.fase!=='apuestas'||s.turno!==me.pid){
+    const t=s.fase==='apuestas'?(a.estado==='fold'?'Te fuiste al mazo. Esperá la próxima.':a.estado==='afuera'?'Entrás en la próxima mano.':`Le toca a <b>${esc(nom(s.turno))}</b>.`):s.fase==='fin'?'Mano terminada. La siguiente arranca sola.':'Esperando la primera mano.';
+    const t2=s.fase==='apuestas'&&s.lider===me.pid&&s.turno&&s.turno!==me.pid?s.asientos[sIdx(s.turno)]:null;
+    acts.innerHTML=`<p class="status">${t}${tengo}</p>${t2?`<div class="row"><button class="small" id="dForzar">${t2.apuesta>=s.max?'Pasar por '+esc(nom(t2.id)):'Mandar al mazo a '+esc(nom(t2.id))}</button></div>`:''}`;
+    if(t2)$('#dForzar').onclick=()=>cmd('forzar',{tipo:t2.apuesta>=s.max?'check':'fold'});
+    return}
+  const toCall=Math.max(0,s.max-a.apuesta),tope=a.apuesta+a.fichas,pot=potOf(),wait=sentV===s.v;
+  const minT=Math.min(s.max+s.minR,tope),canR=tope>s.max&&a.fichas>toCall,r100=x=>Math.round(x/100)*100;
+  const half=Math.min(tope,Math.max(minT,s.max+r100((pot+toCall)/2))),full=Math.min(tope,Math.max(minT,s.max+r100(pot+toCall)));
+  acts.innerHTML=`<p class="status"><b>¡Te toca!</b>${toCall?` Para seguir pagás <b class="num">${fmt(Math.min(toCall,a.fichas))}</b>.`:''}${tengo}</p>
+  <div class="row"><button class="btnFold" data-a="fold" ${wait?'disabled':''}>Al mazo</button>
+  <button class="btnMain" data-a="${toCall?'call':'check'}" ${wait?'disabled':''}>${toCall?(toCall>=a.fichas?'Pagar all-in':'Pagar '+fmt(toCall)):'Pasar'}</button>
+  ${canR?`<button class="btnRaise" id="bRaise" ${wait?'disabled':''}>${s.max?'Subir a':'Apostar'} ${fmt(minT)}</button>`:''}</div>
+  ${canR?`<div class="raise"><input type="range" id="rg" min="${minT}" max="${tope}" step="${s.sb}" value="${minT}" aria-label="Monto">
+  <input type="number" id="rn" min="${minT}" max="${tope}" step="${s.sb}" value="${minT}" aria-label="Monto exacto">
+  <button class="small" data-p="${minT}">Mín</button><button class="small" data-p="${half}">½ pozo</button><button class="small" data-p="${full}">Pozo</button><button class="small" data-p="${tope}">All-in</button></div>`:''}`;
+  const set=v=>{v=Math.max(minT,Math.min(tope,Math.round(+v||minT)));$('#rg').value=v;$('#rn').value=v;$('#bRaise').textContent=(v>=tope?'All-in ':s.max?'Subir a ':'Apostar ')+fmt(v)};
+  acts.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>enviar(b.dataset.a));
+  if(canR){$('#rg').oninput=e=>set(e.target.value);$('#rn').onchange=e=>set(e.target.value);
+    acts.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>set(b.dataset.p));
+    $('#bRaise').onclick=()=>{const v=+$('#rn').value;enviar(v>=tope?'allin':'raise',{monto:v})}}
+}
+function renderSeatPanel(){
+  const p=$('#seatPanel');
+  if(!S||!me){p.innerHTML='<h2>Tu lugar</h2><p>Conectando con la mesa…</p>';return}
+  const j=(S.jugadores||{})[me.pid]||{},a=S.asientos[sIdx(me.pid)];
+  let saved='';try{saved=localStorage.getItem('apodo')||''}catch(e){}
+  if(!a&&!j.sentado){
+    p.innerHTML=`<h2>Tu lugar</h2><p>Escribí tu nombre y tocá <b>Sentarme</b>. Arrancás con una caja de ${fmt(S.caja)}.</p>
+    <form id="fSit" class="row"><input id="apodo" maxlength="18" placeholder="Tu nombre" value="${esc(j.apodo||saved)}" style="flex:1 1 160px" autocomplete="nickname"><button class="btnMain">Sentarme</button></form>`;
+    $('#fSit').onsubmit=e=>{e.preventDefault();const v=$('#apodo').value.trim();if(!v){flash('Poné tu nombre para sentarte.');return}
+      try{localStorage.setItem('apodo',v)}catch(e){}socket.emit('sentarse',{apodo:v})};return}
+  if(!a){p.innerHTML=`<h2>Tu lugar</h2><p>Listo, <b>${esc(nom(me.pid))}</b>. Entrás cuando termine la mano que se está jugando.</p><div class="row"><button id="bUp">Mejor no</button></div>`;$('#bUp').onclick=()=>socket.emit('levantarse');return}
+  const c=(S.cuentas||{})[me.pid]||{},pend=c.pend||0;
+  p.innerHTML=`<h2>Tu lugar</h2><p>Sos <b>${esc(nom(me.pid))}</b> · tenés <b class="num">${fmt(a.fichas)}</b> en fichas · compraste ${c.cajas||0} ${c.cajas===1?'caja':'cajas'}${pend?` (+${pend} que entra al terminar la mano)`:''}.</p>
+  <div class="row"><button class="btnRaise" id="bBuy">Comprar otra caja (${fmt(S.caja)})</button><button id="bUp">${j.sentado===false?'Volver a sentarme':'Levantarme'}</button></div>
+  <p class="note">${j.sentado===false?'Te levantás al terminar la mano; tus fichas quedan guardadas.':'Si se te corta, volvé a abrir el mismo link desde el mismo teléfono y seguís en tu lugar.'}</p>`;
+  $('#bBuy').onclick=()=>socket.emit('recompra');
+  $('#bUp').onclick=()=>j.sentado===false?socket.emit('sentarse',{apodo:nom(me.pid)}):socket.emit('levantarse');
+}
+function renderCuentas(){
+  const s=S,c=s.cuentas||{},ids=Object.keys(c);
+  if(!ids.length){$('#cuentas').innerHTML='<tr><td colspan="4" class="note">Todavía no se sentó nadie.</td></tr>';return}
+  let tot=0;
+  const rows=ids.map(id=>{const a=s.asientos[sIdx(id)],x=c[id];const f=(a?a.fichas+(s.fase==='apuestas'?a.total:0):0)+(x.guard||0)+(x.pend||0)*s.caja;const caj=(x.cajas||0)+(x.pend||0);const net=f-caj*s.caja;tot+=net;return{id,f,caj,net}}).sort((a,b)=>b.net-a.net);
+  $('#cuentas').innerHTML=rows.map(r=>`<tr><td>${esc(nom(r.id))}</td><td class="r num">${r.caj}</td><td class="r num">${fmt(r.f)}</td><td class="r num ${r.net>0?'pos':r.net<0?'neg':''}">${r.net>0?'+':''}${fmt(r.net)}</td></tr>`).join('')+`<tr><td class="note">Control (tiene que dar 0)</td><td></td><td></td><td class="r num note">${fmt(tot)}</td></tr>`;
+}
+function renderLog(){const l=(S.log||[]).slice().reverse();$('#log').innerHTML=l.length?l.map(t=>`<li>${esc(t)}</li>`).join(''):'<li>Sin jugadas todavía.</li>'}
+function renderHost(){
+  const p=$('#hostPanel'),soy=S&&me&&S.lider===me.pid;p.hidden=!soy;if(!soy)return;const s=S,next=s.prox||{sb:s.sb};
+  const otros=s.asientos.filter(a=>a.id!==me.pid);
+  const t=s.fase==='apuestas'&&s.turno&&s.turno!==me.pid?s.asientos[sIdx(s.turno)]:null,puedePasar=t&&t.apuesta>=s.max;
+  $('#hostBody').innerHTML=`${t?`<p>Le toca a <b>${esc(nom(t.id))}</b>. Si se colgó, tocá por él:</p>
+  <div class="row"><button class="btnMain" id="fPasar">${puedePasar?'Pasar por '+esc(nom(t.id)):'Mandar al mazo a '+esc(nom(t.id))}</button>${puedePasar?`<button class="btnFold" id="fMazo">Al mazo</button>`:''}</div>`:'<p>Cuando alguien se cuelgue con su turno, acá vas a poder tocar por él.</p>'}
+  <div class="row"><button id="hDeal" ${s.fase==='apuestas'||s.asientos.length<2?'disabled':''}>Repartir ya</button>
+  <button id="hPause">${s.pausa?'Reanudar':'Pausar al terminar la mano'}</button>
+  <button id="hBl">${next.sb===100?'Subir ciegas a 200/400':'Volver a 100/200'}</button></div>
+  ${otros.length?`<p class="note" style="margin-top:12px">Jugadores</p><div class="row">${otros.map(a=>`<button class="small" data-kick="${esc(a.id)}">Sacar a ${esc(nom(a.id))}</button><button class="small" data-boss="${esc(a.id)}">Darle el mando</button>`).join('')}</div>`:''}
+  <div class="row"><button class="btnFold" id="hReset">${confirmReset?'Tocá de nuevo: se borra todo':'Reiniciar mesa y cuentas'}</button></div>
+  <p class="note">El cambio de ciegas se aplica desde la próxima mano.</p>`;
+  const fp=$('#fPasar');if(fp)fp.onclick=()=>cmd('forzar',{tipo:puedePasar?'check':'fold'});
+  const fm=$('#fMazo');if(fm)fm.onclick=()=>cmd('forzar',{tipo:'fold'});
+  $('#hDeal').onclick=()=>cmd('repartir');$('#hPause').onclick=()=>cmd('pausa');$('#hBl').onclick=()=>cmd('ciegas');
+  document.querySelectorAll('[data-kick]').forEach(b=>b.onclick=()=>cmd('sacar',{pid:b.dataset.kick}));
+  document.querySelectorAll('[data-boss]').forEach(b=>b.onclick=()=>cmd('pasarMando',{pid:b.dataset.boss}));
+  $('#hReset').onclick=()=>{if(!confirmReset){confirmReset=true;renderHost();setTimeout(()=>{confirmReset=false;renderHost()},5000);return}confirmReset=false;cmd('reset')};
+}
+addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(render,120)});
+render();
+}
+</script>
+</body>
+</html>
