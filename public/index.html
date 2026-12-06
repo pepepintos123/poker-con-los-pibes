@@ -75,15 +75,15 @@ input{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1px s
     <form class="box" id="fEntrar"><label for="cod" style="display:block;font:700 16px Sora,sans-serif;margin-bottom:10px">Entrar con código</label>
       <div class="row" style="flex-wrap:nowrap"><input id="cod" class="cod" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters"><button class="b-main" style="height:58px;padding:0 20px;font:700 16px Sora,sans-serif">Entrar</button></div>
       <p class="note" style="margin:10px 0 0">O tocá el link que te pasaron por WhatsApp.</p><div class="err" id="err"></div></form>
-    <div class="box" id="rankTop"></div>
-    <div class="box" id="adminBox" hidden></div>
   </div>
   <div id="tabRanking" class="stack" hidden><div class="box" id="rankBox"><h2>Ranking del grupo</h2><p class="note">Cargando…</p></div></div>
+  <div id="tabAdmin" class="stack" hidden><h1 style="font-size:22px">Admin</h1><p class="note" style="margin:-6px 0 0">Esto lo ves solo vos.</p><div class="box" id="adminBox"></div></div>
 </main>
 <nav class="nav" id="nav" hidden aria-label="Secciones"><div>
   <button data-tab="jugar" class="on"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></svg>Jugar</button>
   <button data-tab="ranking"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V11M12 20V5M18 20v-6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Ranking</button>
   <button data-tab="balance"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Mi balance</button>
+  <button data-tab="admin" hidden><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Admin</button>
 </div></nav>
 
 <!-- ================= CREAR MESA ================= -->
@@ -305,12 +305,14 @@ function vista(){
   const enMesa=!!sala;
   $('#juego').hidden=!enMesa;$('#cfgView').hidden=enMesa||!enReglas;$('#perfilView').hidden=enMesa||enReglas||!perfilAbierto;
   $('#inicio').hidden=enMesa||enReglas||!!perfilAbierto;$('#nav').hidden=enMesa||enReglas;
-  $('#tabJugar').hidden=tab!=='jugar';$('#tabRanking').hidden=tab!=='ranking';
+  const admin=!!(cuenta&&cuenta.admin);if(tab==='admin'&&!admin)tab='jugar';
+  $('#tabJugar').hidden=tab!=='jugar';$('#tabRanking').hidden=tab!=='ranking';$('#tabAdmin').hidden=tab!=='admin';
+  $('#nav [data-tab="admin"]').hidden=!admin;
   $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===(perfilAbierto?'balance':tab)));
 }
 $$('#nav button').forEach(b=>b.onclick=()=>{const t=b.dataset.tab;
   if(t==='balance'){if(cuenta)abrirPerfil();else{tab='jugar';perfilAbierto=null;vista();$('#cuentaBox').scrollIntoView({behavior:'smooth'});const u=$('#cUsr');if(u)u.focus()}return}
-  tab=t;perfilAbierto=null;vista();scrollTo(0,0);if(t==='ranking')cargarRanking()});
+  tab=t;perfilAbierto=null;vista();scrollTo(0,0);if(t==='ranking')cargarRanking();if(t==='admin'){adminLista=null;renderAdmin()}});
 function irSala(c){sala=c;S=null;me=null;myCards=null;enReglas=false;history.replaceState(null,'','?sala='+c);vista();render();socket.emit('hola',{token,sesion,sala})}
 socket.on('connect',()=>{$('#conn').style.display='none';
   socket.emit('cuenta',{sesion},c=>{cuenta=c;cuentaCargada=true;if(!c&&sesion)guardarSesion('');miResumen=null;renderCuenta();if(sala)socket.emit('hola',{token,sesion,sala});
@@ -402,7 +404,7 @@ function renderCuenta(){
     if(!usuario||!/^\d{4}$/.test(pin)){$('#eCta').textContent='Completá el usuario y un PIN de 4 números.';return}
     socket.emit(tabCuenta==='crear'?'registrar':'login',{usuario,pin},r=>{if(r.error){$('#eCta').textContent=r.error;return}
       guardarSesion(r.sesion);cuenta=r.cuenta;miResumen=null;renderCuenta()})};
-  $('#adminBox').hidden=true;
+  renderAdmin();
 }
 
 /* ---------- ranking ---------- */
@@ -410,11 +412,9 @@ function cargarRanking(){socket.emit('ranking',{},r=>{rankData=r.ranking||[];ren
 function rankLista(lista){return`<ul class="rank">${lista.map((u,i)=>`<li><span class="puesto">${i+1}</span><button class="who" data-perfil="${esc(u.usuario)}">${av(u.foto,u.nombre,34)}<span style="text-align:left;font-weight:600">${esc(u.nombre)}<span class="sub">${u.noches} ${u.noches===1?'noche':'noches'} · ganó ${u.ganadas}</span></span></button><span class="tot num ${clase(u.total)}">${signo(u.total)}</span></li>`).join('')}</ul>`}
 function renderRanking(){
   const vacio='<p class="note">Todavía no hay noches cerradas. Cuando el líder cierre una mesa, acá aparece quién va ganando.</p>';
-  if(!rankData){$('#rankTop').innerHTML='<h2 style="font-size:16px">Ranking del grupo</h2><p class="note">Cargando…</p>';return}
-  $('#rankTop').innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="font-size:16px">Ranking del grupo</h2>${rankData.length>3?'<button class="small b-ghost" id="bVerRank" style="border:0">Ver todo</button>':''}</div>${rankData.length?rankLista(rankData.slice(0,3)):vacio}`;
+  if(!rankData)return;
   $('#rankBox').innerHTML=`<h2>Ranking del grupo</h2><p class="note">Toda la plata ganada o perdida, sumando todas las noches cerradas.</p>${rankData.length?rankLista(rankData):vacio}`;
   $$('[data-perfil]').forEach(x=>x.onclick=()=>abrirPerfil(x.dataset.perfil));
-  const vr=$('#bVerRank');if(vr)vr.onclick=()=>{tab='ranking';vista();scrollTo(0,0)};
 }
 
 /* ---------- perfil: balance, foto e historial ---------- */
@@ -486,9 +486,10 @@ $('#fotoCam').onchange=e=>{elegirFoto(e.target.files[0]);e.target.value=''};
 $('#fotoGal').onchange=e=>{elegirFoto(e.target.files[0]);e.target.value=''};
 
 function renderAdmin(){
-  const b=$('#adminBox');b.hidden=!(cuenta&&cuenta.admin);if(b.hidden)return;
-  if(!adminLista){b.innerHTML='<h2 style="font-size:16px">Admin</h2><p class="note">Cargando usuarios…</p>';socket.emit('adminUsuarios',{sesion},r=>{adminLista=r.usuarios||[];renderAdmin()});return}
-  b.innerHTML=`<h2 style="font-size:16px">Admin · resetear PINs</h2><p class="note">Si alguien se olvidó el PIN, tocá Resetear y pasale el número nuevo.</p>${adminMsg?`<p class="pos">${esc(adminMsg)}</p>`:''}
+  vista();const b=$('#adminBox');if(!(cuenta&&cuenta.admin)){b.innerHTML='';adminLista=null;return}
+  if(tab!=='admin')return;
+  if(!adminLista){b.innerHTML='<h2 style="font-size:16px">Resetear PINs</h2><p class="note">Cargando usuarios…</p>';socket.emit('adminUsuarios',{sesion},r=>{adminLista=r.usuarios||[];renderAdmin()});return}
+  b.innerHTML=`<h2 style="font-size:16px">Resetear PINs</h2><p class="note">Si alguien se olvidó el PIN, tocá Resetear y pasale el número nuevo.</p>${adminMsg?`<p class="pos">${esc(adminMsg)}</p>`:''}
     <ul class="ulist">${adminLista.map(u=>`<li><span>${esc(u.nombre)}</span><button class="small" data-reset="${Number(u.id)}" data-n="${esc(u.nombre)}">Resetear PIN</button></li>`).join('')||'<li>Todavía no hay cuentas.</li>'}</ul>`;
   b.querySelectorAll('[data-reset]').forEach(x=>x.onclick=()=>socket.emit('adminResetPin',{sesion,id:+x.dataset.reset},r=>{adminMsg=r.pin?`Nuevo PIN de ${x.dataset.n}: ${r.pin}`:(r.error||'');renderAdmin()}));
 }
