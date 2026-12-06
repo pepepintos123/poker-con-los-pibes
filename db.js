@@ -51,7 +51,9 @@ async function init() {
         neto int not null,
         cerrada timestamptz default now()
       );
-      create index if not exists resultados_usuario on resultados(usuario_id);`);
+      create index if not exists resultados_usuario on resultados(usuario_id);
+      alter table usuarios add column if not exists avatar text;
+      alter table usuarios add column if not exists avatar_v int default 0;`);
     console.log('Base de datos: Postgres');
   } else {
     try { mem = { ...mem, ...JSON.parse(fs.readFileSync(ARCHIVO, 'utf8')) }; } catch (e) { /* vacío */ }
@@ -72,7 +74,7 @@ function pinOk(pin, guardado) {
 }
 
 /* ---------- usuarios ---------- */
-const fila = r => r && { id: r.id, usuario: r.usuario, nombre: r.nombre, pin_hash: r.pin_hash };
+const fila = r => r && { id: r.id, usuario: r.usuario, nombre: r.nombre, pin_hash: r.pin_hash, avatar_v: r.avatar_v || 0 };
 async function crearUsuario(usuario, nombre, pin) {
   const h = hashPin(pin);
   if (pool) {
@@ -87,7 +89,7 @@ async function usuarioPorNombre(usuario) {
   return mem.usuarios.find(u => u.usuario === usuario) || null;
 }
 async function listarUsuarios() {
-  if (pool) return (await pool.query('select id, usuario, nombre from usuarios order by usuario')).rows;
+  if (pool) return (await pool.query('select id, usuario, nombre, avatar_v from usuarios order by usuario')).rows;
   return mem.usuarios.map(({ id, usuario, nombre }) => ({ id, usuario, nombre })).sort((a, b) => a.usuario.localeCompare(b.usuario));
 }
 async function setPin(id, pin) {
@@ -96,6 +98,17 @@ async function setPin(id, pin) {
   const u = mem.usuarios.find(x => x.id === id); if (u) u.pin_hash = h;
   for (const [t, uid] of Object.entries(mem.sesiones)) if (uid === id) delete mem.sesiones[t];
   persistir();
+}
+
+/* ---------- foto de perfil (una imagen chica por usuario) ---------- */
+async function setFoto(id, data) { // data: data URL o null para borrarla; devuelve la versión nueva
+  if (pool) return (await pool.query('update usuarios set avatar=$1, avatar_v=coalesce(avatar_v,0)+1 where id=$2 returning avatar_v', [data, id])).rows[0]?.avatar_v || 0;
+  const u = mem.usuarios.find(x => x.id === id); if (!u) return 0;
+  u.avatar = data; u.avatar_v = (u.avatar_v || 0) + 1; persistir(); return u.avatar_v;
+}
+async function fotoDe(id) {
+  if (pool) { const r = (await pool.query('select avatar, avatar_v from usuarios where id=$1', [id])).rows[0]; return r && r.avatar ? { data: r.avatar, v: r.avatar_v } : null; }
+  const u = mem.usuarios.find(x => x.id === id); return u && u.avatar ? { data: u.avatar, v: u.avatar_v } : null;
 }
 
 /* ---------- sesiones (el celu queda logueado) ---------- */
@@ -166,7 +179,7 @@ async function historial(usuarioId) {
 }
 async function ranking() {
   if (pool) {
-    const r = await pool.query(`select u.usuario, u.nombre, count(r.id)::int as noches, coalesce(sum(r.neto),0)::int as total,
+    const r = await pool.query(`select u.id, u.avatar_v, u.usuario, u.nombre, count(r.id)::int as noches, coalesce(sum(r.neto),0)::int as total,
       (count(*) filter (where r.neto > 0))::int as ganadas
       from usuarios u join resultados r on r.usuario_id = u.id group by u.id order by total desc, noches desc`);
     return r.rows;
@@ -174,10 +187,15 @@ async function ranking() {
   const t = {};
   for (const c of mem.cierres) for (const f of c.datos.filas) if (f.usuarioId) {
     const u = mem.usuarios.find(x => x.id === f.usuarioId); if (!u) continue;
-    const e = t[u.id] || (t[u.id] = { usuario: u.usuario, nombre: u.nombre, noches: 0, total: 0, ganadas: 0 });
+    const e = t[u.id] || (t[u.id] = { id: u.id, avatar_v: u.avatar && u.avatar_v || 0, usuario: u.usuario, nombre: u.nombre, noches: 0, total: 0, ganadas: 0 });
     e.noches++; e.total += f.neto; if (f.neto > 0) e.ganadas++;
   }
   return Object.values(t).sort((a, b) => b.total - a.total || b.noches - a.noches);
 }
 
-module.exports = { historial, ranking, guardarCierre, init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };
+async function actualizarCierre(id, datos) {
+  if (pool) { await pool.query('update cierres set datos=$1 where id=$2', [datos, id]); return; }
+  const c = mem.cierres.find(x => x.id === id); if (c) { c.datos = datos; persistir(); }
+}
+
+module.exports = { setFoto, fotoDe, actualizarCierre, historial, ranking, guardarCierre, init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };

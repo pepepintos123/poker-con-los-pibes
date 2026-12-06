@@ -47,6 +47,21 @@ const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/salud', (_, r) => r.send('ok'));
+// fotos de perfil: se sirven aparte para no mandarlas en cada jugada
+const cacheFotos = new Map();
+app.get('/foto/:id', async (req, res) => {
+  const id = Number(req.params.id); if (!Number.isInteger(id)) return res.sendStatus(404);
+  try {
+    let f = cacheFotos.get(id);
+    if (!f || String(f.v) !== String(req.query.v || f.v)) {
+      const r = await db.fotoDe(id); if (!r) return res.sendStatus(404);
+      const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(r.data); if (!m) return res.sendStatus(404);
+      f = { v: r.v, tipo: m[1], buf: Buffer.from(m[2], 'base64') }; cacheFotos.set(id, f);
+    }
+    res.set('Content-Type', f.tipo).set('Cache-Control', 'public, max-age=31536000, immutable').send(f.buf);
+  } catch (e) { res.sendStatus(500); }
+});
+const fotoUrl = u => (u && u.avatar_v ? `/foto/${u.id}?v=${u.avatar_v}` : null);
 const server = http.createServer(app);
 const io = new Server(server);
 
@@ -84,10 +99,11 @@ const fmt = n => Math.round(Number(n) || 0).toLocaleString('es-AR');
 function pagosMinimos(filas) {
   const deben = filas.filter(f => f.neto < 0).map(f => ({ id: f.id, nombre: f.nombre, m: -f.neto })).sort((a, b) => b.m - a.m);
   const cobran = filas.filter(f => f.neto > 0).map(f => ({ id: f.id, nombre: f.nombre, m: f.neto })).sort((a, b) => b.m - a.m);
+  // cada pago guarda quién paga y quién cobra, para que ellos puedan marcarlo como pagado
   const pagos = []; let i = 0, j = 0;
   while (i < deben.length && j < cobran.length) {
     const m = Math.min(deben[i].m, cobran[j].m);
-    if (m > 0) pagos.push({ de: deben[i].nombre, a: cobran[j].nombre, monto: m });
+    if (m > 0) pagos.push({ de: deben[i].nombre, a: cobran[j].nombre, deId: deben[i].id, aId: cobran[j].id, monto: m, pagado: false });
     deben[i].m -= m; cobran[j].m -= m;
     if (!deben[i].m) i++; if (!cobran[j].m) j++;
   }
@@ -265,7 +281,7 @@ function crearSala(code, guardado, reglas) {
     clearTimeout(tNext); clearTimeout(tTurno); turnoKey = '';
     s.fase = 'cerrada'; s.turno = null; s.turnoHasta = 0;
     log(`${nom(pid)} cerró la mesa`);
-    db.guardarCierre(code, { ...s.cierre, reglas: c }).then(id => { s.cierre.guardado = !!id; s.v++; emitir(); guardar(); })
+    db.guardarCierre(code, { ...s.cierre, reglas: c }).then(id => { s.cierre.guardado = !!id; s.cierre.id = id; s.v++; emitir(); guardar(); })
       .catch(e => { console.error('No se pudo guardar el cierre', e.message); s.cierre.guardado = false; s.cierre.error = true; s.v++; emitir(); });
     s.v++; emitir(); guardar();
   }
@@ -295,7 +311,7 @@ function crearSala(code, guardado, reglas) {
 
   function publico() {
     const jug = {};
-    for (const p of Object.values(players)) jug[p.pid] = { apodo: p.apodo, sentado: !!p.sentado, online: online(p.pid), invitado: !p.usuarioId };
+    for (const p of Object.values(players)) jug[p.pid] = { apodo: p.apodo, sentado: !!p.sentado, online: online(p.pid), invitado: !p.usuarioId, foto: p.foto || null };
     return { ...s, sala: code, jugadores: jug, ahora: Date.now() };
   }
   const cartasDe = pid => Q.mano === s.mano && Q.cartas[pid] ? { mano: s.mano, cartas: Q.cartas[pid] } : null;
@@ -316,7 +332,7 @@ function crearSala(code, guardado, reglas) {
     entrar(so, tok, user) {
       let p = Object.values(players).find(x => x.token === tok);
       if (!p) { const pid = crypto.randomBytes(6).toString('hex'); p = players[pid] = { pid, token: tok, apodo: '', sentado: false }; }
-      if (user) { p.usuarioId = user.id; p.apodo = user.nombre; }
+      if (user) { p.usuarioId = user.id; p.apodo = user.nombre; p.foto = fotoUrl(user); }
       if (!s.lider && tok === liderToken) s.lider = p.pid;
       so.data.pid = p.pid; so.data.sala = code;
       (sockets[p.pid] = sockets[p.pid] || new Set()).add(so);
@@ -335,6 +351,15 @@ function crearSala(code, guardado, reglas) {
       p.sentado = true; tick();
     },
     parar(pid) { pararReloj(pid); },
+    actualizarFoto(uid, url) { let hay = false; for (const p of Object.values(players)) if (p.usuarioId === uid) { p.foto = url; hay = true; } if (hay) { s.v++; emitir(); guardar(); } },
+    // el que paga, el que cobra o el líder marcan un pago como hecho (o lo desmarcan)
+    pagado(pid, idx) {
+      const pg = s.fase === 'cerrada' && s.cierre && s.cierre.pagos && s.cierre.pagos[Number(idx)];
+      if (!pg || (pid !== pg.deId && pid !== pg.aId && !esLider(pid))) return;
+      pg.pagado = !pg.pagado; log(`${nom(pid)} marcó ${pg.pagado ? 'pagado' : 'sin pagar'}: ${pg.de} → ${pg.a}`);
+      if (s.cierre.id) db.actualizarCierre(s.cierre.id, { ...s.cierre, reglas: s.cfg }).catch(() => {});
+      s.v++; emitir(); guardar();
+    },
     levantarse(pid) { const p = players[pid]; if (!p) return; p.sentado = false; delete s.solic.entradas[pid]; tick(); },
     accion(pid, d) { if (aplicar(pid, String(d.tipo), d.monto)) tick(); },
     // Se compra caja con 1.000 fichas o menos, de a una, y entra en la próxima mano.
@@ -424,7 +449,7 @@ function codigoNuevo() {
 const limpio = (t, n) => String(t || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
 const codigo = c => limpio(c, 8).toUpperCase().replace(/[^A-Z0-9]/g, '');
 const esAdmin = u => !!(u && ADMINS.includes(u.usuario));
-const pubCuenta = u => u && { usuario: u.usuario, nombre: u.nombre, admin: esAdmin(u) };
+const pubCuenta = u => u && { usuario: u.usuario, nombre: u.nombre, admin: esAdmin(u), foto: fotoUrl(u) };
 const intentos = {}; // usuario -> {n, hasta}: frena a quien prueba PINs al azar
 async function ident(d) {
   const user = await db.usuarioPorSesion(limpio(d && d.sesion, 64)).catch(() => null);
@@ -468,6 +493,19 @@ io.on('connection', so => {
     if (!/^\d{4}$/.test(String(d.nuevo || ''))) return cb({ error: 'El PIN nuevo tiene que ser de 4 números.' });
     await db.setPin(user.id, String(d.nuevo)); cb({ sesion: await db.crearSesion(user.id) });
   });
+  // foto de perfil: la achica el celular (256 px) antes de mandarla
+  so.on('subirFoto', async (d, cb) => {
+    cb = ack(cb); const { user } = await ident(d);
+    if (!user) return cb({ error: 'Entrá a tu cuenta para poner una foto.' });
+    const data = d && d.data === null ? null : String(d && d.data || '');
+    if (data !== null && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data) || data.length > 300000)) return cb({ error: 'Esa foto no sirve. Probá con otra.' });
+    try {
+      const v = await db.setFoto(user.id, data); cacheFotos.delete(user.id);
+      const url = data ? `/foto/${user.id}?v=${v}` : null;
+      for (const sa of Object.values(salas)) sa.actualizarFoto(user.id, url);
+      cb({ foto: url });
+    } catch (e) { cb({ error: 'No se pudo guardar la foto. Probá de nuevo.' }); }
+  });
   so.on('adminUsuarios', async (d, cb) => { const { user } = await ident(d); if (!esAdmin(user)) return ack(cb)({ error: 'No sos admin.' }); ack(cb)({ usuarios: await db.listarUsuarios() }); });
   so.on('adminResetPin', async (d, cb) => {
     cb = ack(cb); const { user } = await ident(d); if (!esAdmin(user)) return cb({ error: 'No sos admin.' });
@@ -483,14 +521,14 @@ io.on('connection', so => {
       if (!quien) return cb({ error: user ? 'No encontré ese usuario.' : 'Entrá a tu cuenta para ver tu balance.' });
       const h = await db.historial(quien.id);
       const total = h.reduce((t, x) => t + x.neto, 0);
-      cb({ usuario: quien.usuario, nombre: quien.nombre, propio: !!(user && user.id === quien.id), total, noches: h.length,
+      cb({ usuario: quien.usuario, nombre: quien.nombre, foto: fotoUrl(quien), propio: !!(user && user.id === quien.id), total, noches: h.length,
         cajas: h.reduce((t, x) => t + x.cajas, 0), ganadas: h.filter(x => x.neto > 0).length,
         mejor: h.length ? Math.max(...h.map(x => x.neto)) : 0, peor: h.length ? Math.min(...h.map(x => x.neto)) : 0,
         noches_: h.map(x => ({ fecha: x.fecha, codigo: x.codigo, cajas: x.cajas, neto: x.neto,
           pagos: (x.pagos || []).filter(p => p.de === x.nombre || p.a === x.nombre).map(p => p.de === x.nombre ? { a: p.a, monto: -p.monto } : { a: p.de, monto: p.monto }) })) });
     } catch (e) { console.error('perfil', e.message); cb({ error: 'No se pudo cargar el balance. Probá de nuevo en un rato.' }); }
   });
-  so.on('ranking', async (d, cb) => { try { ack(cb)({ ranking: await db.ranking() }); } catch (e) { ack(cb)({ error: 'No se pudo cargar el ranking.' }); } });
+  so.on('ranking', async (d, cb) => { try { ack(cb)({ ranking: (await db.ranking()).map(u => ({ usuario: u.usuario, nombre: u.nombre, noches: u.noches, total: u.total, ganadas: u.ganadas, foto: fotoUrl(u) })) }); } catch (e) { ack(cb)({ error: 'No se pudo cargar el ranking.' }); } });
 
   /* salas */
   so.on('crear', async (d, cb) => {
@@ -509,6 +547,7 @@ io.on('connection', so => {
   so.on('accion', d => { const sa = sala(); if (sa && d) sa.accion(so.data.pid, d); });
   so.on('recompra', () => { const sa = sala(); if (sa) sa.recompra(so.data.pid); });
   so.on('parar', () => { const sa = sala(); if (sa) sa.parar(so.data.pid); });
+  so.on('pagado', d => { const sa = sala(); if (sa && d) sa.pagado(so.data.pid, d.idx); });
   so.on('lider', d => { const sa = sala(); if (sa && d) sa.lider(so.data.pid, d); });
   so.on('disconnect', () => { const sa = sala(); if (sa) sa.salir(so); });
 });
