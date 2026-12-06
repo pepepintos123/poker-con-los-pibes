@@ -40,7 +40,8 @@ function limpiarReglas(r = {}) {
   };
 }
 const SALA_VIEJA = 1000 * 60 * 60 * 18; // se borran salas sin uso por 18 horas
-const ADMIN = String(process.env.ADMIN_USUARIO || '').toLowerCase(); // tu usuario: puede resetear PINs
+// tu usuario: puede resetear PINs (se ignoran mayúsculas y espacios; se pueden poner varios separados por coma)
+const ADMINS = String(process.env.ADMIN_USUARIO || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 const app = express();
@@ -422,7 +423,7 @@ function codigoNuevo() {
 /* ---------- conexiones ---------- */
 const limpio = (t, n) => String(t || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
 const codigo = c => limpio(c, 8).toUpperCase().replace(/[^A-Z0-9]/g, '');
-const esAdmin = u => !!(u && ADMIN && u.usuario === ADMIN);
+const esAdmin = u => !!(u && ADMINS.includes(u.usuario));
 const pubCuenta = u => u && { usuario: u.usuario, nombre: u.nombre, admin: esAdmin(u) };
 const intentos = {}; // usuario -> {n, hasta}: frena a quien prueba PINs al azar
 async function ident(d) {
@@ -516,5 +517,6 @@ io.on('connection', so => {
   await db.init();
   try { const m = await db.cargarMesas(18); for (const [c, g] of Object.entries(m)) salas[c] = crearSala(c, g); console.log(`Mesas recuperadas: ${Object.keys(m).length}`); }
   catch (e) { console.error('No se pudieron recuperar las mesas', e.message); }
+  console.log(ADMINS.length ? `Admin: ${ADMINS.join(', ')}` : 'Admin: ninguno (falta ADMIN_USUARIO en Render)');
   server.listen(PORT, () => console.log(`Mesas abiertas en el puerto ${PORT}`));
 })();
