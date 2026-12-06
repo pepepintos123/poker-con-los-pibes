@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#101418">
 <title>Póker con los pibes</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&family=DM+Serif+Display&family=Permanent+Marker&family=DotGothic16&display=swap" rel="stylesheet">
 <style>
 /* Noche de mesa: fondo carbón, paño verde, ficha roja como acento. Botones grandes abajo, al alcance del pulgar. */
 :root{color-scheme:dark;--bg:#101418;--s1:#171C22;--s2:#1B2128;--s3:#262D36;--line:#262D36;--line2:#333C47;--ink:#F4F1EA;--mut:#A3ADB7;--acc:#E5484D;--ok:#1F8A5B;--pos:#5BD08A;--neg:#FF8A82;--gold:#E8B04B;--card:#FBF8F1;--felt1:#23935C;--felt2:#16714A;--felt3:#0E5236}
@@ -33,6 +33,17 @@ input{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1px s
 .lid{font-size:10px;font-weight:700;background:var(--acc);color:#fff;border-radius:6px;padding:1px 5px;margin-left:4px;vertical-align:1px}
 [hidden]{display:none!important}
 .app{max-width:560px;margin:0 auto;padding:16px 16px 110px}
+/* ---- personalidad: póster gastado, billetes, rojo pincel y dorado ---- */
+body{background:radial-gradient(ellipse at 50% -10%,#1E2228 0%,var(--bg) 55%,#07090B 100%) fixed}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.09;mix-blend-mode:screen;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+main,#juego,.nav,#conn{position:relative;z-index:1}.nav{position:fixed}
+.marker{font-family:'Permanent Marker',cursive;font-weight:400;color:var(--acc);letter-spacing:.3px}
+.oro{background:linear-gradient(180deg,#FFF1C2 0%,#F0C25C 45%,#B07A22 75%,#F6D27A 100%);-webkit-background-clip:text;background-clip:text;color:transparent!important;filter:drop-shadow(0 2px 0 rgba(0,0,0,.6))}
+.bill{position:absolute;width:52px;pointer-events:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.5))}.bill svg{display:block;width:100%}
+.lluvia{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
+.lluvia .bill{top:-50px;animation:caer var(--t,2.6s) linear var(--d,0s) forwards}
+@keyframes caer{0%{transform:translate(0,0) rotate(var(--r0,0deg))}100%{transform:translate(var(--dx,30px),110vh) rotate(var(--r1,360deg))}}
+.corona{position:absolute;left:50%;top:-20px;width:30px;transform:translateX(-50%) rotate(-8deg);z-index:4;filter:drop-shadow(0 2px 2px rgba(0,0,0,.6))}.corona svg{display:block;width:100%}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -41,6 +52,9 @@ input{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1px s
 
 <!-- ================= INICIO ================= -->
 <style>
+.hero{position:relative;margin:-6px -6px 12px;text-align:center}
+.hero img{display:block;width:100%;height:auto;border-radius:18px;-webkit-mask-image:radial-gradient(ellipse 72% 80% at 50% 48%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 72% 80% at 50% 48%,#000 62%,transparent 100%)}
+.frase{margin:-4px 0 0;font-size:19px;transform:rotate(-2deg);min-height:1.4em;transition:opacity .25s}
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
 .logo{display:flex;align-items:center;gap:10px;font:700 17px Sora,sans-serif}
 .chipLogo{width:36px;height:36px;border-radius:50%;background:var(--acc);display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 3px var(--bg),inset 0 0 0 5px rgba(255,255,255,.55)}
@@ -59,15 +73,23 @@ input{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1px s
 .rank .who{flex:1;text-align:left;background:none;border:0;padding:0;justify-content:flex-start;gap:10px;min-height:44px}
 .rank .sub{display:block;font-size:12px;color:var(--mut);font-weight:400}
 .rank .tot{font:700 15px Sora,sans-serif}
+.miami{position:relative;height:190px;margin:-16px -16px 16px;border-radius:20px 20px 0 0;overflow:hidden;background:linear-gradient(180deg,#0B2B8F 0%,#123FB8 45%,#0A1E5C 78%,#050B1E 100%)}
+.miami::after{content:"";position:absolute;left:0;right:0;bottom:0;height:46px;background:linear-gradient(180deg,#071433,#03070F)}
+.blimp{position:absolute;left:8%;top:22px;width:70%;animation:flotar 6s ease-in-out infinite}.blimp svg{width:100%;display:block}
+.led{position:absolute;left:12%;right:20%;top:24%;text-align:center;font:400 15px/1.15 'DotGothic16',monospace;color:#F4F1EA;letter-spacing:2px;text-shadow:0 0 6px rgba(255,255,255,.6);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.palma{position:absolute;right:-14px;bottom:0;width:90px;height:180px;z-index:1}
+@keyframes flotar{50%{transform:translate(10px,-6px)}}
 .ulist{list-style:none;padding:0;margin:8px 0 0;max-height:320px;overflow:auto}.ulist li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(16,20,24,.96);backdrop-filter:blur(8px);border-top:1px solid #222931;padding:8px 12px calc(10px + env(safe-area-inset-bottom))}
 .nav div{max-width:560px;margin:0 auto;display:flex;justify-content:space-around}
 .nav button{flex-direction:column;gap:2px;border:0;background:none;color:#8A949E;font-size:12px;min-width:76px}.nav button.on{color:var(--ink)}
 </style>
 <main id="inicio" class="app" hidden>
-  <header class="top">
-    <div class="logo"><span class="chipLogo"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 6 4 9 4 13.5A4 4 0 0 0 10.5 16L9 21h6l-1.5-5A4 4 0 0 0 20 13.5C20 9 15 6 12 2z" fill="#fff"/></svg></span>Póker con los pibes</div>
-    <button id="bYo" aria-label="Mi cuenta" style="width:42px;height:42px;padding:0;border-radius:50%;border:0;background:var(--s3)"></button>
+  <div style="display:flex;justify-content:flex-end;margin-bottom:-4px;position:relative;z-index:2"><button id="bYo" aria-label="Mi cuenta" style="width:42px;height:42px;padding:0;border-radius:50%;border:0;background:var(--s3)"></button></div>
+  <header class="hero">
+    <span class="bill" style="left:-8px;top:18px;transform:rotate(-24deg)"><svg viewBox="0 0 64 32" aria-hidden="true"><rect x="1" y="1" width="62" height="30" rx="3" fill="#3F8A4E" stroke="#1D3B24" stroke-width="2"/><rect x="5" y="5" width="54" height="22" rx="2" fill="none" stroke="#9FD3A8" stroke-width="1.4" stroke-dasharray="3 2"/><circle cx="32" cy="16" r="8" fill="#9FD3A8"/><text x="32" y="21" text-anchor="middle" font-family="Sora,sans-serif" font-weight="800" font-size="13" fill="#1D3B24">$</text></svg></span><span class="bill" style="right:-6px;top:150px;width:44px;transform:rotate(18deg)"><svg viewBox="0 0 64 32" aria-hidden="true"><rect x="1" y="1" width="62" height="30" rx="3" fill="#3F8A4E" stroke="#1D3B24" stroke-width="2"/><rect x="5" y="5" width="54" height="22" rx="2" fill="none" stroke="#9FD3A8" stroke-width="1.4" stroke-dasharray="3 2"/><circle cx="32" cy="16" r="8" fill="#9FD3A8"/><text x="32" y="21" text-anchor="middle" font-family="Sora,sans-serif" font-weight="800" font-size="13" fill="#1D3B24">$</text></svg></span>
+    <img src="logo-pibes.jpg" alt="Póker con los pibes" width="900" height="432">
+    <p class="marker frase" id="frase"></p>
   </header>
   <div id="tabJugar" class="stack">
     <div class="box" id="cuentaBox"><p class="note">Cargando tu cuenta…</p></div>
@@ -198,7 +220,9 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 4px;b
 .raise .pre{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .reloj{display:flex;align-items:center;gap:10px;background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 10px}
 .cierreBox{max-width:560px;margin:10px auto 0;padding:0 14px;display:flex;flex-direction:column;gap:12px}
-.ganador{border-radius:20px;padding:18px;background:linear-gradient(160deg,var(--felt1),var(--felt3))}
+.ganador{position:relative;overflow:hidden;border-radius:20px;padding:22px 18px 18px;background:#0B0C0E;border:1px solid #2A2E35;box-shadow:inset 0 0 60px rgba(0,0,0,.8)}
+.ganador::before{content:"";position:absolute;inset:0;opacity:.5;background:repeating-linear-gradient(90deg,transparent 0 22px,rgba(229,72,77,.15) 22px 24px,transparent 24px 61px),linear-gradient(180deg,transparent 60%,rgba(229,72,77,.18))}
+.ganador>*{position:relative}
 .pago{background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:14px}
 .pago.hecho{border-color:var(--ok)}
 </style>
@@ -253,6 +277,19 @@ function av(foto,nombre,size=40,extra=''){ // foto de perfil o la inicial con un
   const ok=typeof foto==='string'&&/^\/foto\/\d+\?v=\d+$/.test(foto);
   return `<span class="av" style="${st}">${ok?`<img src="${esc(foto)}" alt="">`:esc(n.trim().charAt(0).toUpperCase()||'?')}</span>`;
 }
+const BILL='<svg viewBox="0 0 64 32" aria-hidden="true"><rect x="1" y="1" width="62" height="30" rx="3" fill="#3F8A4E" stroke="#1D3B24" stroke-width="2"/><rect x="5" y="5" width="54" height="22" rx="2" fill="none" stroke="#9FD3A8" stroke-width="1.4" stroke-dasharray="3 2"/><circle cx="32" cy="16" r="8" fill="#9FD3A8"/><text x="32" y="21" text-anchor="middle" font-family="Sora,sans-serif" font-weight="800" font-size="13" fill="#1D3B24">$</text></svg>',CROWN='<svg viewBox="0 0 48 32" aria-hidden="true"><path d="M4 28L2 6l12 10L24 2l10 14L46 6l-2 22z" fill="none" stroke="url(#oroG)" stroke-width="3.5" stroke-linejoin="round"/><defs><linearGradient id="oroG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE8A3"/><stop offset=".5" stop-color="#E8B04B"/><stop offset="1" stop-color="#A8741F"/></linearGradient></defs></svg>';
+const FRASES=['Hoy se cobra.','Fichas arriba, pibes.','El que no arriesga, no cobra.','Esta noche es tuya.','Que se note quién manda.','La suerte se trabaja.'];
+let fraseI=Math.floor(Math.random()*FRASES.length);
+function rotarFrase(){const f=document.getElementById('frase');if(!f)return;f.style.opacity=0;setTimeout(()=>{f.textContent=FRASES[fraseI++%FRASES.length];f.style.opacity=1},250)}
+setInterval(()=>{if(!document.getElementById('inicio').hidden)rotarFrase()},4500);
+function lluvia(n=22){ // lluvia de billetes cuando ganás
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const box=document.createElement('div');box.className='lluvia';
+  for(let i=0;i<n;i++){const b=document.createElement('span');b.className='bill';b.innerHTML=BILL;
+    b.style.cssText=`left:${Math.random()*100}%;width:${38+Math.random()*26}px;--d:${(Math.random()*1.2).toFixed(2)}s;--t:${(2.2+Math.random()*1.6).toFixed(2)}s;--dx:${Math.round(Math.random()*120-60)}px;--r0:${Math.round(Math.random()*90-45)}deg;--r1:${Math.round(Math.random()*720-360)}deg`;box.appendChild(b)}
+  document.body.appendChild(box);setTimeout(()=>box.remove(),5200);
+}
+let lluviaMano=-1,lluviaCierre=false;
 function pagosMinimos(filas){ // misma cuenta que el servidor
   const deben=filas.filter(f=>f.neto<0).map(f=>({n:f.nombre,m:-f.neto})).sort((a,b)=>b.m-a.m),cobran=filas.filter(f=>f.neto>0).map(f=>({n:f.nombre,m:f.neto})).sort((a,b)=>b.m-a.m),out=[];let i=0,j=0;
   while(i<deben.length&&j<cobran.length){const m=Math.min(deben[i].m,cobran[j].m);if(m>0)out.push({de:deben[i].n,a:cobran[j].n,monto:m});deben[i].m-=m;cobran[j].m-=m;if(!deben[i].m)i++;if(!cobran[j].m)j++}
@@ -413,7 +450,10 @@ function rankLista(lista){return`<ul class="rank">${lista.map((u,i)=>`<li><span 
 function renderRanking(){
   const vacio='<p class="note">Todavía no hay noches cerradas. Cuando el líder cierre una mesa, acá aparece quién va ganando.</p>';
   if(!rankData)return;
-  $('#rankBox').innerHTML=`<h2>Ranking del grupo</h2><p class="note">Toda la plata ganada o perdida, sumando todas las noches cerradas.</p>${rankData.length?rankLista(rankData):vacio}`;
+  const rey=rankData.find(u=>u.total>0);
+  $('#rankBox').innerHTML=`${rey?`<div class="miami"><div class="blimp"><svg viewBox="0 0 300 110" aria-hidden="true"><path d="M30 55C30 25 90 10 160 10s120 18 120 45-50 45-120 45S30 85 30 55z" fill="#07090D"/><path d="M262 40l32-22v74l-32-22z" fill="#07090D"/><rect x="128" y="96" width="44" height="12" rx="3" fill="#07090D"/></svg><span class="led">EL MUNDO<br>ES DE ${esc(String(rey.nombre).toUpperCase())}</span></div>
+    <svg class="palma" viewBox="0 0 100 200" aria-hidden="true"><path d="M60 200C58 150 56 110 50 70" stroke="#05070A" stroke-width="7" fill="none"/><path d="M50 70C30 50 8 52 0 66C18 56 34 60 50 70zM50 70C40 40 20 28 4 30C24 38 38 50 50 70zM50 70C58 38 78 26 98 30C78 36 62 50 50 70zM50 70C72 54 92 58 100 72C84 62 66 62 50 70zM50 70C50 40 44 18 34 6C46 22 50 44 50 70z" fill="#05070A"/></svg></div>`:''}
+  <h2>Ranking del grupo</h2><p class="note">Toda la plata ganada o perdida, sumando todas las noches cerradas.</p>${rankData.length?rankLista(rankData):vacio}`;
   $$('[data-perfil]').forEach(x=>x.onclick=()=>abrirPerfil(x.dataset.perfil));
 }
 
@@ -445,7 +485,8 @@ function renderPerfil(){
   <section class="box">
     <div class="row" style="justify-content:space-between"><span class="note">Balance ${perfilPeriodo==='mes'?'de este mes':'total'}</span>
       <div class="seg" role="group" style="grid-template-columns:1fr 1fr;padding:3px"><button data-per="todo" class="small ${perfilPeriodo==='todo'?'on':''}" style="min-height:30px">Todo</button><button data-per="mes" class="small ${perfilPeriodo==='mes'?'on':''}" style="min-height:30px">Este mes</button></div></div>
-    <div class="num ${clase(total)}" style="font:800 44px Sora,sans-serif;letter-spacing:-.8px;margin-top:4px">${signo(total)}</div>
+    <div class="num ${total>0?'oro':clase(total)}" style="font:800 44px Sora,sans-serif;letter-spacing:-.8px;margin-top:4px">${signo(total)}</div>
+    ${ns.length?`<div class="marker" style="font-size:16px;transform:rotate(-1.5deg);margin:2px 0 4px;color:${total>0?'#E8B04B':total<0?'#E5484D':'#A3ADB7'}">${total>0?(p.propio?'Vas ganando. Que se note.':'Viene ganando. Ojo.'):total<0?(p.propio?'Ya va a llegar tu noche.':'Ya le va a llegar su noche.'):'Ni gana ni pierde.'}</div>`:''}
     <div class="note">${ns.length?`${ns.length} ${ns.length===1?'noche cerrada':'noches cerradas'}`:(perfilPeriodo==='mes'?'Este mes todavía no jugó ninguna noche cerrada.':'Todavía no jugó ninguna noche que se haya cerrado.')}</div>
     ${ns.length>1?'<div class="curva"><svg id="curva" role="img" aria-label="Balance acumulado noche a noche"></svg></div>':''}
   </section>
@@ -493,7 +534,7 @@ function renderAdmin(){
     <ul class="ulist">${adminLista.map(u=>`<li><span>${esc(u.nombre)}</span><button class="small" data-reset="${Number(u.id)}" data-n="${esc(u.nombre)}">Resetear PIN</button></li>`).join('')||'<li>Todavía no hay cuentas.</li>'}</ul>`;
   b.querySelectorAll('[data-reset]').forEach(x=>x.onclick=()=>socket.emit('adminResetPin',{sesion,id:+x.dataset.reset},r=>{adminMsg=r.pin?`Nuevo PIN de ${x.dataset.n}: ${r.pin}`:(r.error||'');renderAdmin()}));
 }
-vista();
+vista();rotarFrase();
 
 /* ---------- mesa ---------- */
 socket.on('disconnect',()=>{$('#conn').style.display='block'});
@@ -549,7 +590,7 @@ function render(){
     else if(!isMe&&(inHand||a.estado==='fold'))cards=a.estado==='fold'&&nowMs()-anim.dealT>dealTotal(s)?'':card(null,dealt(0))+card(null,dealt(1));
     else if(isMe&&a.estado!=='afuera'&&anim.dealT>nowMs()-dealTotal(s))cards=card(null,dealt(0))+card(null,dealt(1));
     const cls=['seat',P.lado==='r'?'r':'',s.turno===a.id?'turn':'',a.estado==='fold'?'fold':'',a.estado==='afuera'&&s.fase==='apuestas'?'out':'',!suspenso&&s.fase==='fin'&&winners.has(a.id)?'win':'',j.online===false?'off':''].join(' ');
-    html+=`<div class="${cls}" style="left:${P.x}%;top:${P.y}%"><div class="avw">${s.botonId===a.id?'<span class="dealer">D</span>':''}${av(j.foto,nom(a.id),46)}<div class="hc${show?' show':''}">${cards}</div></div>
+    html+=`<div class="${cls}" style="left:${P.x}%;top:${P.y}%"><div class="avw">${!suspenso&&s.fase==='fin'&&winners.has(a.id)?`<span class="corona">${CROWN}</span>`:''}${s.botonId===a.id?'<span class="dealer">D</span>':''}${av(j.foto,nom(a.id),46)}<div class="hc${show?' show':''}">${cards}</div></div>
       <div class="plate"><b>${esc(isMe?'Vos':nom(a.id))}${s.lider===a.id?'<span class="lid">L</span>':''}</b><span class="num">${fmt(suspenso?a.fichas-(a.gano||0):a.fichas)}</span>${s.turno===a.id&&s.turnoHasta?'<span class="timer"><i></i></span>':''}</div>
       <div class="ult">${esc(!suspenso&&s.fase==='fin'&&a.gano?'+'+fmt(a.gano):a.ult||'')}</div>${a.apuesta>0?`<div class="bet num ${P.lado}"><i></i>${fmt(a.apuesta)}</div>`:''}</div>`;
   }
@@ -558,6 +599,7 @@ function render(){
   const com=(s.comunidad||[]).filter(okCard);
   $('#board').innerHTML=com.map((c,i)=>card(c,animAttr(anim.board[i]??-1e9,FLIP_DUR,'flipIn'))).join('')+'<i class="slot"></i>'.repeat(Math.max(0,5-com.length));
   $('#pot').textContent='Pozo '+fmt(potOf());
+  if(!suspenso&&s.fase==='fin'&&me&&winners.has(me.pid)&&lluviaMano!==s.mano){lluviaMano=s.mano;lluvia()}
   if(suspenso){$('#msg').textContent='Se dan vuelta las cartas…';renderShare();renderDock();renderSeatPanel();renderHost();return}
   let m='';
   if(s.fase==='espera')m=n<2?'Esperando que se sienten al menos dos.':s.pausa?'Mesa en pausa.':'Arranca en unos segundos…';
@@ -678,8 +720,12 @@ function renderCierre(){
   const fecha=f.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'})+' · '+f.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
   const resumen=`Póker · mesa ${S.sala} · ${fecha}\n\n`+c.filas.map(x=>`${x.nombre}: ${x.neto>0?'+':''}${plata(x.neto)}`).join('\n')+`\n\nQuién le paga a quién:\n`+(c.pagos.length?c.pagos.map(x=>`${x.de} → ${x.a}: ${plata(x.monto)}${x.pagado?' (pagado)':''}`).join('\n'):'Nadie le debe nada a nadie');
   const top=c.filas[0],lider=soyLider(),pend=c.pagos.filter(x=>!x.pagado).length;
+  if(!lluviaCierre&&top&&top.neto>0&&me&&top.id===me.pid){lluviaCierre=true;setTimeout(()=>lluvia(34),300)}
   $('#cierreSec').innerHTML=`<div><div class="note">Mesa ${esc(S.sala)} · ${esc(fecha)}</div><h1 style="font-size:30px;margin-top:4px">Mesa cerrada</h1></div>
-  ${top&&top.neto>0?`<div class="ganador"><div style="font-size:13px;color:#DDF3E6">El que más ganó</div><div style="font:800 24px Sora,sans-serif">${esc(top.nombre)}</div><div class="num" style="font:800 34px Sora,sans-serif">+${plata(top.neto)}</div><div style="font-size:13px;color:#DDF3E6">${top.cajas} ${top.cajas===1?'caja':'cajas'} · terminó con ${fmt(top.fichas)} fichas</div></div>`:''}
+  ${top&&top.neto>0?`<div class="ganador"><span class="bill" style="right:10px;top:12px;transform:rotate(16deg)"><svg viewBox="0 0 64 32" aria-hidden="true"><rect x="1" y="1" width="62" height="30" rx="3" fill="#3F8A4E" stroke="#1D3B24" stroke-width="2"/><rect x="5" y="5" width="54" height="22" rx="2" fill="none" stroke="#9FD3A8" stroke-width="1.4" stroke-dasharray="3 2"/><circle cx="32" cy="16" r="8" fill="#9FD3A8"/><text x="32" y="21" text-anchor="middle" font-family="Sora,sans-serif" font-weight="800" font-size="13" fill="#1D3B24">$</text></svg></span><span class="bill" style="right:44px;top:70px;width:40px;transform:rotate(-12deg)"><svg viewBox="0 0 64 32" aria-hidden="true"><rect x="1" y="1" width="62" height="30" rx="3" fill="#3F8A4E" stroke="#1D3B24" stroke-width="2"/><rect x="5" y="5" width="54" height="22" rx="2" fill="none" stroke="#9FD3A8" stroke-width="1.4" stroke-dasharray="3 2"/><circle cx="32" cy="16" r="8" fill="#9FD3A8"/><text x="32" y="21" text-anchor="middle" font-family="Sora,sans-serif" font-weight="800" font-size="13" fill="#1D3B24">$</text></svg></span>
+    <div class="row" style="flex-wrap:nowrap;gap:14px"><div style="position:relative;flex:none;margin-top:10px"><span class="corona" style="top:-22px;width:34px"><svg viewBox="0 0 48 32" aria-hidden="true"><path d="M4 28L2 6l12 10L24 2l10 14L46 6l-2 22z" fill="none" stroke="url(#oroG)" stroke-width="3.5" stroke-linejoin="round"/><defs><linearGradient id="oroG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE8A3"/><stop offset=".5" stop-color="#E8B04B"/><stop offset="1" stop-color="#A8741F"/></linearGradient></defs></svg></span>${av(fotoDe(top.id),top.nombre,58,'box-shadow:0 0 0 3px #0B0C0E,0 0 0 5px #E8B04B')}</div>
+    <div><div class="marker" style="font-size:17px;transform:rotate(-2deg)">El rey de la noche</div><div style="font:800 24px Sora,sans-serif">${esc(top.nombre)}</div></div></div>
+    <div class="num oro" style="font:800 40px Sora,sans-serif;margin-top:8px">+${plata(top.neto)}</div><div style="font-size:13px;color:#A3ADB7">${top.cajas} ${top.cajas===1?'caja':'cajas'} · terminó con ${fmt(top.fichas)} fichas</div></div>`:''}
   <div><h2 style="font-size:18px">Quién le paga a quién</h2><p class="note" style="margin:2px 0 10px">${c.pagos.length?(pend?`${c.pagos.length} ${c.pagos.length===1?'transferencia':'transferencias'} y quedan todos a mano.`:'¡Ya pagaron todos!'):'Nadie le debe nada a nadie.'}</p>
   <div class="stack" style="gap:10px">${c.pagos.map((x,i)=>{const mio=me&&(me.pid===x.deId||me.pid===x.aId);return`<div class="pago${x.pagado?' hecho':''}"><div class="row" style="flex-wrap:nowrap">${av(fotoDe(x.deId),x.de,38)}<svg width="24" height="14" viewBox="0 0 28 16" aria-hidden="true"><path d="M2 8h22M18 2l6 6-6 6" stroke="#A3ADB7" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>${av(fotoDe(x.aId),x.a,38)}<span style="flex:1;font-size:14px"><b>${esc(x.de)}</b> le paga a <b>${esc(x.a)}</b></span><b class="num" style="font:800 18px Sora,sans-serif">${plata(x.monto)}</b></div>
     <div class="row" style="margin-top:10px;flex-wrap:nowrap"><button class="small" style="flex:1" data-copiar="${x.monto}">Copiar monto</button>${mio||lider?`<button class="small ${x.pagado?'b-ok':''}" style="flex:1" data-pagado="${i}">${x.pagado?'✓ Pagado':'Marcar pagado'}</button>`:`<span class="note" style="flex:1;text-align:center">${x.pagado?'✓ Pagado':'Sin pagar'}</span>`}</div></div>`}).join('')}</div></div>
