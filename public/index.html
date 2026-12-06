@@ -58,20 +58,20 @@ main,#juego,.nav,#conn{position:relative;z-index:1}.nav{position:fixed}
 .lluviaFondo{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
 .lluviaFondo .bill{top:-60px;opacity:.55;animation:caerFondo var(--t,9s) linear var(--d,0s) infinite}
 @keyframes caerFondo{0%{transform:translate(0,0) rotate(var(--r0,0deg))}25%{transform:translate(var(--s,20px),27vh) rotate(calc(var(--r0,0deg) + 60deg))}50%{transform:translate(0,55vh) rotate(calc(var(--r0,0deg) + 140deg))}75%{transform:translate(var(--s,20px),82vh) rotate(calc(var(--r0,0deg) + 210deg))}100%{transform:translate(0,112vh) rotate(calc(var(--r0,0deg) + 300deg))}}
-/* dos habanos a los costados, largando humo */
-.habano{position:fixed;bottom:86px;width:104px;pointer-events:none;z-index:3;filter:drop-shadow(0 6px 8px rgba(0,0,0,.6))}
-.habano svg{display:block;width:100%}
-.habano.izq{left:-56px;transform:rotate(-14deg)}
-.habano.der{right:-56px;transform:scaleX(-1) rotate(-14deg)}
-.habano .brasa{animation:brasa 2.4s ease-in-out infinite}
-@keyframes brasa{50%{filter:brightness(1.5)}}
-.humo{position:absolute;left:93%;top:42%;width:0;height:0}
-.humo i{position:absolute;left:-22px;top:-22px;width:44px;height:44px;border-radius:50%;background:radial-gradient(circle,rgba(225,225,228,.5) 0%,rgba(225,225,228,.22) 45%,rgba(225,225,228,0) 72%);filter:blur(5px);opacity:0;animation:humo 5.4s ease-out infinite}
-.humo i:nth-child(2){animation-delay:.9s;--x:-26px}.humo i:nth-child(3){animation-delay:1.8s;--x:18px}.humo i:nth-child(4){animation-delay:2.7s;--x:-10px}.humo i:nth-child(5){animation-delay:3.6s;--x:30px}.humo i:nth-child(6){animation-delay:4.5s;--x:-34px}
-@keyframes humo{0%{transform:translate(0,0) scale(.35);opacity:0}15%{opacity:.75}60%{transform:translate(calc(var(--x,14px)*.6),-120px) scale(1.8);opacity:.35}100%{transform:translate(var(--x,14px),-230px) scale(3);opacity:0}}
-.habano.der .humo i{animation-name:humoDer}
-@keyframes humoDer{0%{transform:translate(0,0) scale(.35);opacity:0}15%{opacity:.75}60%{transform:translate(calc(var(--x,14px)*.6),-120px) scale(1.8);opacity:.35}100%{transform:translate(var(--x,14px),-230px) scale(3);opacity:0}}
-@media(min-width:760px){.habano{width:200px;bottom:60px}.habano.izq{left:-30px}.habano.der{right:-30px}}
+/* dos habanos a los costados, largando humo (foto: la brasa queda arriba, mirando al centro) */
+.habano{position:fixed;bottom:74px;width:96px;aspect-ratio:420/404;pointer-events:none;z-index:3}
+.habano>img{position:absolute;inset:0;width:100%;height:100%;transform:rotate(180deg);filter:drop-shadow(0 8px 10px rgba(0,0,0,.6))}
+.habano.izq{left:-52px}.habano.der{right:-52px}.habano.der>img{transform:scaleX(-1) rotate(180deg)}
+.habano .brasa,.habano .humo{position:absolute;top:15%;left:83%}.habano.der .brasa,.habano.der .humo{left:17%}
+.habano .brasa{width:22%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(255,150,60,.75),rgba(255,90,20,.25) 45%,rgba(255,60,0,0) 70%);mix-blend-mode:screen;animation:brasa 2.6s ease-in-out infinite}
+@keyframes brasa{50%{opacity:.45;transform:translate(-50%,-50%) scale(.85)}}
+.humo{width:0;height:0}
+.humo img{position:absolute;bottom:0;left:0;height:96px;width:auto;transform-origin:50% 100%;opacity:0;animation:humo 7.5s ease-in-out infinite}
+.humo img:nth-child(2){animation-delay:2.5s}.humo img:nth-child(3){animation-delay:5s}
+@keyframes humo{0%{opacity:0;transform:translate(-50%,6px) scale(.35,.3)}18%{opacity:.85}55%{opacity:.6;transform:translate(calc(-50% + 8px),-40px) scale(.9,1) rotate(3deg)}100%{opacity:0;transform:translate(calc(-50% - 10px),-110px) scale(1.15,1.35) rotate(-4deg)}}
+.lluviaFondo .bill.extra{display:none}
+@media(min-width:760px){.habano{width:250px;bottom:30px}.habano.izq{left:-70px}.habano.der{right:-70px}.humo img{height:260px}
+  .lluviaFondo .bill.extra{display:block}.lluviaFondo .bill{opacity:.7}}
 @media (prefers-reduced-motion:reduce){.lluviaFondo,.humo{display:none}}#tabJugar,#tabRanking,#tabAdmin{position:relative;z-index:1}
 /* cielo azul de fondo con el dirigible que cruza */
 .cielo{position:absolute;top:0;left:50%;width:100vw;height:430px;transform:translateX(-50%);overflow:hidden;pointer-events:none;z-index:0;background:linear-gradient(180deg,#0A2CA6 0%,#1640CC 32%,#0C2470 62%,rgba(16,20,24,0) 100%)}
@@ -113,8 +113,8 @@ main,#juego,.nav,#conn{position:relative;z-index:1}.nav{position:fixed}
 </style>
 <main id="inicio" class="app" hidden>
   <div class="lluviaFondo" id="lluviaFondo" aria-hidden="true"></div>
-  <div class="habano izq" aria-hidden="true"><div class="humo"><i></i><i></i><i></i><i></i><i></i><i></i></div><svg viewBox="0 0 140 30" aria-hidden="true"><defs><linearGradient id="cigG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8A5A34"/><stop offset=".45" stop-color="#6B4024"/><stop offset="1" stop-color="#3E2413"/></linearGradient><radialGradient id="brasa"><stop offset="0" stop-color="#FFE29A"/><stop offset=".45" stop-color="#FF7A2A"/><stop offset="1" stop-color="#B3260E"/></radialGradient></defs><rect x="2" y="6" width="114" height="18" rx="9" fill="url(#cigG)"/><path d="M14 8c10 3 22 3 34 0M54 22c12-3 26-3 40 0" stroke="#4A2C17" stroke-width="1" fill="none" opacity=".6"/><rect x="22" y="6" width="16" height="18" fill="#B3261E"/><rect x="22" y="6" width="16" height="18" fill="none" stroke="#E8B04B" stroke-width="1.5"/><circle cx="30" cy="15" r="3.2" fill="#E8B04B"/><rect x="112" y="6.5" width="16" height="17" rx="3" fill="#9A9690"/><path d="M114 9h12M114 14h12M114 19h12" stroke="#7B7772" stroke-width="1"/><ellipse class="brasa" cx="130" cy="15" rx="5" ry="8.5" fill="url(#brasa)"/></svg></div>
-  <div class="habano der" aria-hidden="true"><div class="humo"><i></i><i></i><i></i><i></i><i></i><i></i></div><svg viewBox="0 0 140 30" aria-hidden="true"><defs><linearGradient id="cigG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8A5A34"/><stop offset=".45" stop-color="#6B4024"/><stop offset="1" stop-color="#3E2413"/></linearGradient><radialGradient id="brasa"><stop offset="0" stop-color="#FFE29A"/><stop offset=".45" stop-color="#FF7A2A"/><stop offset="1" stop-color="#B3260E"/></radialGradient></defs><rect x="2" y="6" width="114" height="18" rx="9" fill="url(#cigG)"/><path d="M14 8c10 3 22 3 34 0M54 22c12-3 26-3 40 0" stroke="#4A2C17" stroke-width="1" fill="none" opacity=".6"/><rect x="22" y="6" width="16" height="18" fill="#B3261E"/><rect x="22" y="6" width="16" height="18" fill="none" stroke="#E8B04B" stroke-width="1.5"/><circle cx="30" cy="15" r="3.2" fill="#E8B04B"/><rect x="112" y="6.5" width="16" height="17" rx="3" fill="#9A9690"/><path d="M114 9h12M114 14h12M114 19h12" stroke="#7B7772" stroke-width="1"/><ellipse class="brasa" cx="130" cy="15" rx="5" ry="8.5" fill="url(#brasa)"/></svg></div>
+  <div class="habano izq" aria-hidden="true"><img src="habano.png" alt=""><span class="brasa"></span><div class="humo"><img src="humo1.png" alt=""><img src="humo2.png" alt=""><img src="humo3.png" alt=""></div></div>
+  <div class="habano der" aria-hidden="true"><img src="habano.png" alt=""><span class="brasa"></span><div class="humo"><img src="humo1.png" alt=""><img src="humo2.png" alt=""><img src="humo3.png" alt=""></div></div>
   <div class="cielo" aria-hidden="true"><div class="globo"><svg viewBox="0 0 300 110"><path d="M30 55C30 25 90 10 160 10s120 18 120 45-50 45-120 45S30 85 30 55z" fill="#05070B"/><path d="M262 40l32-22v74l-32-22z" fill="#05070B"/><rect x="128" y="96" width="44" height="12" rx="3" fill="#05070B"/></svg><span class="led">BOULOGNE<br>IS YOURS…</span></div></div>
   <div style="display:flex;justify-content:flex-end;margin-bottom:58px;position:relative;z-index:2"><button id="bYo" aria-label="Mi cuenta" style="width:42px;height:42px;padding:0;border-radius:50%;border:0;background:var(--s3)"></button></div>
   <header class="hero">
@@ -567,8 +567,9 @@ function renderAdmin(){
 }
 vista();rotarFrase();
 (function(){const box=$('#lluviaFondo');if(!box)return; // billetes cayendo de fondo, sin parar
-  for(let i=0;i<14;i++){const b=document.createElement('span');b.className='bill';b.innerHTML=BILL;
-    const t=8+Math.random()*7;b.style.cssText=`left:${(i/14*100+Math.random()*6).toFixed(1)}%;width:${30+Math.random()*22}px;--t:${t.toFixed(1)}s;--d:${(-Math.random()*t).toFixed(1)}s;--s:${Math.round(Math.random()*60-30)}px;--r0:${Math.round(Math.random()*360)}deg`;box.appendChild(b)}})();
+  const N=60; // en el celular se ven 14; en la compu, todos
+  for(let i=0;i<N;i++){const b=document.createElement('span');b.className='bill'+(i%4?' extra':'');b.innerHTML=BILL;
+    const t=7+Math.random()*8;b.style.cssText=`left:${(Math.random()*100).toFixed(1)}%;width:${30+Math.random()*22}px;--t:${t.toFixed(1)}s;--d:${(-Math.random()*t).toFixed(1)}s;--s:${Math.round(Math.random()*60-30)}px;--r0:${Math.round(Math.random()*360)}deg`;box.appendChild(b)}})();
 
 /* ---------- mesa ---------- */
 socket.on('disconnect',()=>{$('#conn').style.display='block'});
