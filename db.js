@@ -151,4 +151,33 @@ async function guardarCierre(codigo, cierre) { // cierre.filas: [{usuarioId, nom
   const id = mem.cierres.length + 1; mem.cierres.push({ id, codigo, cerrada: new Date().toISOString(), datos: cierre }); persistir(); return id;
 }
 
-module.exports = { guardarCierre, init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };
+/* ---------- perfil y ranking ---------- */
+// Historial de un usuario, de la noche más vieja a la más nueva, con lo que pagó o cobró cada noche
+async function historial(usuarioId) {
+  if (pool) {
+    const r = await pool.query(`select r.neto, r.cajas, r.nombre, c.codigo, c.cerrada, c.datos->'pagos' as pagos
+      from resultados r join cierres c on c.id = r.cierre_id where r.usuario_id = $1 order by c.cerrada asc limit 500`, [usuarioId]);
+    return r.rows.map(x => ({ neto: x.neto, cajas: x.cajas, nombre: x.nombre, codigo: x.codigo, fecha: new Date(x.cerrada).getTime(), pagos: x.pagos || [] }));
+  }
+  const out = [];
+  for (const c of mem.cierres) for (const f of c.datos.filas) if (f.usuarioId === usuarioId)
+    out.push({ neto: f.neto, cajas: f.cajas, nombre: f.nombre, codigo: c.codigo, fecha: new Date(c.cerrada).getTime(), pagos: c.datos.pagos || [] });
+  return out;
+}
+async function ranking() {
+  if (pool) {
+    const r = await pool.query(`select u.usuario, u.nombre, count(r.id)::int as noches, coalesce(sum(r.neto),0)::int as total,
+      (count(*) filter (where r.neto > 0))::int as ganadas
+      from usuarios u join resultados r on r.usuario_id = u.id group by u.id order by total desc, noches desc`);
+    return r.rows;
+  }
+  const t = {};
+  for (const c of mem.cierres) for (const f of c.datos.filas) if (f.usuarioId) {
+    const u = mem.usuarios.find(x => x.id === f.usuarioId); if (!u) continue;
+    const e = t[u.id] || (t[u.id] = { usuario: u.usuario, nombre: u.nombre, noches: 0, total: 0, ganadas: 0 });
+    e.noches++; e.total += f.neto; if (f.neto > 0) e.ganadas++;
+  }
+  return Object.values(t).sort((a, b) => b.total - a.total || b.noches - a.noches);
+}
+
+module.exports = { historial, ranking, guardarCierre, init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };

@@ -87,8 +87,31 @@ details.reglas{margin-top:8px;font-size:14px;color:var(--mut)}details.reglas sum
   </form>
   <div class="box"><h2>Ya tengo un código</h2><form id="fEntrar" class="row" style="margin-top:10px"><input id="cod" maxlength="4" placeholder="ABCD" autocomplete="off" aria-label="Código de sala"><button class="btnMain">Entrar</button></form></div>
   <div class="err" id="err"></div>
+  <div class="box" id="rankBox"><h2>Ranking del grupo</h2><p class="note">Cargando…</p></div>
   <div class="box" id="adminBox" hidden></div>
 </main>
+<style>
+.perfil{max-width:720px;margin:0 auto 40px;padding:18px}
+.perfil .volver{margin-bottom:14px}
+.perfil h1{font-size:clamp(30px,6vw,44px);margin:0}
+.big{font:400 clamp(38px,9vw,60px)/1 "Archivo Black";margin:10px 0 4px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:18px 0}
+.stat{background:#101c16;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.stat span{display:block;font-size:13px;color:var(--mut)}.stat b{font:400 22px "Archivo Black"}
+.curva{position:relative;height:200px;background:#101c16;border:1px solid var(--line);border-radius:14px;margin-bottom:18px}
+.curva svg{position:absolute;inset:0;width:100%;height:100%}
+.noche{background:#101c16;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.noche .ntop{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;align-items:baseline}
+.noche .ntop b{font:400 20px "Archivo Black"}
+.noche ul{list-style:none;padding:0;margin:6px 0 0;font-size:14px;color:var(--mut)}
+.rank{list-style:none;padding:0;margin:8px 0 0;text-align:left}
+.rank li{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.rank .puesto{width:26px;flex:none;font:400 16px "Archivo Black";color:var(--mut);text-align:center}
+.rank button{flex:1;text-align:left;background:none;border:0;padding:0;min-height:44px;font-weight:600;font-size:16px}
+.rank .tot{font:400 17px "Archivo Black";white-space:nowrap}
+.rank .sub{display:block;font-size:12px;color:var(--mut);font-weight:400}
+</style>
+<main id="perfilView" class="perfil" hidden></main>
 <div id="juego" hidden>
 <header class="wrap top">
   <h1>Póker entre amigos</h1>
@@ -239,7 +262,7 @@ const REGLAS_DEF={caja:5000,valor:5000,sb:100,bb:200,subida:'manual',cadaMin:30,
 const cfgDe=()=>({...REGLAS_DEF,...(S&&S.cfg||{})});
 const soyLider=()=>!!(S&&me&&(S.lider===me.pid||(S.colideres||[]).includes(me.pid)));
 const plata=n=>(n<0?'-':'')+'$'+fmt(Math.abs(n));
-let confirmCerrar=false;
+let confirmCerrar=false,rankData=null,perfilAbierto=null,miResumen=null;
 function pagosMinimos(filas){ // misma cuenta que el servidor
   const deben=filas.filter(f=>f.neto<0).map(f=>({n:f.nombre,m:-f.neto})).sort((a,b)=>b.m-a.m),cobran=filas.filter(f=>f.neto>0).map(f=>({n:f.nombre,m:f.neto})).sort((a,b)=>b.m-a.m),out=[];let i=0,j=0;
   while(i<deben.length&&j<cobran.length){const m=Math.min(deben[i].m,cobran[j].m);if(m>0)out.push({de:deben[i].n,a:cobran[j].n,monto:m});deben[i].m-=m;cobran[j].m-=m;if(!deben[i].m)i++;if(!cobran[j].m)j++}
@@ -289,10 +312,11 @@ function miJuego(){const cs=[...myCards,...(S.comunidad||[]).filter(okCard)];if(
   for(let x=0;x<n;x++)for(let y=x;y<n;y++){const f=cs.filter((_,i)=>i!==x&&i!==y);if(f.length===5)b=Math.max(b,eval5(f)[0])}return b}
 
 const socket=io({transports:['websocket','polling']});
-function vista(){$('#inicio').hidden=!!sala;$('#juego').hidden=!sala}
+function vista(){$('#inicio').hidden=!!sala||!!perfilAbierto;$('#juego').hidden=!sala;$('#perfilView').hidden=!perfilAbierto||!!sala}
 function irSala(c){sala=c;S=null;me=null;myCards=null;history.replaceState(null,'','?sala='+c);vista();render();socket.emit('hola',{token,sesion,sala})}
 socket.on('connect',()=>{$('#conn').style.display='none';
-  socket.emit('cuenta',{sesion},c=>{cuenta=c;cuentaCargada=true;if(!c&&sesion)guardarSesion('');renderCuenta();if(sala)socket.emit('hola',{token,sesion,sala})})});
+  socket.emit('cuenta',{sesion},c=>{cuenta=c;cuentaCargada=true;if(!c&&sesion)guardarSesion('');miResumen=null;renderCuenta();if(sala)socket.emit('hola',{token,sesion,sala});
+    else{cargarRanking();if(new URLSearchParams(location.search).get('ver')==='perfil'&&c){history.replaceState(null,'',location.pathname);abrirPerfil()}}})});
 socket.on('noSala',d=>{sala='';history.replaceState(null,'',location.pathname);vista();$('#err').textContent='Esa sala no existe o ya se cerró. Revisá el código o creá una nueva.'});
 function llenarCfg(r){const f=$('#cfgBox');for(const [k,v] of Object.entries(r)){const el=f.elements[k];if(!el)continue;if(el.type==='checkbox')el.checked=!!v;else el.value=v}mostrarSubida()}
 function leerCfg(){const f=$('#cfgBox'),r={};for(const k of Object.keys(REGLAS_DEF)){const el=f.elements[k];r[k]=el.type==='checkbox'?el.checked:(typeof REGLAS_DEF[k]==='number'?+el.value:el.value)}return r}
@@ -314,12 +338,13 @@ function renderCuenta(){
     b.innerHTML=cambiandoPin?`<h2>Cambiar mi PIN</h2><form id="fPin"><label class="campo">PIN actual<input class="pin" id="pAct" inputmode="numeric" maxlength="4" autocomplete="current-password"></label>
       <label class="campo">PIN nuevo<input class="pin" id="pNue" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
       <div class="row"><button class="btnMain">Guardar</button><button type="button" id="bCanc">Cancelar</button></div><div class="err" id="eCta"></div></form>`
-    :`<h2>Hola, ${esc(cuenta.nombre)}</h2><p style="margin:4px 0 12px">Jugás con tu cuenta: tus resultados quedan guardados.</p>
-      <div class="row"><button class="small" id="bCambiar">Cambiar PIN</button><button class="small" id="bSalirCta">Salir de la cuenta</button></div>`;
+    :`<h2>Hola, ${esc(cuenta.nombre)}</h2><p style="margin:4px 0 12px">${miResumen?(miResumen.noches?`Vas <b class="num ${clase(miResumen.total)}">${signo(miResumen.total)}</b> en ${miResumen.noches} ${miResumen.noches===1?'noche':'noches'}.`:'Todavía no tenés noches cerradas. Cuando el líder cierre una mesa, tu resultado aparece acá.'):'Jugás con tu cuenta: tus resultados quedan guardados.'}</p>
+      <div class="row"><button class="btnMain" id="bMiPerfil">Ver mi balance</button><button class="small" id="bCambiar">Cambiar PIN</button><button class="small" id="bSalirCta">Salir de la cuenta</button></div>`;
+    if(!miResumen&&!renderCuenta.pidiendo){renderCuenta.pidiendo=true;socket.emit('perfil',{sesion},r=>{renderCuenta.pidiendo=false;if(!r.error){miResumen=r;renderCuenta()}})}
     if(cambiandoPin){$('#bCanc').onclick=()=>{cambiandoPin=false;renderCuenta()};
       $('#fPin').onsubmit=e=>{e.preventDefault();socket.emit('cambiarPin',{sesion,actual:$('#pAct').value,nuevo:$('#pNue').value},r=>{if(r.error){$('#eCta').textContent=r.error;return}guardarSesion(r.sesion);cambiandoPin=false;renderCuenta()})}}
-    else{$('#bCambiar').onclick=()=>{cambiandoPin=true;renderCuenta()};
-      $('#bSalirCta').onclick=()=>{socket.emit('salirCuenta',{sesion});guardarSesion('');cuenta=null;adminLista=null;renderCuenta()}}
+    else{$('#bCambiar').onclick=()=>{cambiandoPin=true;renderCuenta()};$('#bMiPerfil').onclick=()=>abrirPerfil();
+      $('#bSalirCta').onclick=()=>{socket.emit('salirCuenta',{sesion});guardarSesion('');cuenta=null;adminLista=null;miResumen=null;renderCuenta()}}
     renderAdmin();return}
   b.innerHTML=`<div class="tabs"><button class="small ${tabCuenta==='entrar'?'on':''}" data-tab="entrar">Entrar</button><button class="small ${tabCuenta==='crear'?'on':''}" data-tab="crear">Crear cuenta</button></div>
     <form id="fCta"><label class="campo">Usuario<input id="cUsr" maxlength="16" autocomplete="username" autocapitalize="none" placeholder="Ej: nacho"></label>
@@ -330,8 +355,58 @@ function renderCuenta(){
   $('#fCta').onsubmit=e=>{e.preventDefault();const usuario=$('#cUsr').value.trim(),pin=$('#cPin').value.trim();
     if(!usuario||!/^\d{4}$/.test(pin)){$('#eCta').textContent='Completá el usuario y un PIN de 4 números.';return}
     socket.emit(tabCuenta==='crear'?'registrar':'login',{usuario,pin},r=>{if(r.error){$('#eCta').textContent=r.error;return}
-      guardarSesion(r.sesion);cuenta=r.cuenta;renderCuenta()})};
+      guardarSesion(r.sesion);cuenta=r.cuenta;miResumen=null;renderCuenta()})};
   $('#adminBox').hidden=true;
+}
+/* ---------- perfil y ranking ---------- */
+const signo=n=>(n>0?'+':'')+plata(n),clase=n=>n>0?'pos':n<0?'neg':'';
+function cargarRanking(){socket.emit('ranking',{},r=>{rankData=r.ranking||[];renderRanking()})}
+function renderRanking(){
+  const b=$('#rankBox');if(!b)return;
+  if(!rankData){b.innerHTML='<h2>Ranking del grupo</h2><p class="note">Cargando…</p>';return}
+  if(!rankData.length){b.innerHTML='<h2>Ranking del grupo</h2><p class="note">Todavía no hay noches cerradas. Cuando el líder cierre una mesa, acá aparece quién va ganando.</p>';return}
+  b.innerHTML=`<h2>Ranking del grupo</h2><p class="note">Toda la plata ganada o perdida, sumando todas las noches cerradas.</p><ul class="rank">${rankData.map((u,i)=>`<li><span class="puesto">${i+1}</span><button data-perfil="${esc(u.usuario)}">${esc(u.nombre)}<span class="sub">${u.noches} ${u.noches===1?'noche':'noches'} · ganó ${u.ganadas}</span></button><span class="tot num ${clase(u.total)}">${signo(u.total)}</span></li>`).join('')}</ul>`;
+  b.querySelectorAll('[data-perfil]').forEach(x=>x.onclick=()=>abrirPerfil(x.dataset.perfil));
+}
+function abrirPerfil(usuario){
+  perfilAbierto={cargando:true};$('#inicio').hidden=true;$('#perfilView').hidden=false;renderPerfil();scrollTo(0,0);
+  socket.emit('perfil',{sesion,usuario},r=>{perfilAbierto=r;renderPerfil()});
+}
+function cerrarPerfil(){perfilAbierto=null;$('#perfilView').hidden=true;vista();cargarRanking()}
+function renderPerfil(){
+  const v=$('#perfilView'),p=perfilAbierto;if(!p)return;
+  const volver='<button class="small volver" id="bVolver">← Volver</button>';
+  if(p.cargando){v.innerHTML=volver+'<p class="note">Cargando…</p>';$('#bVolver').onclick=cerrarPerfil;return}
+  if(p.error){v.innerHTML=volver+`<p class="err">${esc(p.error)}</p>`;$('#bVolver').onclick=cerrarPerfil;return}
+  const fecha=t=>new Date(t).toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+  const ns=p.noches_.slice().reverse();
+  v.innerHTML=`${volver}<h1>${esc(p.nombre)}</h1>
+  <div class="big num ${clase(p.total)}">${signo(p.total)}</div>
+  <p class="note">${p.noches?`${p.propio?'Vas':'Va'} así en ${p.noches} ${p.noches===1?'noche':'noches'} cerradas.`:'Todavía no jugó ninguna noche que se haya cerrado.'}</p>
+  ${p.noches?`<div class="stats">
+    <div class="stat"><span>Noches</span><b class="num">${p.noches}</b></div>
+    <div class="stat"><span>Ganó</span><b class="num">${p.ganadas} de ${p.noches}</b></div>
+    <div class="stat"><span>Cajas compradas</span><b class="num">${p.cajas}</b></div>
+    <div class="stat"><span>Mejor noche</span><b class="num ${clase(p.mejor)}">${signo(p.mejor)}</b></div>
+    <div class="stat"><span>Peor noche</span><b class="num ${clase(p.peor)}">${signo(p.peor)}</b></div>
+  </div>
+  ${p.noches>1?`<h2 style="font-size:20px;margin:0 0 8px">Cómo viene</h2><div class="curva"><svg id="curva" aria-label="Balance acumulado noche a noche"></svg></div>`:''}
+  <h2 style="font-size:20px;margin:0 0 8px">Noche por noche</h2>
+  ${ns.map(n=>`<div class="noche"><div class="ntop"><span>${esc(fecha(n.fecha))} · mesa ${esc(n.codigo)} · ${n.cajas} ${n.cajas===1?'caja':'cajas'}</span><b class="num ${clase(n.neto)}">${signo(n.neto)}</b></div>
+    ${n.pagos.length?`<ul>${n.pagos.map(x=>`<li>${x.monto<0?`${p.propio?'Le pagaste':'Le pagó'} ${plata(-x.monto)} a ${esc(x.a)}`:`${esc(x.a)} ${p.propio?'te pagó':'le pagó'} ${plata(x.monto)}`}</li>`).join('')}</ul>`:''}</div>`).join('')}`:''}`;
+  $('#bVolver').onclick=cerrarPerfil;
+  const svg=$('#curva');if(svg){const draw=()=>dibujarCurva(svg,p.noches_);draw();if(!renderPerfil.ro){renderPerfil.ro=new ResizeObserver(()=>{const s2=$('#curva');if(s2&&perfilAbierto&&perfilAbierto.noches_)dibujarCurva(s2,perfilAbierto.noches_)})}renderPerfil.ro.disconnect();renderPerfil.ro.observe(svg)}
+}
+function dibujarCurva(svg,noches){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  let acc=0;const pts=[0,...noches.map(n=>acc+=n.neto)];
+  const mn=Math.min(0,...pts),mx=Math.max(0,...pts),pad=18,L=W<520?8:58,R=12,rg=(mx-mn)||1;
+  const x=i=>L+(W-L-R)*i/(pts.length-1),y=v=>pad+(H-2*pad)*(1-(v-mn)/rg);
+  const linea=pts.map((v,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(''),ult=pts[pts.length-1],col=ult>=0?'#7fe0a5':'#ff8a80';
+  svg.innerHTML=`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="#ffffff33" stroke-dasharray="4 4"/>
+    ${W>=520?`<text x="${L-8}" y="${y(0)+4}" text-anchor="end" fill="#a7b9ad" font-size="12">$0</text><text x="${L-8}" y="${y(mx)+4}" text-anchor="end" fill="#a7b9ad" font-size="12">${mx?esc(signo(mx)):''}</text><text x="${L-8}" y="${y(mn)+4}" text-anchor="end" fill="#a7b9ad" font-size="12">${mn?esc(signo(mn)):''}</text>`:''}
+    <path d="${linea}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    ${pts.map((v,i)=>i?`<circle cx="${x(i)}" cy="${y(v)}" r="${i===pts.length-1?5:3}" fill="${col}"/>`:'').join('')}`;
 }
 function renderAdmin(){
   const b=$('#adminBox');b.hidden=!(cuenta&&cuenta.admin);if(b.hidden)return;
@@ -513,7 +588,7 @@ function renderCierre(){
   <table style="margin-top:16px"><thead><tr><th>Jugador</th><th class="r">Cajas</th><th class="r">Terminó con</th><th class="r">Resultado</th></tr></thead>
   <tbody>${c.filas.map(x=>`<tr><td>${esc(x.nombre)}${x.usuarioId?'':' <span class="note">(invitado)</span>'}</td><td class="r num">${x.cajas}</td><td class="r num">${fmt(x.fichas)}</td><td class="r num ${x.neto>0?'pos':x.neto<0?'neg':''}">${x.neto>0?'+':''}${plata(x.neto)}</td></tr>`).join('')}</tbody></table>
   <p class="note" style="margin-top:10px">${c.error?'No se pudo guardar en el balance. Avisale al admin.':c.guardado?'Quedó guardado en el balance de cada uno (los invitados no tienen balance).':'Guardando en el balance de cada uno…'}</p>
-  <div class="row" style="margin-top:14px"><a class="wa" href="https://wa.me/?text=${encodeURIComponent(resumen)}" target="_blank" rel="noopener">Pasar el resumen por WhatsApp</a><button class="small" id="bCopyRes">Copiar resumen</button><a class="small btnlink" href="${location.pathname}">Volver al inicio</a></div>`;
+  <div class="row" style="margin-top:14px"><a class="wa" href="https://wa.me/?text=${encodeURIComponent(resumen)}" target="_blank" rel="noopener">Pasar el resumen por WhatsApp</a><button class="small" id="bCopyRes">Copiar resumen</button>${cuenta?`<a class="small btnlink" href="${location.pathname}?ver=perfil">Ver mi balance</a>`:''}<a class="small btnlink" href="${location.pathname}">Volver al inicio</a></div>`;
   $('#bCopyRes').onclick=async()=>{try{await navigator.clipboard.writeText(resumen);$('#bCopyRes').textContent='¡Copiado!'}catch(e){$('#bCopyRes').textContent='No se pudo copiar'}};
 }
 function renderCuentas(){

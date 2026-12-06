@@ -474,6 +474,23 @@ io.on('connection', so => {
     await db.setPin(Number(d.id), pin); cb({ pin });
   });
 
+  /* perfil y ranking */
+  so.on('perfil', async (d, cb) => {
+    cb = ack(cb);
+    try {
+      const { user } = await ident(d), quien = d && d.usuario ? await db.usuarioPorNombre(limpio(d.usuario, 16).toLowerCase()) : user;
+      if (!quien) return cb({ error: user ? 'No encontré ese usuario.' : 'Entrá a tu cuenta para ver tu balance.' });
+      const h = await db.historial(quien.id);
+      const total = h.reduce((t, x) => t + x.neto, 0);
+      cb({ usuario: quien.usuario, nombre: quien.nombre, propio: !!(user && user.id === quien.id), total, noches: h.length,
+        cajas: h.reduce((t, x) => t + x.cajas, 0), ganadas: h.filter(x => x.neto > 0).length,
+        mejor: h.length ? Math.max(...h.map(x => x.neto)) : 0, peor: h.length ? Math.min(...h.map(x => x.neto)) : 0,
+        noches_: h.map(x => ({ fecha: x.fecha, codigo: x.codigo, cajas: x.cajas, neto: x.neto,
+          pagos: (x.pagos || []).filter(p => p.de === x.nombre || p.a === x.nombre).map(p => p.de === x.nombre ? { a: p.a, monto: -p.monto } : { a: p.de, monto: p.monto }) })) });
+    } catch (e) { console.error('perfil', e.message); cb({ error: 'No se pudo cargar el balance. Probá de nuevo en un rato.' }); }
+  });
+  so.on('ranking', async (d, cb) => { try { ack(cb)({ ranking: await db.ranking() }); } catch (e) { ack(cb)({ error: 'No se pudo cargar el ranking.' }); } });
+
   /* salas */
   so.on('crear', async (d, cb) => {
     const { tok, user } = await ident(d); if ((!user && tok.length < 16) || typeof cb !== 'function') return;
