@@ -79,6 +79,20 @@ function mazo() {
 }
 const fmt = n => Math.round(Number(n) || 0).toLocaleString('es-AR');
 
+/* ---------- quién le paga a quién, con la menor cantidad de transferencias ---------- */
+function pagosMinimos(filas) {
+  const deben = filas.filter(f => f.neto < 0).map(f => ({ id: f.id, nombre: f.nombre, m: -f.neto })).sort((a, b) => b.m - a.m);
+  const cobran = filas.filter(f => f.neto > 0).map(f => ({ id: f.id, nombre: f.nombre, m: f.neto })).sort((a, b) => b.m - a.m);
+  const pagos = []; let i = 0, j = 0;
+  while (i < deben.length && j < cobran.length) {
+    const m = Math.min(deben[i].m, cobran[j].m);
+    if (m > 0) pagos.push({ de: deben[i].nombre, a: cobran[j].nombre, monto: m });
+    deben[i].m -= m; cobran[j].m -= m;
+    if (!deben[i].m) i++; if (!cobran[j].m) j++;
+  }
+  return pagos;
+}
+
 /* ---------- una sala ---------- */
 function nuevaMesa(reglas) {
   const cfg = limpiarReglas(reglas);
@@ -210,6 +224,7 @@ function crearSala(code, guardado, reglas) {
   // sentar, recomprar y arrancar la próxima mano
   function tick() {
     ultimo = Date.now();
+    if (s.fase === 'cerrada') { s.v++; emitir(); guardar(); return; }
     if (s.fase !== 'apuestas') {
       s.asientos = s.asientos.filter(a => {
         if (players[a.id] && players[a.id].sentado) return true;
@@ -232,6 +247,28 @@ function crearSala(code, guardado, reglas) {
     reloj();
     s.v++; emitir(); guardar();
   }
+  // Cerrar la mesa: cuentas finales, quién le paga a quién, y se guarda en el balance de cada uno
+  function cerrarMesa(pid) {
+    if (s.fase === 'apuestas') return avisar(pid, 'Esperá que termine la mano para cerrar la mesa.');
+    const c = s.cfg, filas = [];
+    for (const [id, x] of Object.entries(s.cuentas)) {
+      const a = s.asientos[sIdx(id)], fichas = (a ? a.fichas : 0) + (x.guard || 0) + (x.pend || 0) * s.caja, cajas = (x.cajas || 0) + (x.pend || 0);
+      if (!cajas) continue;
+      const netoF = fichas - cajas * s.caja;
+      filas.push({ id, usuarioId: (players[id] && players[id].usuarioId) || null, nombre: nom(id), cajas, fichas, netoF, neto: Math.round(netoF * c.valor / s.caja) });
+    }
+    // el redondeo a plata puede dejar unos pesos sueltos: se los queda el que más ganó
+    const sobra = filas.reduce((t, f) => t + f.neto, 0);
+    if (sobra && filas.length) filas.reduce((m, f) => (f.neto > m.neto ? f : m)).neto -= sobra;
+    s.cierre = { fecha: Date.now(), valor: c.valor, caja: s.caja, filas: filas.sort((a, b) => b.neto - a.neto), pagos: pagosMinimos(filas) };
+    clearTimeout(tNext); clearTimeout(tTurno); turnoKey = '';
+    s.fase = 'cerrada'; s.turno = null; s.turnoHasta = 0;
+    log(`${nom(pid)} cerró la mesa`);
+    db.guardarCierre(code, { ...s.cierre, reglas: c }).then(id => { s.cierre.guardado = !!id; s.v++; emitir(); guardar(); })
+      .catch(e => { console.error('No se pudo guardar el cierre', e.message); s.cierre.guardado = false; s.cierre.error = true; s.v++; emitir(); });
+    s.v++; emitir(); guardar();
+  }
+
   // reloj de la jugada (si la mesa tiene tiempo)
   function reloj() {
     const key = s.fase === 'apuestas' && s.turno ? `${s.mano}|${s.paso}|${s.turno}` : '';
@@ -289,7 +326,7 @@ function crearSala(code, guardado, reglas) {
     },
     salir(so) { const pid = so.data.pid; if (sockets[pid]) sockets[pid].delete(so); emitir(); },
     sentarse(pid, apodo) {
-      const p = players[pid]; if (!p) return;
+      const p = players[pid]; if (!p || s.fase === 'cerrada') return;
       if (!p.usuarioId) { if (!apodo) return; p.apodo = apodo; }
       if (s.cfg.entrada === 'aprobacion' && !p.aprobado && !esLider(pid) && sIdx(pid) < 0 && !(s.cuentas[pid])) {
         s.solic.entradas[pid] = true; log(`${nom(pid)} quiere sentarse`); s.v++; emitir(); guardar(); return;
@@ -301,7 +338,7 @@ function crearSala(code, guardado, reglas) {
     accion(pid, d) { if (aplicar(pid, String(d.tipo), d.monto)) tick(); },
     // Se compra caja con 1.000 fichas o menos, de a una, y entra en la próxima mano.
     recompra(pid) {
-      const a = s.asientos[sIdx(pid)]; if (!a) return;
+      const a = s.asientos[sIdx(pid)]; if (!a || s.fase === 'cerrada') return;
       const c = cta(pid); if (c.pend > 0 || s.solic.compras[pid] || a.fichas > s.cfg.umbral) return;
       if (s.cfg.maxCajas && c.cajas >= s.cfg.maxCajas) return avisar(pid, `En esta mesa se pueden comprar hasta ${s.cfg.maxCajas} cajas.`);
       if (s.cfg.aprobarCompras && !esLider(pid)) { s.solic.compras[pid] = true; log(`${nom(pid)} pide otra caja`); s.v++; emitir(); guardar(); return; }
@@ -309,8 +346,9 @@ function crearSala(code, guardado, reglas) {
       tick();
     },
     lider(pid, d) {
-      if (!esLider(pid)) return;
+      if (!esLider(pid) || s.fase === 'cerrada') return;
       const jefe = pid === s.lider; // algunas cosas solo las hace el líder principal
+      if (d.cmd === 'cerrar' && jefe) return cerrarMesa(pid);
       if (d.cmd === 'forzar') { // pasar por el que se colgó (o al mazo si no puede pasar)
         const t = s.turno, a = t && s.asientos[sIdx(t)];
         if (!a || t === pid) return;

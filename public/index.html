@@ -59,6 +59,8 @@ details.reglas{margin-top:8px;font-size:14px;color:var(--mut)}details.reglas sum
 .err{color:#ff8a80;min-height:1.5em;margin-top:8px;font-size:15px}
 .share{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:#101c16;border:1px solid var(--line);border-radius:14px;padding:10px 14px}
 .share .code{font:400 24px "Archivo Black";letter-spacing:.12em}
+.wa,.btnlink{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;font-weight:700;text-decoration:none}
+.wa{background:#25d366;color:#08250f}.btnlink{background:#1c2e24;border:1px solid #3c5446;color:var(--ink)}
 .share a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:#25d366;color:#08250f;font-weight:700;text-decoration:none}
 .lid{font-size:11px;font-weight:700;background:var(--chip);color:#fff;border-radius:6px;padding:1px 5px;margin-left:4px;vertical-align:1px}
 </style>
@@ -97,6 +99,16 @@ details.reglas{margin-top:8px;font-size:14px;color:var(--mut)}details.reglas sum
   </div>
 </header>
 <div class="wrap"><div class="share" id="share"></div></div>
+<style>
+.cierre{background:#101c16;border:1px solid var(--line);border-radius:18px;padding:22px;margin-top:14px}
+.cierre h2{font-size:clamp(26px,5vw,34px);margin-bottom:4px}
+.pagos{list-style:none;padding:0;margin:10px 0 0}
+.pagos li{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;padding:12px 14px;margin-bottom:8px;background:#16261d;border-radius:12px;font-size:17px}
+.pagos li b{font-weight:700}.pagos .monto{margin-left:auto;font:400 20px "Archivo Black";color:var(--ink)}
+.pagos .flecha{color:var(--mut);font-size:14px}
+.prev{margin-top:12px}.prev li{font-size:15px;padding:8px 12px}.prev .monto{font-size:16px}
+</style>
+<section class="wrap" id="cierreSec" hidden><div class="cierre" id="cierre"></div></section>
 
 <style>
 .tablebox{position:relative;width:100%;aspect-ratio:16/9;max-height:620px;margin:34px auto 0}
@@ -227,6 +239,13 @@ const REGLAS_DEF={caja:5000,valor:5000,sb:100,bb:200,subida:'manual',cadaMin:30,
 const cfgDe=()=>({...REGLAS_DEF,...(S&&S.cfg||{})});
 const soyLider=()=>!!(S&&me&&(S.lider===me.pid||(S.colideres||[]).includes(me.pid)));
 const plata=n=>(n<0?'-':'')+'$'+fmt(Math.abs(n));
+let confirmCerrar=false;
+function pagosMinimos(filas){ // misma cuenta que el servidor
+  const deben=filas.filter(f=>f.neto<0).map(f=>({n:f.nombre,m:-f.neto})).sort((a,b)=>b.m-a.m),cobran=filas.filter(f=>f.neto>0).map(f=>({n:f.nombre,m:f.neto})).sort((a,b)=>b.m-a.m),out=[];let i=0,j=0;
+  while(i<deben.length&&j<cobran.length){const m=Math.min(deben[i].m,cobran[j].m);if(m>0)out.push({de:deben[i].n,a:cobran[j].n,monto:m});deben[i].m-=m;cobran[j].m-=m;if(!deben[i].m)i++;if(!cobran[j].m)j++}
+  return out;
+}
+const pagosHtml=(ps,cls='')=>ps.length?`<ul class="pagos ${cls}">${ps.map(x=>`<li><b>${esc(x.de)}</b><span class="flecha">le paga a</span><b>${esc(x.a)}</b><span class="monto num">${plata(x.monto)}</span></li>`).join('')}</ul>`:'<p class="note">Nadie le debe nada a nadie.</p>';
 /* animaciones: guardo cuándo empezó cada una para que no se corten si la mesa se redibuja */
 const DEAL_GAP=170,DEAL_DUR=500,FLIP_GAP=320,FLIP_DUR=600;
 const anim={mano:null,dealT:-1e9,board:[],ver:{}};
@@ -348,6 +367,10 @@ function render(){
   $('#tMano').textContent=s&&s.mano?'#'+s.mano:'—';
   if(!s){renderDock();renderSeatPanel();return}
   {const c=cfgDe();$('#tCaja').textContent=fmt(c.caja)+(c.valor!==c.caja?` = ${plata(c.valor)}`:'')}
+  const cerrada=s.fase==='cerrada';
+  $('#cierreSec').hidden=!cerrada;$('#table').closest('section').hidden=cerrada;$('#acts').closest('section').hidden=cerrada;$('#seatPanel').hidden=cerrada;
+  $('#cuentas').closest('.panel').hidden=cerrada;
+  if(cerrada){renderShare();renderCierre();renderLog();$('#hostPanel').hidden=true;return}
   animSync(s);
   const finAnim=Math.max(0,...Object.values(anim.ver).map(v=>v+FLIP_DUR+300),...anim.board.map(v=>v+FLIP_DUR+150));
   const suspenso=s.fase==='fin'&&nowMs()<finAnim;
@@ -481,12 +504,27 @@ function renderSeatPanel(){
   bindBuy(p);
   $('#bUp').onclick=()=>j.sentado===false?socket.emit('sentarse',{apodo:nom(me.pid)}):socket.emit('levantarse');
 }
+function renderCierre(){
+  const c=S.cierre||{filas:[],pagos:[]},f=new Date(c.fecha||Date.now());
+  const fecha=f.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'})+' · '+f.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+  const resumen=`Póker · mesa ${S.sala} · ${fecha}\n\n`+c.filas.map(x=>`${x.nombre}: ${x.neto>0?'+':''}${plata(x.neto)}`).join('\n')+`\n\nQuién le paga a quién:\n`+(c.pagos.length?c.pagos.map(x=>`${x.de} → ${x.a}: ${plata(x.monto)}`).join('\n'):'Nadie le debe nada a nadie');
+  $('#cierre').innerHTML=`<h2>Mesa cerrada</h2><p class="note" style="margin-bottom:14px">${esc(fecha)}</p>
+  <h3 style="margin:0 0 4px">Quién le paga a quién</h3>${pagosHtml(c.pagos)}
+  <table style="margin-top:16px"><thead><tr><th>Jugador</th><th class="r">Cajas</th><th class="r">Terminó con</th><th class="r">Resultado</th></tr></thead>
+  <tbody>${c.filas.map(x=>`<tr><td>${esc(x.nombre)}${x.usuarioId?'':' <span class="note">(invitado)</span>'}</td><td class="r num">${x.cajas}</td><td class="r num">${fmt(x.fichas)}</td><td class="r num ${x.neto>0?'pos':x.neto<0?'neg':''}">${x.neto>0?'+':''}${plata(x.neto)}</td></tr>`).join('')}</tbody></table>
+  <p class="note" style="margin-top:10px">${c.error?'No se pudo guardar en el balance. Avisale al admin.':c.guardado?'Quedó guardado en el balance de cada uno (los invitados no tienen balance).':'Guardando en el balance de cada uno…'}</p>
+  <div class="row" style="margin-top:14px"><a class="wa" href="https://wa.me/?text=${encodeURIComponent(resumen)}" target="_blank" rel="noopener">Pasar el resumen por WhatsApp</a><button class="small" id="bCopyRes">Copiar resumen</button><a class="small btnlink" href="${location.pathname}">Volver al inicio</a></div>`;
+  $('#bCopyRes').onclick=async()=>{try{await navigator.clipboard.writeText(resumen);$('#bCopyRes').textContent='¡Copiado!'}catch(e){$('#bCopyRes').textContent='No se pudo copiar'}};
+}
 function renderCuentas(){
   const s=S,c=s.cuentas||{},ids=Object.keys(c);
   if(!ids.length){$('#cuentas').innerHTML='<tr><td colspan="4" class="note">Todavía no se sentó nadie.</td></tr>';return}
   let tot=0;
   const rows=ids.map(id=>{const a=s.asientos[sIdx(id)],x=c[id];const f=(a?a.fichas+(s.fase==='apuestas'?a.total:0):0)+(x.guard||0)+(x.pend||0)*s.caja;const caj=(x.cajas||0)+(x.pend||0);const net=Math.round((f-caj*s.caja)*cfgDe().valor/s.caja);tot+=net;return{id,f,caj,net}}).sort((a,b)=>b.net-a.net);
   $('#cuentas').innerHTML=rows.map(r=>`<tr><td>${esc(nom(r.id))}${(S.jugadores||{})[r.id]?.invitado?' <span class="note">(invitado)</span>':''}</td><td class="r num">${r.caj}</td><td class="r num">${fmt(r.f)}</td><td class="r num ${r.net>0?'pos':r.net<0?'neg':''}">${r.net>0?'+':''}${plata(r.net)}</td></tr>`).join('')+`<tr><td class="note">Control (tiene que dar 0)</td><td></td><td></td><td class="r num note">${plata(tot)}</td></tr>`;
+  // vista previa de los pagos si cerraran ahora
+  let pv=$('#prevPagos');if(!pv){pv=document.createElement('div');pv.id='prevPagos';$('#cuentas').closest('.panel').appendChild(pv)}
+  pv.innerHTML=s.fase==='cerrada'?'':`<p class="note" style="margin-top:12px">Si cerraran ahora:</p>${pagosHtml(pagosMinimos(rows.map(r=>({nombre:nom(r.id),neto:r.net}))),'prev')}`;
 }
 function renderLog(){const l=(S.log||[]).slice().reverse();$('#log').innerHTML=l.length?l.map(t=>`<li>${esc(t)}</li>`).join(''):'<li>Sin jugadas todavía.</li>'}
 function renderHost(){
@@ -512,6 +550,8 @@ function renderHost(){
     ${id!==s.lider?`<button class="small" data-kick="${esc(id)}">Sacar</button>`:''}
     ${jefe?`<button class="small" data-co="${esc(id)}">${(s.colideres||[]).includes(id)?'Sacar co-líder':'Hacer co-líder'}</button><button class="small" data-boss="${esc(id)}">Darle el mando</button>`:''}</div>`).join('')}`:''}
   ${(()=>{const cc=s.cuentas||{},con=Object.keys(cc).filter(id=>(cc[id].cajas||0)+(cc[id].pend||0)>1);return con.length?`<p class="note" style="margin-top:12px">¿Alguien compró cajas de más sin querer? Sacale de a una (tiene que tener las fichas sin usar).</p><div class="row">${con.map(id=>`<button class="small" data-quitar="${esc(id)}">Quitar caja a ${esc(nom(id))} (tiene ${(cc[id].cajas||0)+(cc[id].pend||0)})</button>`).join('')}</div>`:''})()}
+  ${jefe?`<div class="row" style="margin-top:12px"><button class="btnRaise" id="hCerrar" ${s.fase==='apuestas'?'disabled':''}>${confirmCerrar?'Tocá de nuevo para cerrar':'Cerrar mesa y hacer las cuentas'}</button></div>
+  <p class="note">${s.fase==='apuestas'?'Se puede cerrar cuando termine la mano. Si querés, pausá primero.':'Al cerrar se calcula quién le paga a quién y se guarda en el balance de cada uno.'}</p>`:''}
   ${jefe?`<div class="row" style="margin-top:12px"><button class="btnFold" id="hReset">${confirmReset?'Tocá de nuevo: se borra todo':'Reiniciar mesa y cuentas'}</button></div>`:''}`;
   const q=x=>$('#hostBody').querySelectorAll(x);
   q('[data-ap]').forEach(b=>b.onclick=()=>cmd(b.dataset.ap,{pid:b.dataset.id}));
@@ -523,6 +563,7 @@ function renderHost(){
   q('[data-kick]').forEach(b=>b.onclick=()=>cmd('sacar',{pid:b.dataset.kick}));
   q('[data-co]').forEach(b=>b.onclick=()=>cmd('colider',{pid:b.dataset.co}));
   q('[data-boss]').forEach(b=>b.onclick=()=>cmd('pasarMando',{pid:b.dataset.boss}));
+  const hc=$('#hCerrar');if(hc)hc.onclick=()=>{if(!confirmCerrar){confirmCerrar=true;renderHost();setTimeout(()=>{confirmCerrar=false;renderHost()},5000);return}confirmCerrar=false;cmd('cerrar')};
   const hr=$('#hReset');if(hr)hr.onclick=()=>{if(!confirmReset){confirmReset=true;renderHost();setTimeout(()=>{confirmReset=false;renderHost()},5000);return}confirmReset=false;cmd('reset')};
 }
 addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(render,120)});

@@ -9,7 +9,7 @@ let pool = null;
 
 /* ---------- archivo local (para probar o mientras no hay Neon) ---------- */
 const ARCHIVO = path.join(__dirname, 'datos.json');
-let mem = { usuarios: [], sesiones: {}, mesas: {}, sig: 1 };
+let mem = { usuarios: [], sesiones: {}, mesas: {}, cierres: [], sig: 1 };
 let tArch = null;
 const persistir = () => { clearTimeout(tArch); tArch = setTimeout(() => fs.writeFile(ARCHIVO, JSON.stringify(mem), () => {}), 300); };
 
@@ -35,7 +35,23 @@ async function init() {
         codigo text primary key,
         datos jsonb not null,
         actualizado timestamptz default now()
-      );`);
+      );
+      create table if not exists cierres (
+        id serial primary key,
+        codigo text not null,
+        cerrada timestamptz default now(),
+        datos jsonb not null
+      );
+      create table if not exists resultados (
+        id serial primary key,
+        cierre_id int references cierres(id) on delete cascade,
+        usuario_id int references usuarios(id) on delete set null,
+        nombre text not null,
+        cajas int not null,
+        neto int not null,
+        cerrada timestamptz default now()
+      );
+      create index if not exists resultados_usuario on resultados(usuario_id);`);
     console.log('Base de datos: Postgres');
   } else {
     try { mem = { ...mem, ...JSON.parse(fs.readFileSync(ARCHIVO, 'utf8')) }; } catch (e) { /* vacío */ }
@@ -120,4 +136,19 @@ async function cargarMesas(horas) {
   return { ...mem.mesas };
 }
 
-module.exports = { init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };
+/* ---------- noches cerradas: quedan para siempre en el balance de cada uno ---------- */
+async function guardarCierre(codigo, cierre) { // cierre.filas: [{usuarioId, nombre, cajas, neto}]
+  if (pool) {
+    const c = await pool.connect();
+    try {
+      await c.query('begin');
+      const r = await c.query('insert into cierres (codigo, datos) values ($1,$2) returning id', [codigo, cierre]);
+      for (const f of cierre.filas)
+        await c.query('insert into resultados (cierre_id, usuario_id, nombre, cajas, neto) values ($1,$2,$3,$4,$5)', [r.rows[0].id, f.usuarioId || null, f.nombre, f.cajas, f.neto]);
+      await c.query('commit'); return r.rows[0].id;
+    } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }
+  }
+  const id = mem.cierres.length + 1; mem.cierres.push({ id, codigo, cerrada: new Date().toISOString(), datos: cierre }); persistir(); return id;
+}
+
+module.exports = { guardarCierre, init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };
