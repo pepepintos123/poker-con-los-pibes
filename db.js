@@ -364,6 +364,10 @@ async function usuarioGoogle(sub, email, nombre) {
   }
   return null;
 }
+async function existeGoogle(sub) {
+  if (pool) return !!(await pool.query('select 1 from usuarios where google_sub=$1', [sub])).rows[0];
+  return mem.usuarios.some(u => u.google_sub === sub);
+}
 async function setEmail(uid, email) {
   if (pool) { await pool.query('update usuarios set email=$2 where id=$1', [uid, email]); return; }
   const u = mem.usuarios.find(x => x.id === uid); if (u) { u.email = email; persistir(); }
@@ -374,4 +378,4 @@ async function actualizarCierre(id, datos) {
   const c = mem.cierres.find(x => x.id === id); if (c) { c.datos = datos; persistir(); }
 }
 
-module.exports = { esPesos, crearGrupo, grupoPor, misGrupos, miembros, rolEn, unirseGrupo, salirGrupo, setRol, editarGrupo, borrarGrupo, rankingGrupo, nochesGrupo, moverFichas, recargar, saldo, RECARGA, sumarRating, rankingAbierto, usuarioGoogle, setEmail, setFoto, fotoDe, actualizarCierre, historial, ranking, guardarCierre, init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };
+module.exports = { esPesos, crearGrupo, grupoPor, misGrupos, miembros, rolEn, unirseGrupo, salirGrupo, setRol, editarGrupo, borrarGrupo, rankingGrupo, nochesGrupo, moverFichas, recargar, saldo, RECARGA, sumarRating, rankingAbierto, usuarioGoogle, existeGoogle, setEmail, setFoto, fotoDe, actualizarCierre, historial, ranking, guardarCierre, init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };

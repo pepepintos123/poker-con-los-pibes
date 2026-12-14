@@ -576,9 +576,9 @@ let gsiCargado=false;
 function ponerGoogle(){ // botón de Google: aparece solo si el servidor tiene GOOGLE_CLIENT_ID
   const box=$('#gBtn');if(!box||!CONFIG.google)return;
   const dibujar=()=>{try{google.accounts.id.initialize({client_id:CONFIG.google,callback:x=>{
-      const ok=tabCuenta!=='crear'||($('#cMayor')||{}).checked;
-      if(!ok){$('#eCta').textContent='Para crear la cuenta tenés que ser mayor de 18 y aceptar los términos.';return}
-      socket.emit('google',{credential:x.credential,mayor:true},r=>{if(r.error){$('#eCta').textContent=r.error;return}entroCuenta(r)})}});
+      const mayor=tabCuenta==='crear'&&!!($('#cMayor')||{}).checked;
+      if(tabCuenta==='crear'&&!mayor){$('#eCta').textContent='Para crear la cuenta tenés que ser mayor de 18 y aceptar los términos.';return}
+      socket.emit('google',{credential:x.credential,mayor},r=>{if(r.error){$('#eCta').textContent=r.error;return}entroCuenta(r)})}});
     google.accounts.id.renderButton(box,{theme:'filled_black',size:'large',shape:'pill',text:'continue_with',locale:'es'})}catch(e){}};
   if(window.google&&google.accounts)return dibujar();
   if(gsiCargado)return;gsiCargado=true;const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=()=>{const b=$('#gBtn');if(b)dibujar()};document.head.appendChild(sc);

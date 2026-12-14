@@ -720,7 +720,8 @@ io.on('connection', so => {
       const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(String(d && d.credential || '')));
       const t = await r.json();
       if (!r.ok || t.aud !== GOOGLE_ID || !t.sub || String(t.email_verified) !== 'true' || Number(t.exp) * 1000 < Date.now()) return cb({ error: 'No se pudo verificar tu cuenta de Google.' });
-      if (!(d && d.mayor)) return cb({ error: 'Para entrar tenés que ser mayor de 18 y aceptar los términos.' });
+      // cuenta nueva: solo desde "Crear cuenta", con lo de mayor de 18 tildado
+      if (!(d && d.mayor) && !(await db.existeGoogle(t.sub))) return cb({ error: 'No tenés cuenta todavía. Andá a "Crear cuenta", tildá que sos mayor de 18 y tocá de nuevo "Continuar con Google".' });
       const u = await db.usuarioGoogle(t.sub, t.email, t.given_name || t.name);
       if (!u) return cb({ error: 'No se pudo crear tu cuenta.' });
       cb({ sesion: await db.crearSesion(u.id), cuenta: pubCuenta(u) });
