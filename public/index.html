@@ -129,6 +129,8 @@ input{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1px s
 <main id="perfilView" class="app" hidden></main>
 <main id="grupoView" class="app" hidden></main>
 <style>
+.gBtn{display:flex;justify-content:center;min-height:44px;margin:2px 0 4px;color-scheme:light}
+.sep{display:flex;align-items:center;gap:10px;margin:12px 0 10px;color:var(--mut);font-size:13px}.sep::before,.sep::after{content:"";flex:1;height:1px;background:var(--line2)}
 .chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:#C9D1D9;margin:2px 0 12px;cursor:pointer}.chk input{min-height:0;width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--acc)}
 .chk a{color:var(--ink)}
 .aprender{display:flex;flex-direction:column;gap:2px;text-decoration:none;color:var(--ink)}
@@ -445,6 +447,7 @@ function renderCuenta(){
   $('#bYo').innerHTML=cuenta?av(cuenta.foto,cuenta.nombre,42):'<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" fill="none" stroke="#F4F1EA" stroke-width="2"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0" fill="none" stroke="#F4F1EA" stroke-width="2" stroke-linecap="round"/></svg>';
   if(!cuentaCargada){b.innerHTML='<p class="note">Cargando tu cuenta…</p>';return}
   if(cuenta){
+    if(eligiendoNombre){const f=formNombre('¡Bienvenido! Elegí tu nombre','Lo armamos con tu cuenta de Google, pero podés cambiarlo. Así te van a ver tus amigos.',{ok:()=>{eligiendoNombre=false;renderCuenta()}});b.innerHTML=f.html;f.bind();renderAdmin();return}
     if(cambiandoPin){b.innerHTML=`<h2 style="font-size:18px;margin-bottom:10px">Cambiar contraseña</h2><form id="fPin"><label class="campo">Contraseña o PIN actual<input type="password" id="pAct" maxlength="64" autocomplete="current-password"></label>
       <label class="campo">Nueva (6 o más caracteres)<input type="password" id="pNue" maxlength="64" autocomplete="new-password"></label>
       <div class="row"><button class="b-main">Guardar</button><button type="button" id="bCanc">Cancelar</button></div><div class="err" id="eCta"></div></form>`;
@@ -456,20 +459,20 @@ function renderCuenta(){
       ${r&&r.noches?`<div class="num ${clase(t)}" style="font:800 32px Sora,sans-serif;letter-spacing:-.5px">${signo(t)}</div><div class="note">en ${r.noches} ${r.noches===1?'noche':'noches'} · ganaste ${r.ganadas}</div>`
       :`<div style="font:700 18px Sora,sans-serif;margin-top:2px">Tu balance arranca acá</div><div class="note">Cuando el líder cierre una mesa, aparece tu resultado.</div>`}</div>
       <svg id="miniCurva" width="110" height="54" aria-hidden="true"></svg></div>
-      <div class="row" style="margin-top:12px"><button class="b-main small" id="bMiPerfil">Ver mi balance</button><button class="small" id="bCambiar">Cambiar contraseña</button><button class="small b-ghost" id="bSalirCta">Salir</button></div>`;
+      <div class="row" style="margin-top:12px"><button class="b-main small" id="bMiPerfil">Ver mi balance</button><button class="small" id="bCambiar">Cambiar contraseña</button><button class="small" id="bSalirCta">Cerrar sesión</button></div>`;
     const np=(r&&r.noches_||[]).filter(n=>esPesos(n.unidad));
     if(np.length>1){let acc=0;const pts=[0,...np.map(n=>acc+=n.neto)],mn=Math.min(0,...pts),mx=Math.max(0,...pts),rg=(mx-mn)||1,col=acc>=0?'#5BD08A':'#FF8A82';
       $('#miniCurva').innerHTML=`<path d="${pts.map((v,i)=>`${i?'L':'M'}${(4+102*i/(pts.length-1)).toFixed(1)},${(6+42*(1-(v-mn)/rg)).toFixed(1)}`).join('')}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`}
     if(!miResumen&&!renderCuenta.pidiendo){renderCuenta.pidiendo=true;socket.emit('perfil',{sesion},r=>{renderCuenta.pidiendo=false;if(!r.error){miResumen=r;renderCuenta()}})}
     $('#bCambiar').onclick=()=>{cambiandoPin=true;renderCuenta()};$('#bMiPerfil').onclick=()=>abrirPerfil();
-    $('#bSalirCta').onclick=()=>{socket.emit('salirCuenta',{sesion});guardarSesion('');cuenta=null;adminLista=null;miResumen=null;grupos=null;saldoInfo=null;renderCuenta();renderGrupos();if(invit)renderInvit()};
+    $('#bSalirCta').onclick=cerrarSesion;
     renderAdmin();return}
   b.innerHTML=`<div class="tabs"><button type="button" class="${tabCuenta==='entrar'?'on':''}" data-tab="entrar">Entrar</button><button type="button" class="${tabCuenta==='crear'?'on':''}" data-tab="crear">Crear cuenta</button></div>
+    ${tabCuenta==='crear'?`<label class="chk"><input type="checkbox" id="cMayor"><span>Soy mayor de 18 y acepto los <a href="terminos.html" target="_blank" rel="noopener">términos</a>. Acá se juega por diversión: la página no maneja plata.</span></label>`:''}
+    ${CONFIG.google?`<div id="gBtn" class="gBtn"></div><div class="sep"><span>o con usuario y contraseña</span></div>`:''}
     <form id="fCta"><label class="campo">Usuario<input id="cUsr" maxlength="16" autocomplete="username" autocapitalize="none" placeholder="Ej: nacho"></label>
     <label class="campo">${tabCuenta==='crear'?'Contraseña (6 o más caracteres)':'Contraseña o PIN'}<input type="password" id="cPin" maxlength="64" autocomplete="${tabCuenta==='crear'?'new-password':'current-password'}"></label>
-    ${tabCuenta==='crear'?`<label class="chk"><input type="checkbox" id="cMayor"><span>Soy mayor de 18 y acepto los <a href="terminos.html" target="_blank" rel="noopener">términos</a>. Acá se juega por diversión: la página no maneja plata.</span></label>`:''}
     <button class="b-main b-big">${tabCuenta==='crear'?'Crear mi cuenta':'Entrar'}</button><div class="err" id="eCta"></div></form>
-    <div id="gBtn" ${CONFIG.google?'':'hidden'} style="margin-top:10px;display:flex;justify-content:center"></div>
     <p class="note" style="margin:6px 0 0">Con cuenta armás tu grupo, se guarda cuánto ganaste y jugás en las mesas abiertas. Sin cuenta podés jugar igual una mesa suelta como invitado.</p>`;
   b.querySelectorAll('[data-tab]').forEach(x=>x.onclick=()=>{tabCuenta=x.dataset.tab;renderCuenta()});
   $('#fCta').onsubmit=e=>{e.preventDefault();const usuario=$('#cUsr').value.trim(),pin=$('#cPin').value.trim();
@@ -514,8 +517,9 @@ function renderPerfil(){
     <div style="position:relative;flex:none">${av(p.foto,p.nombre,84,'box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--acc);font-size:32px')}
       ${p.propio?`<button class="camBtn" id="bCam" aria-label="Cambiar foto"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="#101418" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="#101418" stroke-width="2.2"/></svg></button>`:''}</div>
     <div style="flex:1"><h1 style="font-size:26px">${esc(p.nombre)}</h1><div class="note">@${esc(p.usuario)}</div>
-      ${p.propio?`<div class="row" style="margin-top:8px" id="fotoOps"><button class="small" id="bFotoMenu">${p.foto?'Cambiar foto':'Poner foto'}</button></div>`:''}</div>
+      ${p.propio?`<div class="row" style="margin-top:8px" id="fotoOps"><button class="small" id="bFotoMenu">${p.foto?'Cambiar foto':'Poner foto'}</button><button class="small" id="bEditNom">Cambiar nombre</button></div>`:''}</div>
   </section>
+  <div id="nomBox" class="box" style="margin-bottom:12px" hidden></div>
   <div id="fotoMenu" class="box" style="padding:6px;margin-bottom:12px" hidden><div style="display:grid;grid-template-columns:repeat(${p.foto?3:2},minmax(0,1fr));gap:6px">
     <button id="bFotoCam" style="min-height:52px;border:0">Sacar foto</button><button id="bFotoGal" style="min-height:52px;border:0">Elegir de la galería</button>${p.foto?'<button id="bFotoDel" style="min-height:52px;border:0;background:none;color:var(--neg)">Sacar la foto</button>':''}</div><div class="err" id="eFoto" style="padding:0 8px"></div></div>
   <section class="box">
@@ -532,6 +536,8 @@ function renderPerfil(){
   <div class="box" style="padding:4px 14px">${nsT.slice().reverse().map(n=>{const eq={u:n.unidad||'pesos'};return`<div class="noche"><div class="row" style="flex-wrap:nowrap"><div style="flex:1"><div style="font-weight:600;text-transform:capitalize">${esc(fecha(n.fecha))}</div><div class="note">Mesa ${esc(n.codigo)} · ${n.cajas} ${n.cajas===1?'caja':'cajas'}${esPesos(eq.u)?'':' · no suma al balance'}</div></div><b class="num ${clase(n.neto)}" style="font:700 16px Sora,sans-serif">${signoU(n.neto,eq)}</b></div>
     ${n.pagos.length?`<ul>${n.pagos.map(x=>`<li>${x.monto<0?`${p.propio?'Le pagaste':'Le pagó'} ${enU(-x.monto,eq)} a ${esc(x.a)}`:`${esc(x.a)} ${p.propio?'te pagó':'le pagó'} ${enU(x.monto,eq)}`}</li>`).join('')}</ul>`:''}</div>`}).join('')}</div>`:''}`;
   $('#bVolver').onclick=cerrarPerfil;
+  if(p.propio){v.insertAdjacentHTML('beforeend','<button class="b-fold" id="bLogout" style="width:100%;margin:18px 0 10px">Cerrar sesión</button>');$('#bLogout').onclick=cerrarSesion;
+    $('#bEditNom').onclick=()=>{const nb=$('#nomBox');if(!nb.hidden){nb.hidden=true;return}const f=formNombre('Cambiar nombre','',{ok:()=>{perfilAbierto={...perfilAbierto,nombre:cuenta.nombre,usuario:cuenta.usuario};renderPerfil();renderCuenta()},cancelar:()=>{nb.hidden=true}});nb.innerHTML=f.html;nb.hidden=false;f.bind()}}
   v.querySelectorAll('[data-per]').forEach(b=>b.onclick=()=>{perfilPeriodo=b.dataset.per;renderPerfil()});
   if(p.propio){const menu=()=>{$('#fotoMenu').hidden=!$('#fotoMenu').hidden};$('#bCam').onclick=menu;$('#bFotoMenu').onclick=menu;
     $('#bFotoCam').onclick=()=>$('#fotoCam').click();$('#bFotoGal').onclick=()=>$('#fotoGal').click();
@@ -571,7 +577,22 @@ function renderAdmin(){
 }
 
 /* ---------- login: contraseña o Google ---------- */
-function entroCuenta(r){guardarSesion(r.sesion);cuenta=r.cuenta;miResumen=null;renderCuenta();cargarGrupos();if(invit)renderInvit();if(tab==='online')cargarOnline()}
+function entroCuenta(r){guardarSesion(r.sesion);cuenta=r.cuenta;miResumen=null;eligiendoNombre=!!r.nuevo;renderCuenta();cargarGrupos();if(invit)renderInvit();if(tab==='online')cargarOnline()}
+function cerrarSesion(){
+  socket.emit('salirCuenta',{sesion});guardarSesion('');cuenta=null;adminLista=null;miResumen=null;grupos=null;saldoInfo=null;eligiendoNombre=false;
+  try{if(window.google&&google.accounts)google.accounts.id.disableAutoSelect()}catch(e){}
+  perfilAbierto=null;grupoAbierto=null;tab='jugar';history.replaceState(null,'',location.pathname);vista();renderCuenta();renderGrupos();if(invit)renderInvit();scrollTo(0,0);
+}
+let eligiendoNombre=false;
+function formNombre(titulo,ayuda,onListo){ // elegir usuario y cómo te ven los demás
+  return{html:`<h2 style="font-size:18px;margin-bottom:4px">${titulo}</h2><p class="note" style="margin:0 0 10px">${ayuda}</p>
+    <form id="fNom"><label class="campo">Cómo te ven en la mesa<input id="nNom" maxlength="16" value="${esc(cuenta.nombre)}" autocomplete="nickname"></label>
+    <label class="campo">Usuario (para entrar y que te encuentren)<input id="nUsr" maxlength="16" value="${esc(cuenta.usuario)}" autocapitalize="none" autocomplete="username"></label>
+    <div class="row"><button class="b-main">Guardar</button>${onListo.cancelar?'<button type="button" id="nCanc">Cancelar</button>':''}</div><div class="err" id="eNom"></div></form>`,
+  bind(){const c=$('#nCanc');if(c)c.onclick=onListo.cancelar;
+    $('#fNom').onsubmit=e=>{e.preventDefault();socket.emit('cambiarNombre',{sesion,nombre:$('#nNom').value.trim(),usuario:$('#nUsr').value.trim()},r=>{
+      if(r.error){$('#eNom').textContent=r.error;return}cuenta=r.cuenta;onListo.ok()})}}};
+}
 let gsiCargado=false;
 function ponerGoogle(){ // botón de Google: aparece solo si el servidor tiene GOOGLE_CLIENT_ID
   const box=$('#gBtn');if(!box||!CONFIG.google)return;
@@ -579,7 +600,7 @@ function ponerGoogle(){ // botón de Google: aparece solo si el servidor tiene G
       const mayor=tabCuenta==='crear'&&!!($('#cMayor')||{}).checked;
       if(tabCuenta==='crear'&&!mayor){$('#eCta').textContent='Para crear la cuenta tenés que ser mayor de 18 y aceptar los términos.';return}
       socket.emit('google',{credential:x.credential,mayor},r=>{if(r.error){$('#eCta').textContent=r.error;return}entroCuenta(r)})}});
-    google.accounts.id.renderButton(box,{theme:'filled_black',size:'large',shape:'pill',text:'continue_with',locale:'es'})}catch(e){}};
+    google.accounts.id.renderButton(box,{theme:'outline',size:'large',shape:'rectangular',text:'continue_with',logo_alignment:'center',locale:'es',width:Math.min(400,Math.max(240,box.clientWidth))})}catch(e){}};
   if(window.google&&google.accounts)return dibujar();
   if(gsiCargado)return;gsiCargado=true;const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=()=>{const b=$('#gBtn');if(b)dibujar()};document.head.appendChild(sc);
 }

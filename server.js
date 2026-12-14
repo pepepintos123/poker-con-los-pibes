@@ -384,6 +384,7 @@ function crearSala(code, guardado, reglas, extra) {
     get vacia() { return !Object.values(sockets).some(x => x.size); },
     datos: () => ({ s, Q, players, liderToken, ultimo }),
     setLider(tok) { liderToken = tok; },
+    renombrar(uid, nombre) { let cambio = false; for (const p of Object.values(players)) if (p.usuarioId === uid) { p.apodo = nombre; cambio = true; } if (cambio) emitir(); },
     get info() { return { cfg: s.cfg, fase: s.fase, sentados: Object.values(players).filter(p => p.sentado).length, conectados: Object.values(players).filter(p => p.sentado && online(p.pid)).length, jugadores: s.asientos.map(a => nom(a.id)) }; },
     devolverTodo() { // antes de borrar una mesa abierta: cada uno recupera sus fichas
       for (const a of s.asientos) cta(a.id).guard = (cta(a.id).guard || 0) + a.fichas + (s.fase === 'apuestas' ? a.total : 0);
@@ -690,6 +691,19 @@ io.on('connection', so => {
     } catch (e) { console.error('grupoAdmin', e.message); cb({ error: 'No se pudo hacer el cambio.' }); }
   });
   /* modo abierto: fichas de juego, sin valor */
+  // cambiar cómo te ven y tu usuario (el usuario no se puede repetir)
+  so.on('cambiarNombre', async (d, cb) => {
+    cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta.' });
+    const nombre = limpio(d && d.nombre, 16), usuario = limpio(d && d.usuario, 16).toLowerCase();
+    if (nombre.length < 2) return cb({ error: 'El nombre tiene que tener al menos 2 letras.' });
+    if (!/^[a-z0-9_.ñáéíóú]{3,16}$/.test(usuario)) return cb({ error: 'El usuario tiene que tener entre 3 y 16 letras o números, sin espacios.' });
+    if (usuario !== user.usuario) { const otro = await db.usuarioPorNombre(usuario); if (otro && otro.id !== user.id) return cb({ error: 'Ese usuario ya está tomado. Probá con otro.' }); }
+    try {
+      await db.setNombre(user.id, usuario, nombre);
+      for (const sa of Object.values(salas)) sa.renombrar && sa.renombrar(user.id, nombre);
+      cb({ cuenta: pubCuenta({ ...user, usuario, nombre }) });
+    } catch (e) { cb({ error: 'Ese usuario ya está tomado. Probá con otro.' }); }
+  });
   so.on('config', (d, cb) => ack(cb)({ google: GOOGLE_ID || null, niveles: NIVELES, recarga: db.RECARGA }));
   so.on('saldo', async (d, cb) => { cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta.' });
     const sal = await db.saldo(user.id); cb({ ...sal, rating: user.rating ?? 1000, manos: user.manos || 0 }); });
@@ -722,9 +736,10 @@ io.on('connection', so => {
       if (!r.ok || t.aud !== GOOGLE_ID || !t.sub || String(t.email_verified) !== 'true' || Number(t.exp) * 1000 < Date.now()) return cb({ error: 'No se pudo verificar tu cuenta de Google.' });
       // cuenta nueva: solo desde "Crear cuenta", con lo de mayor de 18 tildado
       if (!(d && d.mayor) && !(await db.existeGoogle(t.sub))) return cb({ error: 'No tenés cuenta todavía. Andá a "Crear cuenta", tildá que sos mayor de 18 y tocá de nuevo "Continuar con Google".' });
+      const nuevo = !(await db.existeGoogle(t.sub));
       const u = await db.usuarioGoogle(t.sub, t.email, t.given_name || t.name);
       if (!u) return cb({ error: 'No se pudo crear tu cuenta.' });
-      cb({ sesion: await db.crearSesion(u.id), cuenta: pubCuenta(u) });
+      cb({ sesion: await db.crearSesion(u.id), cuenta: pubCuenta(u), nuevo });
     } catch (e) { console.error('google', e.message); cb({ error: 'No se pudo entrar con Google. Probá de nuevo.' }); }
   });
   so.on('hola', async d => {
