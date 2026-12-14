@@ -53,7 +53,9 @@ async function init() {
       );
       create index if not exists resultados_usuario on resultados(usuario_id);
       alter table usuarios add column if not exists avatar text;
-      alter table usuarios add column if not exists avatar_v int default 0;`);
+      alter table usuarios add column if not exists avatar_v int default 0;
+      alter table resultados add column if not exists unidad text default 'pesos';
+      alter table resultados alter column neto type numeric(14,2);`);
     console.log('Base de datos: Postgres');
   } else {
     try { mem = { ...mem, ...JSON.parse(fs.readFileSync(ARCHIVO, 'utf8')) }; } catch (e) { /* vacío */ }
@@ -157,7 +159,7 @@ async function guardarCierre(codigo, cierre) { // cierre.filas: [{usuarioId, nom
       await c.query('begin');
       const r = await c.query('insert into cierres (codigo, datos) values ($1,$2) returning id', [codigo, cierre]);
       for (const f of cierre.filas)
-        await c.query('insert into resultados (cierre_id, usuario_id, nombre, cajas, neto) values ($1,$2,$3,$4,$5)', [r.rows[0].id, f.usuarioId || null, f.nombre, f.cajas, f.neto]);
+        await c.query('insert into resultados (cierre_id, usuario_id, nombre, cajas, neto, unidad) values ($1,$2,$3,$4,$5,$6)', [r.rows[0].id, f.usuarioId || null, f.nombre, f.cajas, f.neto, cierre.unidad || 'pesos']);
       await c.query('commit'); return r.rows[0].id;
     } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }
   }
@@ -168,24 +170,27 @@ async function guardarCierre(codigo, cierre) { // cierre.filas: [{usuarioId, nom
 // Historial de un usuario, de la noche más vieja a la más nueva, con lo que pagó o cobró cada noche
 async function historial(usuarioId) {
   if (pool) {
-    const r = await pool.query(`select r.neto, r.cajas, r.nombre, c.codigo, c.cerrada, c.datos->'pagos' as pagos
+    const r = await pool.query(`select r.neto, r.unidad, r.cajas, r.nombre, c.codigo, c.cerrada, c.datos->'pagos' as pagos
       from resultados r join cierres c on c.id = r.cierre_id where r.usuario_id = $1 order by c.cerrada asc limit 500`, [usuarioId]);
-    return r.rows.map(x => ({ neto: x.neto, cajas: x.cajas, nombre: x.nombre, codigo: x.codigo, fecha: new Date(x.cerrada).getTime(), pagos: x.pagos || [] }));
+    return r.rows.map(x => ({ neto: Number(x.neto), unidad: x.unidad || 'pesos', cajas: x.cajas, nombre: x.nombre, codigo: x.codigo, fecha: new Date(x.cerrada).getTime(), pagos: x.pagos || [] }));
   }
   const out = [];
   for (const c of mem.cierres) for (const f of c.datos.filas) if (f.usuarioId === usuarioId)
-    out.push({ neto: f.neto, cajas: f.cajas, nombre: f.nombre, codigo: c.codigo, fecha: new Date(c.cerrada).getTime(), pagos: c.datos.pagos || [] });
+    out.push({ neto: f.neto, unidad: c.datos.unidad || 'pesos', cajas: f.cajas, nombre: f.nombre, codigo: c.codigo, fecha: new Date(c.cerrada).getTime(), pagos: c.datos.pagos || [] });
   return out;
 }
+const esPesos = u => ['pesos', 'peso', '$', 'ars'].includes(String(u || 'pesos').trim().toLowerCase());
 async function ranking() {
   if (pool) {
-    const r = await pool.query(`select u.id, u.avatar_v, u.usuario, u.nombre, count(r.id)::int as noches, coalesce(sum(r.neto),0)::int as total,
+    // el ranking suma plata: solo cuentan las noches que se jugaron en pesos
+    const r = await pool.query(`select u.id, u.avatar_v, u.usuario, u.nombre, count(r.id)::int as noches, coalesce(sum(r.neto),0)::float8 as total,
       (count(*) filter (where r.neto > 0))::int as ganadas
-      from usuarios u join resultados r on r.usuario_id = u.id group by u.id order by total desc, noches desc`);
+      from usuarios u join resultados r on r.usuario_id = u.id
+      where lower(trim(coalesce(r.unidad,'pesos'))) in ('pesos','peso','$','ars') group by u.id order by total desc, noches desc`);
     return r.rows;
   }
   const t = {};
-  for (const c of mem.cierres) for (const f of c.datos.filas) if (f.usuarioId) {
+  for (const c of mem.cierres) if (esPesos(c.datos.unidad)) for (const f of c.datos.filas) if (f.usuarioId) {
     const u = mem.usuarios.find(x => x.id === f.usuarioId); if (!u) continue;
     const e = t[u.id] || (t[u.id] = { id: u.id, avatar_v: u.avatar && u.avatar_v || 0, usuario: u.usuario, nombre: u.nombre, noches: 0, total: 0, ganadas: 0 });
     e.noches++; e.total += f.neto; if (f.neto > 0) e.ganadas++;
@@ -198,4 +203,4 @@ async function actualizarCierre(id, datos) {
   const c = mem.cierres.find(x => x.id === id); if (c) { c.datos = datos; persistir(); }
 }
 
-module.exports = { setFoto, fotoDe, actualizarCierre, historial, ranking, guardarCierre, init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };
+module.exports = { esPesos, setFoto, fotoDe, actualizarCierre, historial, ranking, guardarCierre, init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };

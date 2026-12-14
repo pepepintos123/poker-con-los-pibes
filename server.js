@@ -14,7 +14,8 @@ const PAUSA = 9000; // tiempo para ver las cartas antes de la próxima mano
 /* ---------- reglas de la mesa (se eligen al crearla) ---------- */
 const REGLAS = {
   caja: 5000,          // fichas por caja
-  valor: 5000,         // cuánta plata vale una caja
+  valor: 5000,         // cuánto vale una caja en la unidad del grupo (se calcula con la equivalencia)
+  eqF: 1, eqV: 1, unidad: 'pesos', // equivalencia: eqF fichas = eqV [unidad]; eqV 0 = las fichas no valen nada
   sb: 100, bb: 200,    // ciegas iniciales
   subida: 'manual',    // 'manual' | 'tiempo' | 'cajas'
   cadaMin: 30,         // con 'tiempo': suben cada tantos minutos
@@ -27,10 +28,23 @@ const REGLAS = {
   tiempo: 0,           // segundos por jugada (0 = sin tiempo)
 };
 const num = (v, min, max, def) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def; };
+// la unidad la escribe el grupo: texto corto, sin símbolos raros
+const limpiarUnidad = u => String(u ?? '').replace(/[<>&"'`\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 18);
+const dec2 = (v, min, max, def) => { const n = Math.round(Number(v) * 100) / 100; return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def; };
+// equivalencia de una mesa (las mesas viejas solo tenían "valor por caja", en pesos)
+function equiv(cfg) {
+  const c = cfg || {}, caja = c.caja || REGLAS.caja;
+  if (c.eqF) return { f: c.eqF, v: c.eqV || 0, u: c.unidad || 'pesos' };
+  return { f: caja, v: c.valor ?? REGLAS.valor, u: 'pesos' };
+}
 function limpiarReglas(r = {}) {
   const c = num(r.caja, 500, 1000000, REGLAS.caja), bb = num(r.bb, 2, c, REGLAS.bb);
+  const viejo = r.eqF === undefined && r.valor !== undefined; // pedido con el formato de antes
+  const eqF = viejo ? c : num(r.eqF, 1, 100000000, REGLAS.eqF);
+  const eqV = viejo ? num(r.valor, 0, 100000000, REGLAS.valor) : dec2(r.eqV, 0, 100000000, REGLAS.eqV);
+  const unidad = viejo ? 'pesos' : (limpiarUnidad(r.unidad) || 'pesos');
   return {
-    caja: c, valor: num(r.valor, 0, 100000000, REGLAS.valor),
+    caja: c, eqF, eqV, unidad, valor: Math.round(c * eqV / eqF * 100) / 100,
     sb: num(r.sb, 1, bb - 1, Math.floor(bb / 2)), bb,
     subida: ['manual', 'tiempo', 'cajas'].includes(r.subida) ? r.subida : 'manual',
     cadaMin: num(r.cadaMin, 5, 240, REGLAS.cadaMin), cadaCajas: num(r.cadaCajas, 1, 50, REGLAS.cadaCajas),
@@ -267,17 +281,20 @@ function crearSala(code, guardado, reglas) {
   // Cerrar la mesa: cuentas finales, quién le paga a quién, y se guarda en el balance de cada uno
   function cerrarMesa(pid) {
     if (s.fase === 'apuestas') return avisar(pid, 'Esperá que termine la mano para cerrar la mesa.');
-    const c = s.cfg, filas = [];
+    const c = s.cfg, filas = [], eq = equiv(c);
     for (const [id, x] of Object.entries(s.cuentas)) {
       const a = s.asientos[sIdx(id)], fichas = (a ? a.fichas : 0) + (x.guard || 0) + (x.pend || 0) * s.caja, cajas = (x.cajas || 0) + (x.pend || 0);
       if (!cajas) continue;
       const netoF = fichas - cajas * s.caja;
-      filas.push({ id, usuarioId: (players[id] && players[id].usuarioId) || null, nombre: nom(id), cajas, fichas, netoF, neto: Math.round(netoF * c.valor / s.caja) });
+      // la cuenta se hace en centavos de la unidad para que no queden decimales sueltos
+      filas.push({ id, usuarioId: (players[id] && players[id].usuarioId) || null, nombre: nom(id), cajas, fichas, netoF, cent: Math.round(netoF * eq.v / eq.f * 100) });
     }
-    // el redondeo a plata puede dejar unos pesos sueltos: se los queda el que más ganó
-    const sobra = filas.reduce((t, f) => t + f.neto, 0);
-    if (sobra && filas.length) filas.reduce((m, f) => (f.neto > m.neto ? f : m)).neto -= sobra;
-    s.cierre = { fecha: Date.now(), valor: c.valor, caja: s.caja, filas: filas.sort((a, b) => b.neto - a.neto), pagos: pagosMinimos(filas) };
+    // el redondeo puede dejar unos centavos sueltos: se los queda (o los pone) el que más ganó
+    const sobra = filas.reduce((t, f) => t + f.cent, 0);
+    if (sobra && filas.length) filas.reduce((m, f) => (f.cent > m.cent ? f : m)).cent -= sobra;
+    const pagos = pagosMinimos(filas.map(f => ({ ...f, neto: f.cent }))).map(p => ({ ...p, monto: p.monto / 100, fichas: Math.round(p.monto / 100 * eq.f / (eq.v || 1)) }));
+    for (const f of filas) { f.neto = f.cent / 100; delete f.cent; }
+    s.cierre = { fecha: Date.now(), valor: c.valor, caja: s.caja, eqF: eq.f, eqV: eq.v, unidad: eq.u, filas: filas.sort((a, b) => b.netoF - a.netoF), pagos: eq.v ? pagos : [] };
     clearTimeout(tNext); clearTimeout(tTurno); turnoKey = '';
     s.fase = 'cerrada'; s.turno = null; s.turnoHasta = 0;
     log(`${nom(pid)} cerró la mesa`);
@@ -519,12 +536,12 @@ io.on('connection', so => {
     try {
       const { user } = await ident(d), quien = d && d.usuario ? await db.usuarioPorNombre(limpio(d.usuario, 16).toLowerCase()) : user;
       if (!quien) return cb({ error: user ? 'No encontré ese usuario.' : 'Entrá a tu cuenta para ver tu balance.' });
-      const h = await db.historial(quien.id);
-      const total = h.reduce((t, x) => t + x.neto, 0);
+      const todas = await db.historial(quien.id), h = todas.filter(x => db.esPesos(x.unidad));
+      const total = Math.round(h.reduce((t, x) => t + x.neto, 0) * 100) / 100;
       cb({ usuario: quien.usuario, nombre: quien.nombre, foto: fotoUrl(quien), propio: !!(user && user.id === quien.id), total, noches: h.length,
         cajas: h.reduce((t, x) => t + x.cajas, 0), ganadas: h.filter(x => x.neto > 0).length,
         mejor: h.length ? Math.max(...h.map(x => x.neto)) : 0, peor: h.length ? Math.min(...h.map(x => x.neto)) : 0,
-        noches_: h.map(x => ({ fecha: x.fecha, codigo: x.codigo, cajas: x.cajas, neto: x.neto,
+        noches_: todas.map(x => ({ fecha: x.fecha, codigo: x.codigo, cajas: x.cajas, neto: x.neto, unidad: x.unidad || 'pesos',
           pagos: (x.pagos || []).filter(p => p.de === x.nombre || p.a === x.nombre).map(p => p.de === x.nombre ? { a: p.a, monto: -p.monto } : { a: p.de, monto: p.monto }) })) });
     } catch (e) { console.error('perfil', e.message); cb({ error: 'No se pudo cargar el balance. Probá de nuevo en un rato.' }); }
   });

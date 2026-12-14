@@ -105,6 +105,9 @@ input{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1px s
 .tg i{width:50px;height:30px;border-radius:999px;background:var(--line2);position:relative;flex:none;transition:background .15s}
 .tg i::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:var(--ink);transition:transform .15s}
 .tg[aria-checked=true] i{background:var(--ok)}.tg[aria-checked=true] i::after{transform:translateX(20px);background:#fff}
+.eqRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.eqRow input{min-height:46px;width:96px;text-align:center;font:700 17px Sora,sans-serif}.eqRow #eqU{width:auto;flex:1 1 120px;text-align:left;font:600 16px Inter,sans-serif}
+.eqTxt{margin:0;padding:10px 12px;border-radius:12px;background:#0C1014;font-size:15px}
+.eqPill{display:inline-block;margin-top:3px;font-size:12px;font-weight:700;color:var(--bg);background:var(--ink);border-radius:999px;padding:2px 9px}
 .foot{position:sticky;bottom:0;background:var(--bg);border-top:1px solid #222931;padding:12px 0 calc(14px + env(safe-area-inset-bottom));margin-top:14px}
 </style>
 <main id="cfgView" class="app" style="padding-bottom:0" hidden></main>
@@ -205,7 +208,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 4px;b
 <div id="juego" hidden>
   <header class="mtop">
     <a href="./" class="btn back" aria-label="Volver al inicio"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" stroke="#F4F1EA" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-    <div style="flex:1"><div id="tTitle" style="font:700 16px Sora,sans-serif">Mesa</div><div id="tSub" class="note">Conectando…</div></div>
+    <div style="flex:1"><div id="tTitle" style="font:700 16px Sora,sans-serif">Mesa</div><div id="tSub" class="note">Conectando…</div><span class="eqPill" id="tEq" hidden></span></div>
     <button id="bInvitar" class="small">Invitar</button>
     <button id="bLider" class="small" hidden>Líder</button>
   </header>
@@ -240,11 +243,26 @@ const fmt=n=>Math.round(Number(n)||0).toLocaleString('es-AR');
 const RANKS='23456789TJQKA',SUITS={s:'♠',h:'♥',d:'♦',c:'♣'};
 const NOMBRES=['Carta alta','Par','Doble par','Trío','Escalera','Color','Full','Póker','Escalera de color'];
 let S=null,me=null,myCards=null,myCardsMano=-1,sentV=-1,confirmReset=false,confirmBuy=false,buyV=-1,skew=0,subiendo=false,montoSubir=0;
-const REGLAS_DEF={caja:5000,valor:5000,sb:100,bb:200,subida:'manual',cadaMin:30,cadaCajas:4,umbral:1000,maxCajas:0,aprobarCompras:false,entrada:'libre',maxJug:9,tiempo:0};
+const REGLAS_DEF={caja:5000,valor:5000,eqF:1,eqV:1,unidad:'pesos',sb:100,bb:200,subida:'manual',cadaMin:30,cadaCajas:4,umbral:1000,maxCajas:0,aprobarCompras:false,entrada:'libre',maxJug:9,tiempo:0};
 const cfgDe=()=>({...REGLAS_DEF,...(S&&S.cfg||{})});
 const soyLider=()=>!!(S&&me&&(S.lider===me.pid||(S.colideres||[]).includes(me.pid)));
-const plata=n=>(n<0?'-':'')+'$'+fmt(Math.abs(n));
+const plata=n=>(n<0?'-':'')+'$'+(Math.round(Math.abs(n)*100)/100).toLocaleString('es-AR',{maximumFractionDigits:2});
 const signo=n=>(n>0?'+':'')+plata(n),clase=n=>n>0?'pos':n<0?'neg':'';
+/* equivalencia: cuánto vale una ficha en la unidad que eligió el grupo (pesos, birras, lo que sea) */
+const esPesos=u=>['pesos','peso','$','ars'].includes(String(u||'pesos').trim().toLowerCase());
+const fmtD=n=>(Math.round(n*100)/100).toLocaleString('es-AR',{maximumFractionDigits:2});
+function eqDe(c){c=c||{};if(c.eqF)return{f:+c.eqF,v:+c.eqV||0,u:c.unidad||'pesos'};return{f:+c.caja||5000,v:+(c.valor??5000),u:'pesos'}}
+const unidadN=(n,u)=>Math.abs(n)===1&&/[^s]s$/i.test(u)?u.slice(0,-1):u; // 1 birra, 2 birras
+const enU=(n,eq)=>esPesos(eq.u)?(n<0?'-':'')+'$'+fmtD(Math.abs(n)):`${n<0?'-':''}${fmtD(Math.abs(n))} ${unidadN(n,eq.u)}`;
+const signoU=(n,eq)=>(n>0?'+':'')+enU(n,eq);
+const fichasTxt=n=>`${fmt(n)} ${Math.abs(n)===1?'ficha':'fichas'}`;
+function eqTxt(eq){
+  if(!eq.v)return'Las fichas no valen nada: se juega por diversión';
+  const uno=eq.v/eq.f;
+  if(uno>=.01&&Math.abs(uno*100-Math.round(uno*100))<1e-6)return`1 ficha = ${enU(uno,eq)}`;
+  return`${fichasTxt(eq.f)} = ${enU(eq.v,eq)}`;
+}
+const mesaEq=()=>eqDe(S&&S.cfg);
 let confirmCerrar=false,rankData=null,perfilAbierto=null,miResumen=null,tab='jugar',perfilPeriodo='todo';
 const COLORES=['#3B6FD8','#7A5AC8','#D27A2C','#1F8A5B','#C2477A','#2E8FA3','#9C6B2F','#5865D6'];
 function av(foto,nombre,size=40,extra=''){ // foto de perfil o la inicial con un color fijo por nombre
@@ -253,12 +271,13 @@ function av(foto,nombre,size=40,extra=''){ // foto de perfil o la inicial con un
   const ok=typeof foto==='string'&&/^\/foto\/\d+\?v=\d+$/.test(foto);
   return `<span class="av" style="${st}">${ok?`<img src="${esc(foto)}" alt="">`:esc(n.trim().charAt(0).toUpperCase()||'?')}</span>`;
 }
-function pagosMinimos(filas){ // misma cuenta que el servidor
-  const deben=filas.filter(f=>f.neto<0).map(f=>({n:f.nombre,m:-f.neto})).sort((a,b)=>b.m-a.m),cobran=filas.filter(f=>f.neto>0).map(f=>({n:f.nombre,m:f.neto})).sort((a,b)=>b.m-a.m),out=[];let i=0,j=0;
-  while(i<deben.length&&j<cobran.length){const m=Math.min(deben[i].m,cobran[j].m);if(m>0)out.push({de:deben[i].n,a:cobran[j].n,monto:m});deben[i].m-=m;cobran[j].m-=m;if(!deben[i].m)i++;if(!cobran[j].m)j++}
+function pagosMinimos(filas){ // misma cuenta que el servidor (en centavos, para que no queden decimales sueltos)
+  const c=v=>Math.round(v*100);
+  const deben=filas.filter(f=>c(f.neto)<0).map(f=>({n:f.nombre,m:-c(f.neto)})).sort((a,b)=>b.m-a.m),cobran=filas.filter(f=>c(f.neto)>0).map(f=>({n:f.nombre,m:c(f.neto)})).sort((a,b)=>b.m-a.m),out=[];let i=0,j=0;
+  while(i<deben.length&&j<cobran.length){const m=Math.min(deben[i].m,cobran[j].m);if(m>0)out.push({de:deben[i].n,a:cobran[j].n,monto:m/100});deben[i].m-=m;cobran[j].m-=m;if(!deben[i].m)i++;if(!cobran[j].m)j++}
   return out;
 }
-const pagosHtml=ps=>ps.length?`<ul class="pagos">${ps.map(x=>`<li><b>${esc(x.de)}</b><span class="mut">le paga a</span><b>${esc(x.a)}</b><span class="monto num">${plata(x.monto)}</span></li>`).join('')}</ul>`:'<p class="note">Nadie le debe nada a nadie.</p>';
+const pagosHtml=(ps,eq)=>ps.length?`<ul class="pagos">${ps.map(x=>`<li><b>${esc(x.de)}</b><span class="mut">le paga a</span><b>${esc(x.a)}</b><span class="monto num">${enU(x.monto,eq)}</span></li>`).join('')}</ul>`:'<p class="note">Nadie le debe nada a nadie.</p>';
 
 /* animaciones: guardo cuándo empezó cada una para que no se corten si la mesa se redibuja */
 const DEAL_GAP=170,DEAL_DUR=500,FLIP_GAP=320,FLIP_DUR=600;
@@ -327,7 +346,8 @@ const LISTAS={caja:[1000,2000,2500,3000,5000,10000,20000,50000],valor:[0,1000,20
   umbral:[0,500,1000,1500,2000,2500,3000,5000],maxJug:[2,3,4,5,6,7,8,9]};
 const BASES={siempre:{nombre:'Como siempre',sub:'100/200 · sin tiempo',r:REGLAS_DEF},rapida:{nombre:'Rápida',sub:'suben cada 20 min',r:{...REGLAS_DEF,subida:'tiempo',cadaMin:20,tiempo:30}}};
 let cfgEdit=null,cfgBase='siempre';
-function ultimas(){try{const r=JSON.parse(localStorage.getItem('pokerReglas')||'null');return r?{...REGLAS_DEF,...r}:null}catch(e){return null}}
+function ultimas(){try{const r=JSON.parse(localStorage.getItem('pokerReglas')||'null');if(!r)return null;
+  if(r.eqF===undefined&&r.valor!==undefined){r.eqF=r.caja||5000;r.eqV=r.valor;r.unidad='pesos'}return{...REGLAS_DEF,...r}}catch(e){return null}}
 $('#bCrear').onclick=()=>{const u=ultimas();cfgBase=u?'ultima':'siempre';cfgEdit={...(u||REGLAS_DEF)};enReglas=true;vista();renderReglas();scrollTo(0,0)};
 function idxCerca(list,v){let b=0;list.forEach((x,i)=>{if(Math.abs(x-v)<Math.abs(list[b]-v))b=i});return b}
 function renderReglas(){
@@ -342,7 +362,13 @@ function renderReglas(){
       <button type="button" data-base="siempre" class="${cfgBase==='siempre'?'on':''}"><b>Como siempre</b><span>100/200 · sin tiempo</span></button>
       <button type="button" data-base="rapida" class="${cfgBase==='rapida'?'on':''}"><b>Rápida</b><span>suben cada 20 min</span></button>
       <button type="button" data-base="ultima" class="${cfgBase==='ultima'?'on':''}" ${u?'':'disabled'}><b>La última</b><span>${u?'la que usaste':'todavía no hay'}</span></button></div></div>
-    <section class="box sec"><h2 style="font-size:16px">Caja</h2>${st('caja','Fichas por caja',fmt(c.caja))}${st('valor','Cuánto vale',plata(c.valor))}</section>
+    <section class="box sec"><h2 style="font-size:16px">Caja</h2>${st('caja','Fichas por caja',fmt(c.caja))}</section>
+    <section class="box sec" id="eqBox"><h2 style="font-size:16px">¿Cuánto vale una ficha?</h2>
+      <p class="note" style="margin:-6px 0 0">Lo decide el grupo. Con esto, al cerrar la mesa sale clarito quién le debe cuánto a quién.</p>
+      <div class="seg" role="group" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[['pesos','Pesos'],['dólares','Dólares'],['birras','Birras'],['','Sin valor']].map(([u,l])=>`<button type="button" data-unid="${u}" class="${(u===''?!c.eqV:c.eqV&&String(c.unidad).toLowerCase()===u)?'on':''}">${l}</button>`).join('')}</div>
+      <div class="eqRow" ${c.eqV?'':'hidden'}><input id="eqF" type="number" inputmode="numeric" min="1" value="${c.eqF}" aria-label="Cantidad de fichas"><span>fichas =</span>
+        <input id="eqV" type="number" inputmode="decimal" min="0" step="any" value="${c.eqV}" aria-label="Cuánto valen"><input id="eqU" maxlength="18" value="${esc(c.unidad)}" placeholder="pesos, birras…" aria-label="Unidad (en plural)"></div>
+      <p class="eqTxt" id="eqTxt"></p></section>
     <section class="box sec"><h2 style="font-size:16px">Ciegas</h2>${st('ciegas','Al empezar',`${fmt(c.sb)}/${fmt(c.bb)}`)}
       <div><div style="font-size:15px;margin-bottom:8px">¿Cómo suben? (se duplican)</div>${seg('subida',[['manual','A mano'],['tiempo','Por tiempo'],['cajas','Por cajas']])}</div>
       ${c.subida==='tiempo'?st('cadaMin','Cada cuántos minutos',c.cadaMin+' min'):''}${c.subida==='cajas'?st('cadaCajas','Cada cuántas cajas compradas',c.cadaCajas):''}
@@ -355,10 +381,22 @@ function renderReglas(){
       <div><div style="font-size:15px;margin-bottom:8px">Tiempo por jugada</div>${seg('tiempo',[[0,'Sin tiempo'],[30,'30 s'],[60,'60 s']])}
       <p class="note" style="margin:8px 0 0">Con tiempo, el que juega puede tocar “Parar tiempo”.</p></div></section>
   </div>
-  <div class="foot"><p class="note" style="margin:0 0 10px">Caja ${plata(c.valor)} · ciegas ${fmt(c.sb)}/${fmt(c.bb)}, ${sub} · compra con ${fmt(c.umbral)} o menos${c.tiempo?` · ${c.tiempo} s por jugada`:''}</p>
+  <div class="foot"><p class="note" style="margin:0 0 10px"><span id="eqFoot"></span> · ciegas ${fmt(c.sb)}/${fmt(c.bb)}, ${sub} · compra con ${fmt(c.umbral)} o menos${c.tiempo?` · ${c.tiempo} s por jugada`:''}</p>
     <button class="b-acc b-big" id="bCrearMesa">Crear mesa</button><div class="err" id="eCfg"></div></div>`;
   const v=$('#cfgView');
   $('#bCfgVolver').onclick=()=>{enReglas=false;vista()};
+  const eqUpd=()=>{const eq=eqDe(c),caja=eq.v?enU(c.caja*eq.v/eq.f,eq):'';
+    $('#eqTxt').innerHTML=`<b>${esc(eqTxt(eq))}</b>${eq.v?`<br><span class="note">Una caja de ${fmt(c.caja)} fichas vale ${esc(caja)}.${esPesos(eq.u)?'':' El balance y el ranking suman solo las noches en pesos.'}</span>`:''}`;
+    $('#eqFoot').textContent=eq.v?`Caja ${caja}`:'Sin valor'};
+  eqUpd();
+  v.querySelectorAll('[data-unid]').forEach(b=>b.onclick=()=>{const u=b.dataset.unid;cfgBase='';
+    // cada unidad arranca con una equivalencia razonable; después se cambia a mano
+    if(!u)c.eqV=0;else{c.unidad=u;[c.eqF,c.eqV]=u==='pesos'?[1,1]:[1000,1]}renderReglas()});
+  const num2=(x,d)=>{const n=Number(String(x).replace(',','.'));return Number.isFinite(n)&&n>=0?n:d};
+  const fi=$('#eqF'),vi=$('#eqV'),ui=$('#eqU');
+  if(fi)fi.oninput=()=>{c.eqF=Math.max(1,Math.round(num2(fi.value,1)))||1;cfgBase='';eqUpd()};
+  if(vi)vi.oninput=()=>{c.eqV=Math.round(num2(vi.value,0)*100)/100;cfgBase='';eqUpd()};
+  if(ui)ui.oninput=()=>{c.unidad=ui.value.trim()||'pesos';cfgBase='';v.querySelectorAll('[data-unid]').forEach(b=>b.classList.toggle('on',!!b.dataset.unid&&b.dataset.unid===c.unidad.toLowerCase()));eqUpd()};
   v.querySelectorAll('[data-base]').forEach(b=>b.onclick=()=>{cfgBase=b.dataset.base;cfgEdit={...(cfgBase==='ultima'?ultimas():BASES[cfgBase].r)};renderReglas()});
   v.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{const k=b.dataset.st,d=+b.dataset.d;cfgBase='';
     if(k==='ciegas'){const L=LISTAS.ciegas,i=Math.max(0,Math.min(L.length-1,L.findIndex(p=>p[1]>=c.bb)+d));const p=L[i<0?2:i];c.sb=p[0];c.bb=p[1];if(c.bb>c.caja)c.bb=L[Math.max(0,i-1)][1];}
@@ -388,7 +426,8 @@ function renderCuenta(){
       :`<div style="font:700 18px Sora,sans-serif;margin-top:2px">Tu balance arranca acá</div><div class="note">Cuando el líder cierre una mesa, aparece tu resultado.</div>`}</div>
       <svg id="miniCurva" width="110" height="54" aria-hidden="true"></svg></div>
       <div class="row" style="margin-top:12px"><button class="b-main small" id="bMiPerfil">Ver mi balance</button><button class="small" id="bCambiar">Cambiar PIN</button><button class="small b-ghost" id="bSalirCta">Salir</button></div>`;
-    if(r&&r.noches_&&r.noches_.length>1){let acc=0;const pts=[0,...r.noches_.map(n=>acc+=n.neto)],mn=Math.min(0,...pts),mx=Math.max(0,...pts),rg=(mx-mn)||1,col=acc>=0?'#5BD08A':'#FF8A82';
+    const np=(r&&r.noches_||[]).filter(n=>esPesos(n.unidad));
+    if(np.length>1){let acc=0;const pts=[0,...np.map(n=>acc+=n.neto)],mn=Math.min(0,...pts),mx=Math.max(0,...pts),rg=(mx-mn)||1,col=acc>=0?'#5BD08A':'#FF8A82';
       $('#miniCurva').innerHTML=`<path d="${pts.map((v,i)=>`${i?'L':'M'}${(4+102*i/(pts.length-1)).toFixed(1)},${(6+42*(1-(v-mn)/rg)).toFixed(1)}`).join('')}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`}
     if(!miResumen&&!renderCuenta.pidiendo){renderCuenta.pidiendo=true;socket.emit('perfil',{sesion},r=>{renderCuenta.pidiendo=false;if(!r.error){miResumen=r;renderCuenta()}})}
     $('#bCambiar').onclick=()=>{cambiandoPin=true;renderCuenta()};$('#bMiPerfil').onclick=()=>abrirPerfil();
@@ -429,7 +468,8 @@ function renderPerfil(){
   if(p.cargando){v.innerHTML=`<div class="hdr">${volver}</div><p class="note">Cargando…</p>`;$('#bVolver').onclick=cerrarPerfil;return}
   if(p.error){v.innerHTML=`<div class="hdr">${volver}</div><p class="err">${esc(p.error)}</p>`;$('#bVolver').onclick=cerrarPerfil;return}
   const ahora=new Date(),todas=p.noches_||[];
-  const ns=perfilPeriodo==='mes'?todas.filter(n=>{const d=new Date(n.fecha);return d.getMonth()===ahora.getMonth()&&d.getFullYear()===ahora.getFullYear()}):todas;
+  const nsT=perfilPeriodo==='mes'?todas.filter(n=>{const d=new Date(n.fecha);return d.getMonth()===ahora.getMonth()&&d.getFullYear()===ahora.getFullYear()}):todas;
+  const ns=nsT.filter(n=>esPesos(n.unidad)); // el balance suma plata: las noches en otra unidad se listan aparte
   const total=ns.reduce((t,n)=>t+n.neto,0),gan=ns.filter(n=>n.neto>0).length,cajas=ns.reduce((t,n)=>t+n.cajas,0);
   const mejor=ns.length?Math.max(...ns.map(n=>n.neto)):0,peor=ns.length?Math.min(...ns.map(n=>n.neto)):0;
   const fecha=t=>new Date(t).toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'});
@@ -451,10 +491,10 @@ function renderPerfil(){
   </section>
   ${ns.length?`<div class="stats" style="margin-top:12px">
     <div class="stat"><span>Ganó</span><b class="num">${gan} de ${ns.length}</b></div><div class="stat"><span>Cajas compradas</span><b class="num">${cajas}</b></div>
-    <div class="stat"><span>Mejor noche</span><b class="num ${clase(mejor)}">${signo(mejor)}</b></div><div class="stat"><span>Peor noche</span><b class="num ${clase(peor)}">${signo(peor)}</b></div></div>
-  <h2 style="font-size:18px;margin:16px 0 8px">Noche por noche</h2>
-  <div class="box" style="padding:4px 14px">${ns.slice().reverse().map(n=>`<div class="noche"><div class="row" style="flex-wrap:nowrap"><div style="flex:1"><div style="font-weight:600;text-transform:capitalize">${esc(fecha(n.fecha))}</div><div class="note">Mesa ${esc(n.codigo)} · ${n.cajas} ${n.cajas===1?'caja':'cajas'}</div></div><b class="num ${clase(n.neto)}" style="font:700 16px Sora,sans-serif">${signo(n.neto)}</b></div>
-    ${n.pagos.length?`<ul>${n.pagos.map(x=>`<li>${x.monto<0?`${p.propio?'Le pagaste':'Le pagó'} ${plata(-x.monto)} a ${esc(x.a)}`:`${esc(x.a)} ${p.propio?'te pagó':'le pagó'} ${plata(x.monto)}`}</li>`).join('')}</ul>`:''}</div>`).join('')}</div>`:''}`;
+    <div class="stat"><span>Mejor noche</span><b class="num ${clase(mejor)}">${signo(mejor)}</b></div><div class="stat"><span>Peor noche</span><b class="num ${clase(peor)}">${signo(peor)}</b></div></div>`:''}
+  ${nsT.length?`<h2 style="font-size:18px;margin:16px 0 8px">Noche por noche</h2>
+  <div class="box" style="padding:4px 14px">${nsT.slice().reverse().map(n=>{const eq={u:n.unidad||'pesos'};return`<div class="noche"><div class="row" style="flex-wrap:nowrap"><div style="flex:1"><div style="font-weight:600;text-transform:capitalize">${esc(fecha(n.fecha))}</div><div class="note">Mesa ${esc(n.codigo)} · ${n.cajas} ${n.cajas===1?'caja':'cajas'}${esPesos(eq.u)?'':' · no suma al balance'}</div></div><b class="num ${clase(n.neto)}" style="font:700 16px Sora,sans-serif">${signoU(n.neto,eq)}</b></div>
+    ${n.pagos.length?`<ul>${n.pagos.map(x=>`<li>${x.monto<0?`${p.propio?'Le pagaste':'Le pagó'} ${enU(-x.monto,eq)} a ${esc(x.a)}`:`${esc(x.a)} ${p.propio?'te pagó':'le pagó'} ${enU(x.monto,eq)}`}</li>`).join('')}</ul>`:''}</div>`}).join('')}</div>`:''}`;
   $('#bVolver').onclick=cerrarPerfil;
   v.querySelectorAll('[data-per]').forEach(b=>b.onclick=()=>{perfilPeriodo=b.dataset.per;renderPerfil()});
   if(p.propio){const menu=()=>{$('#fotoMenu').hidden=!$('#fotoMenu').hidden};$('#bCam').onclick=menu;$('#bFotoMenu').onclick=menu;
@@ -527,6 +567,7 @@ function render(){
   const s=S;
   if(!s){renderDock();renderSeatPanel();return}
   $('#tTitle').textContent='Mesa '+sala;
+  $('#tEq').hidden=false;$('#tEq').textContent=eqTxt(mesaEq());
   $('#tSub').textContent=(s.mano?`Mano ${s.mano} · `:'')+`ciegas ${fmt(s.sb)}/${fmt(s.bb)}`+(s.prox?` → ${fmt(s.prox.sb)}/${fmt(s.prox.bb)}`:'');
   $('#bLider').hidden=!soyLider()||s.fase==='cerrada';
   const cerrada=s.fase==='cerrada';
@@ -567,9 +608,9 @@ function render(){
   renderShare();renderDock();renderSeatPanel();renderCuentas();renderLog();renderHost();
 }
 function renderShare(){
-  const link=location.origin+location.pathname+'?sala='+sala,txt='Sumate a jugar al póker: '+link;
+  const link=location.origin+location.pathname+'?sala='+sala,txt=`Sumate a jugar al póker (${eqTxt(mesaEq())}): `+link;
   const c=cfgDe(),sub=c.subida==='tiempo'?`suben solas cada ${c.cadaMin} minutos`:c.subida==='cajas'?`suben solas cada ${c.cadaCajas} cajas compradas`:'las sube el líder';
-  const reglas=[`Caja de ${fmt(c.caja)} fichas${c.valor?` (vale ${plata(c.valor)})`:''}`,`Ciegas ${fmt(c.sb)}/${fmt(c.bb)} al empezar; ${sub}`,
+  const eq=mesaEq(),reglas=[`Caja de ${fmt(c.caja)} fichas${eq.v?` (vale ${enU(c.caja*eq.v/eq.f,eq)})`:''}`,eqTxt(eq),`Ciegas ${fmt(c.sb)}/${fmt(c.bb)} al empezar; ${sub}`,
     `Se compra caja con ${fmt(c.umbral)} fichas o menos, de a una${c.maxCajas?`, hasta ${c.maxCajas} por jugador`:''}${c.aprobarCompras?'; el líder aprueba cada compra':''}`,
     c.entrada==='aprobacion'?'El líder acepta a cada jugador nuevo':'Se sienta cualquiera que tenga el link',`Hasta ${c.maxJug} jugadores`,c.tiempo?`${c.tiempo} segundos por jugada (se puede parar el tiempo)`:'Sin tiempo por jugada'];
   $('#share').innerHTML=`<div class="row" style="justify-content:space-between"><div><div class="note">Código de la sala</div><div class="code">${esc(sala)}</div></div>
@@ -674,30 +715,34 @@ function renderSeatPanel(){
   $('#bUp').onclick=()=>j.sentado===false?socket.emit('sentarse',{apodo:nom(me.pid)}):socket.emit('levantarse');
 }
 function renderCierre(){
-  const c=S.cierre||{filas:[],pagos:[]},f=new Date(c.fecha||Date.now());
+  const c=S.cierre||{filas:[],pagos:[]},f=new Date(c.fecha||Date.now()),eq=eqDe(c.eqF?c:{caja:c.caja,valor:c.valor});
   const fecha=f.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'})+' · '+f.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
-  const resumen=`Póker · mesa ${S.sala} · ${fecha}\n\n`+c.filas.map(x=>`${x.nombre}: ${x.neto>0?'+':''}${plata(x.neto)}`).join('\n')+`\n\nQuién le paga a quién:\n`+(c.pagos.length?c.pagos.map(x=>`${x.de} → ${x.a}: ${plata(x.monto)}${x.pagado?' (pagado)':''}`).join('\n'):'Nadie le debe nada a nadie');
+  const nf=x=>x.netoF??Math.round(x.neto*eq.f/(eq.v||1)); // cierres viejos no guardaban las fichas
+  const fx=n=>(n>0?'+':'')+fichasTxt(n);
+  const resumen=`Póker · mesa ${S.sala} · ${fecha}\n${eqTxt(eq)}\n\n`+c.filas.map(x=>`${x.nombre}: ${fx(nf(x))}${eq.v?` → ${signoU(x.neto,eq)}`:''}`).join('\n')
+    +(eq.v?`\n\nQuién le paga a quién:\n`+(c.pagos.length?c.pagos.map(x=>`${x.de} → ${x.a}: ${enU(x.monto,eq)}${x.fichas?` (${fichasTxt(x.fichas)})`:''}${x.pagado?' ✓ pagado':''}`).join('\n'):'Nadie le debe nada a nadie'):'\n\nSe jugó sin valor: nadie le debe nada a nadie.');
   const top=c.filas[0],lider=soyLider(),pend=c.pagos.filter(x=>!x.pagado).length;
-  $('#cierreSec').innerHTML=`<div><div class="note">Mesa ${esc(S.sala)} · ${esc(fecha)}</div><h1 style="font-size:30px;margin-top:4px">Mesa cerrada</h1></div>
-  ${top&&top.neto>0?`<div class="ganador"><div style="font-size:13px;color:#DDF3E6">El que más ganó</div><div style="font:800 24px Sora,sans-serif">${esc(top.nombre)}</div><div class="num" style="font:800 34px Sora,sans-serif">+${plata(top.neto)}</div><div style="font-size:13px;color:#DDF3E6">${top.cajas} ${top.cajas===1?'caja':'cajas'} · terminó con ${fmt(top.fichas)} fichas</div></div>`:''}
-  <div><h2 style="font-size:18px">Quién le paga a quién</h2><p class="note" style="margin:2px 0 10px">${c.pagos.length?(pend?`${c.pagos.length} ${c.pagos.length===1?'transferencia':'transferencias'} y quedan todos a mano.`:'¡Ya pagaron todos!'):'Nadie le debe nada a nadie.'}</p>
-  <div class="stack" style="gap:10px">${c.pagos.map((x,i)=>{const mio=me&&(me.pid===x.deId||me.pid===x.aId);return`<div class="pago${x.pagado?' hecho':''}"><div class="row" style="flex-wrap:nowrap">${av(fotoDe(x.deId),x.de,38)}<svg width="24" height="14" viewBox="0 0 28 16" aria-hidden="true"><path d="M2 8h22M18 2l6 6-6 6" stroke="#A3ADB7" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>${av(fotoDe(x.aId),x.a,38)}<span style="flex:1;font-size:14px"><b>${esc(x.de)}</b> le paga a <b>${esc(x.a)}</b></span><b class="num" style="font:800 18px Sora,sans-serif">${plata(x.monto)}</b></div>
-    <div class="row" style="margin-top:10px;flex-wrap:nowrap"><button class="small" style="flex:1" data-copiar="${x.monto}">Copiar monto</button>${mio||lider?`<button class="small ${x.pagado?'b-ok':''}" style="flex:1" data-pagado="${i}">${x.pagado?'✓ Pagado':'Marcar pagado'}</button>`:`<span class="note" style="flex:1;text-align:center">${x.pagado?'✓ Pagado':'Sin pagar'}</span>`}</div></div>`}).join('')}</div></div>
-  <div><h2 style="font-size:18px;margin-bottom:8px">Cómo terminó cada uno</h2><div class="box" style="padding:4px 14px">${c.filas.map(x=>`<div class="row" style="flex-wrap:nowrap;padding:10px 0;border-bottom:1px solid #222931">${av(x.usuarioId?fotoDe(x.id):null,x.nombre,30)}<span style="flex:1;font-weight:600">${esc(x.nombre)}${x.usuarioId?'':' <span class="note">invitado</span>'}</span><span class="note">${x.cajas} ${x.cajas===1?'caja':'cajas'}</span><b class="num ${clase(x.neto)}" style="width:92px;text-align:right;font:700 15px Sora,sans-serif">${signo(x.neto)}</b></div>`).join('')}</div>
-  <p class="note" style="margin:8px 0 0">${c.error?'No se pudo guardar en el balance. Avisale al admin.':c.guardado?'Quedó guardado en el balance de cada uno. Los invitados no tienen balance.':'Guardando en el balance de cada uno…'}</p></div>
+  $('#cierreSec').innerHTML=`<div><div class="note">Mesa ${esc(S.sala)} · ${esc(fecha)}</div><h1 style="font-size:30px;margin-top:4px">Mesa cerrada</h1>
+    <div class="eqTxt" style="margin-top:10px"><b>${esc(eqTxt(eq))}</b>${eq.v?`<span class="note"> · las cuentas van en ${esc(eq.u)}</span>`:''}</div></div>
+  ${top&&nf(top)>0?`<div class="ganador"><div style="font-size:13px;color:#DDF3E6">El que más ganó</div><div style="font:800 24px Sora,sans-serif">${esc(top.nombre)}</div><div class="num" style="font:800 34px Sora,sans-serif">${eq.v?signoU(top.neto,eq):fx(nf(top))}</div><div style="font-size:13px;color:#DDF3E6">${eq.v?`Ganó ${fichasTxt(nf(top))} · `:''}${top.cajas} ${top.cajas===1?'caja':'cajas'} · terminó con ${fmt(top.fichas)} fichas</div></div>`:''}
+  <div><h2 style="font-size:18px">Quién le paga a quién</h2><p class="note" style="margin:2px 0 10px">${!eq.v?'Se jugó sin valor: nadie le debe nada a nadie.':c.pagos.length?(pend?`${c.pagos.length} ${c.pagos.length===1?'pago':'pagos'} y quedan todos a mano.`:'¡Ya pagaron todos!'):'Nadie le debe nada a nadie.'}</p>
+  <div class="stack" style="gap:10px">${c.pagos.map((x,i)=>{const mio=me&&(me.pid===x.deId||me.pid===x.aId);return`<div class="pago${x.pagado?' hecho':''}"><div class="row" style="flex-wrap:nowrap">${av(fotoDe(x.deId),x.de,38)}<svg width="24" height="14" viewBox="0 0 28 16" aria-hidden="true"><path d="M2 8h22M18 2l6 6-6 6" stroke="#A3ADB7" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>${av(fotoDe(x.aId),x.a,38)}<span style="flex:1;font-size:14px"><b>${esc(x.de)}</b> le debe a <b>${esc(x.a)}</b></span><span style="text-align:right"><b class="num" style="display:block;font:800 18px Sora,sans-serif">${enU(x.monto,eq)}</b>${x.fichas?`<span class="note num">${fichasTxt(x.fichas)}</span>`:''}</span></div>
+    <div class="row" style="margin-top:10px;flex-wrap:nowrap"><button class="small" style="flex:1" data-copiar="${esc(fmtD(x.monto))}">Copiar monto</button>${mio||lider?`<button class="small ${x.pagado?'b-ok':''}" style="flex:1" data-pagado="${i}">${x.pagado?'✓ Pagado':'Marcar pagado'}</button>`:`<span class="note" style="flex:1;text-align:center">${x.pagado?'✓ Pagado':'Sin pagar'}</span>`}</div></div>`}).join('')}</div></div>
+  <div><h2 style="font-size:18px;margin-bottom:8px">Cómo terminó cada uno</h2><div class="box" style="padding:4px 14px">${c.filas.map(x=>`<div class="row" style="flex-wrap:nowrap;padding:10px 0;border-bottom:1px solid #222931">${av(x.usuarioId?fotoDe(x.id):null,x.nombre,30)}<span style="flex:1;font-weight:600">${esc(x.nombre)}${x.usuarioId?'':' <span class="note">invitado</span>'}<span class="note" style="display:block;font-weight:400">${x.cajas} ${x.cajas===1?'caja':'cajas'} · ${fx(nf(x))}</span></span><b class="num ${clase(nf(x))}" style="text-align:right;font:700 15px Sora,sans-serif">${eq.v?signoU(x.neto,eq):fx(nf(x))}</b></div>`).join('')}</div>
+  <p class="note" style="margin:8px 0 0">${c.error?'No se pudo guardar en el balance. Avisale al admin.':!c.guardado?'Guardando…':!eq.v||!esPesos(eq.u)?'Quedó guardada en el historial. No suma al balance ni al ranking, que van en pesos.':'Quedó guardado en el balance de cada uno. Los invitados no tienen balance.'}</p></div>
   <div class="stack" style="gap:8px;padding-bottom:30px"><a class="btn wa b-big" href="https://wa.me/?text=${encodeURIComponent(resumen)}" target="_blank" rel="noopener">Pasar el resumen por WhatsApp</a>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${cuenta?`<a class="btn" href="./?ver=perfil">Ver mi balance</a>`:'<button id="bCopyRes">Copiar resumen</button>'}<a class="btn" href="./">Volver al inicio</a></div></div>`;
   const cr=$('#bCopyRes');if(cr)cr.onclick=async()=>{try{await navigator.clipboard.writeText(resumen);cr.textContent='¡Copiado!'}catch(e){cr.textContent='No se pudo copiar'}};
-  $$('[data-copiar]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(String(b.dataset.copiar));b.textContent='¡Copiado!'}catch(e){b.textContent=plata(+b.dataset.copiar)}});
+  $$('[data-copiar]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copiar);b.textContent='¡Copiado!'}catch(e){b.textContent=b.dataset.copiar}});
   $$('[data-pagado]').forEach(b=>b.onclick=()=>{b.disabled=true;socket.emit('pagado',{idx:+b.dataset.pagado})});
 }
 function renderCuentas(){
   const s=S,c=s.cuentas||{},ids=Object.keys(c);
   if(!ids.length){$('#cuentas').innerHTML='<tr><td colspan="4" class="note">Todavía no se sentó nadie.</td></tr>';$('#prevPagos').innerHTML='';return}
-  let tot=0;
-  const rows=ids.map(id=>{const a=s.asientos[sIdx(id)],x=c[id];const f=(a?a.fichas+(s.fase==='apuestas'?a.total:0):0)+(x.guard||0)+(x.pend||0)*s.caja;const caj=(x.cajas||0)+(x.pend||0);const net=Math.round((f-caj*s.caja)*cfgDe().valor/s.caja);tot+=net;return{id,f,caj,net}}).sort((a,b)=>b.net-a.net);
-  $('#cuentas').innerHTML=rows.map(r=>`<tr><td>${esc(nom(r.id))}${(S.jugadores||{})[r.id]?.invitado?' <span class="note">(invitado)</span>':''}</td><td class="r num">${r.caj}</td><td class="r num">${fmt(r.f)}</td><td class="r num ${clase(r.net)}">${signo(r.net)}</td></tr>`).join('')+`<tr><td class="note">Control (tiene que dar 0)</td><td></td><td></td><td class="r num note">${plata(tot)}</td></tr>`;
-  $('#prevPagos').innerHTML=`<p class="note" style="margin:12px 0 0">Si cerraran ahora:</p>${pagosHtml(pagosMinimos(rows.map(r=>({nombre:nom(r.id),neto:r.net}))))}`;
+  let tot=0;const eq=mesaEq();
+  const rows=ids.map(id=>{const a=s.asientos[sIdx(id)],x=c[id];const f=(a?a.fichas+(s.fase==='apuestas'?a.total:0):0)+(x.guard||0)+(x.pend||0)*s.caja;const caj=(x.cajas||0)+(x.pend||0);const nf=f-caj*s.caja,net=Math.round(nf*eq.v/eq.f*100)/100;tot+=net;return{id,f,caj,net,nf}}).sort((a,b)=>b.nf-a.nf);
+  $('#cuentas').innerHTML=rows.map(r=>`<tr><td>${esc(nom(r.id))}${(S.jugadores||{})[r.id]?.invitado?' <span class="note">(invitado)</span>':''}</td><td class="r num">${r.caj}</td><td class="r num">${fmt(r.f)}</td><td class="r num ${clase(r.nf)}">${eq.v?signoU(r.net,eq):(r.nf>0?'+':'')+fmt(r.nf)}</td></tr>`).join('')+`<tr><td class="note">Control (tiene que dar 0)</td><td></td><td></td><td class="r num note">${eq.v?enU(Math.round(tot*100)/100,eq):0}</td></tr>`;
+  $('#prevPagos').innerHTML=`<p class="note" style="margin:12px 0 0">${esc(eqTxt(eq))}.${eq.v?' Si cerraran ahora:':''}</p>${eq.v?pagosHtml(pagosMinimos(rows.map(r=>({nombre:nom(r.id),neto:r.net}))),eq):''}`;
 }
 function renderLog(){const l=(S.log||[]).slice().reverse();$('#log').innerHTML=l.length?l.map(t=>`<li>${esc(t)}</li>`).join(''):'<li>Sin jugadas todavía.</li>'}
 function renderHost(){
