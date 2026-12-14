@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aprender · Póker con los pibes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#101418;--s1:#171C22;--s2:#1B2128;--line:#262D36;--ink:#F4F1EA;--mut:#A3ADB7;--acc:#E5484D;--ok:#1F8A5B;--neg:#FF8A82;--card:#FBF8F1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:18px 16px 70px}
+h1,h2{font-family:Sora,Inter,sans-serif;line-height:1.15;margin:0}
+h1{font-size:28px;margin:10px 0 4px}h2{font-size:20px;margin:30px 0 10px}
+p{color:#D5DBE1}.note{color:var(--mut);font-size:14px}
+a{color:var(--ink)}
+.box{background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.mano{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #222931}.mano:last-child{border-bottom:0}
+.n{width:26px;height:26px;border-radius:50%;background:#333C47;font:800 13px Sora,sans-serif;display:flex;align-items:center;justify-content:center;flex:none}
+.cs{display:flex;gap:3px;flex:none}
+.card{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:30px;height:42px;border-radius:5px;background:var(--card);color:#141414;line-height:1;box-shadow:0 2px 5px rgba(0,0,0,.4);font-style:normal}
+.card b{font:400 15px 'DM Serif Display',serif}.card span{font-size:12px}.card.red{color:#C8261C}.card.dim{opacity:.35}
+.mano b.t{display:block;font:700 15px Sora,sans-serif}
+ol.pasos{padding-left:20px}ol.pasos li{margin:6px 0;color:#D5DBE1}
+.quiz button{font:600 15px Inter,sans-serif;min-height:48px;border-radius:12px;border:1px solid #333C47;background:var(--s2);color:var(--ink);padding:8px 12px;cursor:pointer;width:100%;display:flex;align-items:center;gap:10px;justify-content:flex-start;margin-top:8px}
+.quiz button.bien{border-color:var(--ok);background:#13301F}.quiz button.mal{border-color:var(--acc);background:#2A1A1B}
+.quiz .board{display:flex;gap:4px;justify-content:center;margin:10px 0}
+.res{min-height:1.5em;margin-top:10px;font-weight:600}
+.sig{margin-top:10px;background:var(--ink)!important;color:var(--bg)!important;justify-content:center!important}
+table{width:100%;border-collapse:collapse;font-size:14px}td{padding:8px 4px;border-bottom:1px solid #222931}td:last-child{text-align:right;font-weight:700}
+</style></head><body><main>
+<a href="./">← Volver</a>
+<h1>Aprender a jugar</h1>
+<p class="note">Lo básico del Texas Hold'em, en 5 minutos.</p>
+
+<h2>Cómo es una mano</h2>
+<div class="box"><ol class="pasos">
+<li>Dos jugadores ponen las <b>ciegas</b> (la chica y la grande) para que haya algo en juego.</li>
+<li>Cada uno recibe <b>2 cartas</b> que solo ve él.</li>
+<li>Se apuesta. En tu turno podés <b>pasar</b> (si nadie apostó), <b>pagar</b>, <b>subir</b> o <b>irte al mazo</b>.</li>
+<li>Salen 3 cartas en el medio (<b>flop</b>), se apuesta; sale una más (<b>turn</b>), se apuesta; sale la última (<b>river</b>) y se apuesta por última vez.</li>
+<li>Si quedan dos o más, se muestran las cartas: gana el que arma <b>la mejor mano de 5</b> usando sus 2 y las 5 del medio, como quiera.</li>
+</ol>
+<p class="note" style="margin:0">Si todos los demás se van al mazo, el que queda se lleva el pozo sin mostrar nada.</p></div>
+
+<h2>Qué mano le gana a qué</h2>
+<div class="box" id="manos"></div>
+
+<h2>Trucos para empezar</h2>
+<div class="box">
+<p><b>Elegí bien con qué entrar.</b> Pares altos (AA, KK, QQ) y cartas altas juntas (AK, AQ) son las mejores. Con cartas bajas sueltas (7-2, 8-3), irse al mazo está perfecto.</p>
+<p><b>La posición importa.</b> Hablar último es una ventaja: ya viste lo que hicieron los demás.</p>
+<p><b>Regla del 2 y 4.</b> Contá tus <i>outs</i> (las cartas que te arman la mano). Después del flop, multiplicalas por 4 y tenés más o menos tu chance de ligar hasta el river. Después del turn, por 2.</p>
+<table><tr><td>Proyecto de color (9 outs) en el flop</td><td>≈ 35%</td></tr><tr><td>Escalera abierta (8 outs) en el flop</td><td>≈ 32%</td></tr><tr><td>Un par que busca trío (2 outs) en el flop</td><td>≈ 8%</td></tr><tr><td>Proyecto de color en el turn</td><td>≈ 18%</td></tr></table>
+<p style="margin-bottom:0"><b>No pagues por pagar.</b> Si no tenés nada y la apuesta es grande, el mazo es tu amigo.</p>
+</div>
+
+<h2>Practicá: ¿qué mano gana?</h2>
+<div class="box quiz" id="quiz"></div>
+</main>
+<script>
+{
+const SUITS={s:'♠',h:'♥',d:'♦',c:'♣'},RANKS='23456789TJQKA';
+const card=(c,dim)=>`<i class="card${c[1]==='h'||c[1]==='d'?' red':''}${dim?' dim':''}"><b>${c[0]==='T'?'10':c[0]}</b><span>${SUITS[c[1]]}</span></i>`;
+const MANOS=[
+ ['Escalera de color','5 seguidas del mismo palo',['9h','Th','Jh','Qh','Kh']],
+ ['Póker','4 cartas iguales',['8s','8h','8d','8c','Ks']],
+ ['Full','Un trío y un par',['Qs','Qh','Qd','4c','4s']],
+ ['Color','5 del mismo palo, no seguidas',['2d','7d','9d','Jd','Ad']],
+ ['Escalera','5 seguidas, de cualquier palo',['5c','6d','7s','8h','9c']],
+ ['Trío','3 cartas iguales',['7s','7h','7d','Kc','2s']],
+ ['Doble par','Dos pares',['Js','Jd','3c','3h','As']],
+ ['Par','2 cartas iguales',['Th','Tc','Ks','6d','2c']],
+ ['Carta alta','Nada: manda la carta más alta',['As','Jd','8c','5h','2s']],
+];
+document.getElementById('manos').innerHTML=MANOS.map((m,i)=>`<div class="mano"><span class="n">${i+1}</span><span style="flex:1"><b class="t">${m[0]}</b><span class="note">${m[1]}</span></span><span class="cs">${m[2].map(c=>card(c)).join('')}</span></div>`).join('');
+// evaluador (el mismo que usa la mesa)
+function eval5(cs){const r=cs.map(c=>RANKS.indexOf(c[0])).sort((a,b)=>b-a),fl=cs.every(c=>c[1]===cs[0][1]),u=[...new Set(r)];let st=-1;
+  if(u.length===5){if(u[0]-u[4]===4)st=u[0];else if(u[0]===12&&u[1]===3)st=3}
+  const cnt={};r.forEach(x=>cnt[x]=(cnt[x]||0)+1);const g=Object.entries(cnt).map(([k,v])=>[+k,v]).sort((a,b)=>b[1]-a[1]||b[0]-a[0]),gr=g.map(x=>x[0]);
+  if(st>=0&&fl)return[8,st];if(g[0][1]===4)return[7,...gr];if(g[0][1]===3&&g[1][1]===2)return[6,...gr];if(fl)return[5,...r];if(st>=0)return[4,st];
+  if(g[0][1]===3)return[3,...gr];if(g[0][1]===2&&g[1][1]===2)return[2,...gr];if(g[0][1]===2)return[1,...gr];return[0,...r]}
+const cmp=(a,b)=>{for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]??-1)-(b[i]??-1);if(d)return d}return 0};
+function best7(cs){let b=null;for(let x=0;x<7;x++)for(let y=x+1;y<7;y++){const e=eval5(cs.filter((_,i)=>i!==x&&i!==y));if(!b||cmp(e,b)>0)b=e}return b}
+const NOM=['Carta alta','Par','Doble par','Trío','Escalera','Color','Full','Póker','Escalera de color'];
+let bien=0,total=0;
+function pregunta(){
+  let d,a,b,ea,eb;
+  do{d=[];for(const r of RANKS)for(const s of 'shdc')d.push(r+s);for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}
+    const board=d.slice(0,5);a=[d[5],d[6]];b=[d[7],d[8]];ea=best7([...a,...board]);eb=best7([...b,...board]);d=board}while(cmp(ea,eb)===0);
+  const q=document.getElementById('quiz'),gana=cmp(ea,eb)>0?0:1;
+  q.innerHTML=`<p class="note" style="margin:0">Pregunta ${total+1} · ${bien} bien de ${total}</p><div class="board">${d.map(c=>card(c)).join('')}</div>
+    <button data-i="0">${card(a[0])}${card(a[1])}<span>Jugador A</span></button><button data-i="1">${card(b[0])}${card(b[1])}<span>Jugador B</span></button><div class="res" id="res"></div>`;
+  q.querySelectorAll('[data-i]').forEach(btn=>btn.onclick=()=>{
+    if(q.dataset.listo==='1')return;q.dataset.listo='1';total++;const ok=+btn.dataset.i===gana;if(ok)bien++;
+    q.querySelectorAll('[data-i]').forEach(x=>x.classList.add(+x.dataset.i===gana?'bien':'mal'));
+    document.getElementById('res').innerHTML=`${ok?'¡Bien!':'Casi.'} A tiene ${NOM[ea[0]].toLowerCase()}, B tiene ${NOM[eb[0]].toLowerCase()}.${ea[0]===eb[0]?' Desempata la carta más alta.':''}<button class="sig" id="sig">Otra</button>`;
+    document.getElementById('sig').onclick=()=>{q.dataset.listo='';pregunta()};
+  });
+}
+pregunta();
+}
+</script>
+</body></html>

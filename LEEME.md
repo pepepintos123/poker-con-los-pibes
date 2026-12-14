@@ -35,3 +35,20 @@ En Render → tu servicio → Environment, agregá:
 - `ADMIN_USUARIO`: tu usuario de la página (por ejemplo `nacho`). Ese usuario puede resetear PINs.
 
 Sin `DATABASE_URL` la página funciona igual, pero las cuentas se borran cada vez que el servidor se duerme.
+
+## Grupos, mesas abiertas y aprender
+- **Grupos:** cada uno crea su grupo, invita con un link (`?g=CODIGO`) y define cuánto vale una ficha
+  (pesos, birras, lo que quieran). Las mesas del grupo son solo para sus miembros y tienen su propio ranking.
+- **Mesas abiertas (Online):** se juega con cualquiera, con fichas de juego que no valen nada y no se compran.
+  Cada cuenta arranca con 10.000; si te quedan menos de 2.000, recargás gratis hasta 10.000 una vez cada 12 horas.
+  El rating sube o baja según las ciegas grandes ganadas o perdidas en cada mano.
+- **Aprender:** `aprender.html`, con las manos, trucos y un jueguito de "¿qué mano gana?".
+- **Términos:** `terminos.html`. Para crear cuenta hay que ser mayor de 18 y aceptarlos.
+
+## Login con Google (opcional)
+Las cuentas con usuario y contraseña andan sin hacer nada. Para sumar el botón "Continuar con Google":
+1. Entrá a https://console.cloud.google.com → creá un proyecto → "APIs y servicios" → "Pantalla de consentimiento de OAuth" (tipo Externo, completá nombre y mail).
+2. "Credenciales" → "Crear credenciales" → "ID de cliente de OAuth" → tipo "Aplicación web".
+3. En "Orígenes autorizados de JavaScript" poné la dirección de tu página en Render (por ejemplo `https://poker-con-los-pibes.onrender.com`).
+4. Copiá el "ID de cliente" (termina en `.apps.googleusercontent.com`) y agregalo en Render → Environment como `GOOGLE_CLIENT_ID`.
+Si no está puesto, el botón de Google simplemente no aparece.

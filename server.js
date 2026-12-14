@@ -54,6 +54,15 @@ function limpiarReglas(r = {}) {
   };
 }
 const SALA_VIEJA = 1000 * 60 * 60 * 18; // se borran salas sin uso por 18 horas
+const ABIERTA_VIEJA = 1000 * 60 * 20;     // las mesas abiertas vacías, a los 20 minutos
+// mesas abiertas: fichas de juego sin valor, por nivel de ciegas
+const NIVELES = [
+  { id: 'chicas', nombre: 'Principiantes', sb: 5, bb: 10 },
+  { id: 'medias', nombre: 'Intermedias', sb: 25, bb: 50 },
+  { id: 'grandes', nombre: 'Avanzadas', sb: 100, bb: 200 },
+  { id: 'altas', nombre: 'Para valientes', sb: 500, bb: 1000 },
+];
+const GOOGLE_ID = process.env.GOOGLE_CLIENT_ID || '';
 // tu usuario: puede resetear PINs (se ignoran mayúsculas y espacios; se pueden poner varios separados por coma)
 const ADMINS = String(process.env.ADMIN_USUARIO || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -143,14 +152,16 @@ function completarMesa(s) {
 }
 const salas = {}; // code -> sala
 
-function crearSala(code, guardado, reglas) {
+function crearSala(code, guardado, reglas, extra) {
   let s = guardado && guardado.s ? completarMesa(guardado.s) : nuevaMesa(reglas);
+  if (extra) s.cfg = { ...s.cfg, ...extra };
   const guardar = () => guardarSala(code);
   let Q = (guardado && guardado.Q) || { mazo: [], cartas: {}, mano: 0 }; // secreto
   const players = (guardado && guardado.players) || {};                 // pid -> {pid, token, apodo, sentado}
   let liderToken = (guardado && guardado.liderToken) || '';
   let ultimo = (guardado && guardado.ultimo) || Date.now();
   const sockets = {};                                                     // pid -> Set
+  const ausentes = {};                                                    // pid -> timer (no se guarda)
   let tNext = null, tEmit = null, tTurno = null, turnoKey = '';
   const esLider = pid => pid === s.lider || s.colideres.includes(pid);
   const nivelCiegas = n => ({ sb: s.cfg.sb * 2 ** n, bb: s.cfg.bb * 2 ** n });
@@ -207,7 +218,19 @@ function crearSala(code, guardado, reglas) {
     else { s.comunidad = [...s.comunidad, Q.mazo.pop()]; s.calle = s.calle === 'flop' ? 'turn' : 'river'; }
     advance(s.boton);
   }
-  function fin() { s.fase = 'fin'; s.turno = null; s.finAt = Date.now(); s.asientos.forEach(a => { a.apuesta = 0; }); }
+  function fin() {
+    s.fase = 'fin'; s.turno = null; s.finAt = Date.now();
+    // historial: las últimas manos, con lo que puso y ganó cada uno (las cartas solo si se mostraron)
+    const jug = s.asientos.filter(a => a.estado !== 'afuera').map(a => ({ id: a.id, nombre: nom(a.id), ver: a.ver || null, puso: a.total || 0, gano: a.gano || 0, fold: a.estado === 'fold' }));
+    s.manos = [...(s.manos || []), { mano: s.mano, sb: s.sb, bb: s.bb, board: [...s.comunidad], jug, res: (s.resultado || []).map(r => ({ id: r.id, nombre: nom(r.id), monto: r.monto, mano: r.mano })) }].slice(-15);
+    // mesas abiertas: el rating sube o baja según las ciegas grandes ganadas o perdidas (máx. 15 por mano)
+    if (s.cfg.abierta) for (const j of jug) {
+      const uid = players[j.id] && players[j.id].usuarioId; if (!uid || (!j.puso && !j.gano)) continue;
+      const d = Math.max(-15, Math.min(15, Math.round((j.gano - j.puso) / s.bb)));
+      db.sumarRating(uid, d).catch(() => {});
+    }
+    s.asientos.forEach(a => { a.apuesta = 0; });
+  }
   function ganaSolo(w) { const p = potOf(); w.fichas += p; w.gano = p; s.resultado = [{ id: w.id, monto: p, mano: '' }]; log(`${nom(w.id)} se lleva ${fmt(p)}`); fin(); }
   function showdown() {
     const con = s.asientos.filter(a => a.estado === 'activo' || a.estado === 'allin'), sc = {};
@@ -257,13 +280,18 @@ function crearSala(code, guardado, reglas) {
     ultimo = Date.now();
     if (s.fase === 'cerrada') { s.v++; emitir(); guardar(); return; }
     if (s.fase !== 'apuestas') {
+      if (s.cfg.abierta) for (const a of s.asientos) if (a.fichas <= 0 && players[a.id] && players[a.id].sentado) {
+        players[a.id].sentado = false; avisar(a.id, 'Te quedaste sin fichas en esta mesa. Podés volver a sentarte con fichas de tu saldo.');
+      }
       s.asientos = s.asientos.filter(a => {
         if (players[a.id] && players[a.id].sentado) return true;
-        cta(a.id).guard = a.fichas; log(`${nom(a.id)} se levanta con ${fmt(a.fichas)}`); return false;
+        cta(a.id).guard = a.fichas; log(`${nom(a.id)} se levanta con ${fmt(a.fichas)}`);
+        if (s.cfg.abierta) devolver(a.id);
+        return false;
       });
       for (const p of Object.values(players)) if (p.sentado && sIdx(p.pid) < 0 && s.asientos.length < s.cfg.maxJug) {
         const c = cta(p.pid); let f = c.guard || 0; c.guard = 0;
-        if (f <= 0 && !c.pend) { c.cajas++; f = s.caja; }
+        if (f <= 0 && !c.pend) { if (s.cfg.abierta) { p.sentado = false; continue; } c.cajas++; f = s.caja; }
         s.asientos.push({ id: p.pid, fichas: f, apuesta: 0, total: 0, estado: 'afuera', actuo: false, ult: '', gano: 0 });
         log(`${nom(p.pid)} se sienta`);
       }
@@ -294,7 +322,7 @@ function crearSala(code, guardado, reglas) {
     if (sobra && filas.length) filas.reduce((m, f) => (f.cent > m.cent ? f : m)).cent -= sobra;
     const pagos = pagosMinimos(filas.map(f => ({ ...f, neto: f.cent }))).map(p => ({ ...p, monto: p.monto / 100, fichas: Math.round(p.monto / 100 * eq.f / (eq.v || 1)) }));
     for (const f of filas) { f.neto = f.cent / 100; delete f.cent; }
-    s.cierre = { fecha: Date.now(), valor: c.valor, caja: s.caja, eqF: eq.f, eqV: eq.v, unidad: eq.u, filas: filas.sort((a, b) => b.netoF - a.netoF), pagos: eq.v ? pagos : [] };
+    s.cierre = { fecha: Date.now(), grupoId: c.grupoId || null, grupoNombre: c.grupoNombre || null, valor: c.valor, caja: s.caja, eqF: eq.f, eqV: eq.v, unidad: eq.u, filas: filas.sort((a, b) => b.netoF - a.netoF), pagos: eq.v ? pagos : [] };
     clearTimeout(tNext); clearTimeout(tTurno); turnoKey = '';
     s.fase = 'cerrada'; s.turno = null; s.turnoHasta = 0;
     log(`${nom(pid)} cerró la mesa`);
@@ -326,6 +354,12 @@ function crearSala(code, guardado, reglas) {
     s.v++; emitir(); guardar();
   }
 
+  // mesas abiertas: lo que te llevás de la mesa vuelve a tu saldo de fichas de juego
+  function devolver(pid) {
+    const c = cta(pid), x = c.guard || 0, uid = players[pid] && players[pid].usuarioId; if (x <= 0 || !uid) return;
+    c.guard = 0;
+    db.moverFichas(uid, x).then(f => { for (const so of sockets[pid] || []) so.emit('saldo', { fichas: f }); }).catch(e => console.error('No se pudieron devolver fichas', e.message));
+  }
   function publico() {
     const jug = {};
     for (const p of Object.values(players)) jug[p.pid] = { apodo: p.apodo, sentado: !!p.sentado, online: online(p.pid), invitado: !p.usuarioId, foto: p.foto || null };
@@ -340,27 +374,59 @@ function crearSala(code, guardado, reglas) {
     }, 30);
   }
 
+  // mesa abierta recuperada después de un reinicio: el que no vuelve en 90 segundos se levanta y recupera sus fichas
+  if (guardado && s.cfg.abierta) for (const p of Object.values(players)) if (p.sentado) {
+    ausentes[p.pid] = setTimeout(() => { if (!online(p.pid) && p.sentado) { p.sentado = false; if (s.turno === p.pid) aplicar(p.pid, 'fold', 0, 'tiempo'); tick(); } }, 90000);
+  }
   return {
     code,
     get ultimo() { return ultimo; },
     get vacia() { return !Object.values(sockets).some(x => x.size); },
     datos: () => ({ s, Q, players, liderToken, ultimo }),
     setLider(tok) { liderToken = tok; },
-    entrar(so, tok, user) {
+    get info() { return { cfg: s.cfg, fase: s.fase, sentados: Object.values(players).filter(p => p.sentado).length, conectados: Object.values(players).filter(p => p.sentado && online(p.pid)).length, jugadores: s.asientos.map(a => nom(a.id)) }; },
+    devolverTodo() { // antes de borrar una mesa abierta: cada uno recupera sus fichas
+      for (const a of s.asientos) cta(a.id).guard = (cta(a.id).guard || 0) + a.fichas + (s.fase === 'apuestas' ? a.total : 0);
+      s.asientos = []; for (const pid of Object.keys(s.cuentas)) devolver(pid);
+    },
+    entrar(so, tok, user, extra = {}) {
       let p = Object.values(players).find(x => x.token === tok);
       if (!p) { const pid = crypto.randomBytes(6).toString('hex'); p = players[pid] = { pid, token: tok, apodo: '', sentado: false }; }
       if (user) { p.usuarioId = user.id; p.apodo = user.nombre; p.foto = fotoUrl(user); }
+      p.miembro = !!extra.miembro; clearTimeout(ausentes[p.pid]); p.comprando = false;
       if (!s.lider && tok === liderToken) s.lider = p.pid;
       so.data.pid = p.pid; so.data.sala = code;
       (sockets[p.pid] = sockets[p.pid] || new Set()).add(so);
-      so.emit('yo', { pid: p.pid, apodo: p.apodo });
+      so.emit('yo', { pid: p.pid, apodo: p.apodo, miembro: p.miembro });
       so.emit('estado', publico()); so.emit('cartas', cartasDe(p.pid));
       if (!turnoKey && s.fase === 'apuestas') reloj(); // mesa recuperada: arranca el reloj de nuevo
       ultimo = Date.now(); emitir(); guardar();
     },
-    salir(so) { const pid = so.data.pid; if (sockets[pid]) sockets[pid].delete(so); emitir(); },
+    salir(so) {
+      const pid = so.data.pid; if (sockets[pid]) sockets[pid].delete(so); emitir();
+      // mesas abiertas: si te desconectás y no volvés en 90 segundos, te levantamos y tus fichas vuelven a tu saldo
+      const p = players[pid];
+      if (s.cfg.abierta && p && p.sentado && !online(pid)) { clearTimeout(ausentes[pid]); ausentes[pid] = setTimeout(() => { if (!online(pid) && p.sentado) { p.sentado = false; if (s.turno === pid) aplicar(pid, 'fold', 0, 'tiempo'); tick(); } }, 90000); }
+    },
     sentarse(pid, apodo) {
       const p = players[pid]; if (!p || s.fase === 'cerrada') return;
+      if (s.cfg.grupoId && !p.miembro) return avisar(pid, `Esta mesa es del grupo ${s.cfg.grupoNombre || ''}. Pedile a alguien del grupo el link para sumarte.`);
+      if (s.cfg.abierta) { // te sentás con fichas de tu saldo (entre 40 y 100 ciegas grandes)
+        if (!p.usuarioId) return avisar(pid, 'Entrá a tu cuenta para jugar en las mesas abiertas.');
+        if (p.sentado || sIdx(pid) >= 0 || p.comprando) return;
+        if (Object.values(players).filter(x => x.sentado).length >= s.cfg.maxJug) return avisar(pid, 'La mesa está llena. Probá con otra.');
+        const c = cta(pid); if (c.guard > 0) { p.sentado = true; return tick(); }
+        p.comprando = true;
+        (async () => {
+          try {
+            const sal = await db.saldo(p.usuarioId), quiero = Math.min(100 * s.cfg.bb, sal ? sal.fichas : 0);
+            if (quiero < 40 * s.cfg.bb) return avisar(pid, `Para esta mesa necesitás al menos ${fmt(40 * s.cfg.bb)} fichas en tu saldo.`);
+            const f = await db.moverFichas(p.usuarioId, -quiero); if (f === null) return avisar(pid, 'No te alcanzan las fichas.');
+            c.guard = quiero; p.sentado = true; for (const so of sockets[pid] || []) so.emit('saldo', { fichas: f }); tick();
+          } catch (e) { avisar(pid, 'No se pudo sentar. Probá de nuevo.'); } finally { p.comprando = false; }
+        })();
+        return;
+      }
       if (!p.usuarioId) { if (!apodo) return; p.apodo = apodo; }
       if (s.cfg.entrada === 'aprobacion' && !p.aprobado && !esLider(pid) && sIdx(pid) < 0 && !(s.cuentas[pid])) {
         s.solic.entradas[pid] = true; log(`${nom(pid)} quiere sentarse`); s.v++; emitir(); guardar(); return;
@@ -381,7 +447,7 @@ function crearSala(code, guardado, reglas) {
     accion(pid, d) { if (aplicar(pid, String(d.tipo), d.monto)) tick(); },
     // Se compra caja con 1.000 fichas o menos, de a una, y entra en la próxima mano.
     recompra(pid) {
-      const a = s.asientos[sIdx(pid)]; if (!a || s.fase === 'cerrada') return;
+      const a = s.asientos[sIdx(pid)]; if (!a || s.fase === 'cerrada' || s.cfg.abierta) return;
       const c = cta(pid); if (c.pend > 0 || s.solic.compras[pid] || a.fichas > s.cfg.umbral) return;
       if (s.cfg.maxCajas && c.cajas >= s.cfg.maxCajas) return avisar(pid, `En esta mesa se pueden comprar hasta ${s.cfg.maxCajas} cajas.`);
       if (s.cfg.aprobarCompras && !esLider(pid)) { s.solic.compras[pid] = true; log(`${nom(pid)} pide otra caja`); s.v++; emitir(); guardar(); return; }
@@ -436,7 +502,7 @@ function crearSala(code, guardado, reglas) {
         const p = players[String(d.pid)]; if (p && p.pid !== pid) { s.lider = p.pid; liderToken = p.token; s.colideres = s.colideres.filter(x => x !== p.pid); log(`${nom(p.pid)} ahora es el líder`); }
       }
       else if (d.cmd === 'reset' && jefe) {
-        const lider = s.lider, co = s.colideres, viejos = s.asientos.map(a => a.id); s = nuevaMesa(s.cfg); s.lider = lider; s.colideres = co; Q = { mazo: [], cartas: {}, mano: 0 };
+        const lider = s.lider, co = s.colideres, viejos = s.asientos.map(a => a.id), cfg0 = s.cfg; s = nuevaMesa(s.cfg); s.cfg = { ...s.cfg, grupoId: cfg0.grupoId, grupoNombre: cfg0.grupoNombre }; s.lider = lider; s.colideres = co; Q = { mazo: [], cartas: {}, mano: 0 };
         viejos.forEach(id => { if (players[id]) players[id].sentado = true; }); log('Mesa reiniciada');
       }
       tick();
@@ -455,7 +521,10 @@ function guardarSala(code) {
 }
 setInterval(() => { // limpiar salas abandonadas
   const now = Date.now();
-  for (const [c, sa] of Object.entries(salas)) if (sa.vacia && now - sa.ultimo > SALA_VIEJA) { delete salas[c]; db.borrarMesa(c).catch(() => {}); }
+  for (const [c, sa] of Object.entries(salas)) if (sa.vacia && now - sa.ultimo > (sa.info.cfg.abierta ? ABIERTA_VIEJA : SALA_VIEJA)) {
+    if (sa.info.cfg.abierta) sa.devolverTodo();
+    delete salas[c]; setTimeout(() => db.borrarMesa(c).catch(() => {}), 3000);
+  }
 }, 1000 * 60 * 30);
 
 function codigoNuevo() {
@@ -473,6 +542,22 @@ async function ident(d) {
   return { user, tok: user ? 'u' + user.id : limpio(d && d.token, 64) };
 }
 const ack = f => (typeof f === 'function' ? f : () => {});
+const claveOk = c => /^\d{4}$/.test(c) || (c.length >= 6 && c.length <= 64);
+const nivelDe = id => NIVELES.find(n => n.id === id);
+// mesas de un grupo que siguen abiertas
+const mesasDeGrupo = gid => Object.values(salas).filter(sa => sa.info.cfg.grupoId === gid && sa.info.fase !== 'cerrada').map(sa => ({ sala: sa.code, jugadores: sa.info.jugadores }));
+async function datosGrupo(g, user) {
+  const [ms, rk, ns] = await Promise.all([db.miembros(g.id), db.rankingGrupo(g.id, g.unidad), db.nochesGrupo(g.id, 15)]);
+  return { grupo: { id: g.id, nombre: g.nombre, codigo: g.codigo, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, reglas: g.reglas },
+    rol: ms.find(m => m.id === user.id)?.rol || null,
+    miembros: ms.map(m => ({ id: m.id, usuario: m.usuario, nombre: m.nombre, rol: m.rol, foto: fotoUrl(m) })),
+    ranking: rk.map(u => ({ usuario: u.usuario, nombre: u.nombre, noches: u.noches, total: u.total, ganadas: u.ganadas, foto: fotoUrl(u) })),
+    noches: ns.map(n => ({ fecha: n.fecha, codigo: n.codigo, unidad: n.datos.unidad || 'pesos', eqF: n.datos.eqF, eqV: n.datos.eqV,
+      filas: (n.datos.filas || []).map(f => ({ nombre: f.nombre, neto: f.neto, netoF: f.netoF })),
+      pagos: (n.datos.pagos || []).map(x => ({ de: x.de, a: x.a, monto: x.monto, pagado: !!x.pagado })) })),
+    mesas: mesasDeGrupo(g.id) };
+}
+const eqLimpia = d => ({ f: Math.max(1, Math.min(1e8, Math.round(Number(d && d.eqF) || 1))), v: Math.max(0, Math.min(1e8, Math.round((Number(d && d.eqV) || 0) * 100) / 100)), u: limpiarUnidad(d && d.unidad) || 'pesos' });
 
 io.on('connection', so => {
   const sala = () => salas[so.data.sala];
@@ -482,7 +567,8 @@ io.on('connection', so => {
   so.on('registrar', async (d, cb) => {
     cb = ack(cb); const nombre = limpio(d && d.usuario, 16), usuario = nombre.toLowerCase(), pin = String(d && d.pin || '');
     if (!/^[a-z0-9_.ñáéíóú]{3,16}$/.test(usuario)) return cb({ error: 'El usuario tiene que tener entre 3 y 16 letras o números, sin espacios.' });
-    if (!/^\d{4}$/.test(pin)) return cb({ error: 'El PIN tiene que ser de 4 números.' });
+    if (!claveOk(pin)) return cb({ error: 'La contraseña tiene que tener al menos 6 caracteres (o un PIN de 4 números).' });
+    if (!(d && d.mayor)) return cb({ error: 'Para crear una cuenta tenés que ser mayor de 18 y aceptar los términos.' });
     try {
       const u = await db.crearUsuario(usuario, nombre, pin);
       if (!u) return cb({ error: 'Ese usuario ya existe. Probá con otro.' });
@@ -497,7 +583,7 @@ io.on('connection', so => {
       const u = await db.usuarioPorNombre(usuario);
       if (!u || !db.pinOk(pin, u.pin_hash)) {
         if (++it.n >= 5) { it.n = 0; it.hasta = Date.now() + 10 * 60 * 1000; }
-        return cb({ error: 'Usuario o PIN incorrecto.' });
+        return cb({ error: 'Usuario o contraseña incorrecta.' });
       }
       it.n = 0; cb({ sesion: await db.crearSesion(u.id), cuenta: pubCuenta(u) });
     } catch (e) { cb({ error: 'No se pudo entrar. Probá de nuevo en un rato.' }); }
@@ -506,8 +592,8 @@ io.on('connection', so => {
   so.on('cambiarPin', async (d, cb) => {
     cb = ack(cb); const { user } = await ident(d);
     if (!user) return cb({ error: 'Tenés que entrar a tu cuenta.' });
-    if (!db.pinOk(String(d.actual || ''), user.pin_hash)) return cb({ error: 'El PIN actual no es correcto.' });
-    if (!/^\d{4}$/.test(String(d.nuevo || ''))) return cb({ error: 'El PIN nuevo tiene que ser de 4 números.' });
+    if (!db.pinOk(String(d.actual || ''), user.pin_hash)) return cb({ error: 'La contraseña actual no es correcta.' });
+    if (!claveOk(String(d.nuevo || ''))) return cb({ error: 'La nueva tiene que tener al menos 6 caracteres (o un PIN de 4 números).' });
     await db.setPin(user.id, String(d.nuevo)); cb({ sesion: await db.crearSesion(user.id) });
   });
   // foto de perfil: la achica el celular (256 px) antes de mandarla
@@ -550,14 +636,103 @@ io.on('connection', so => {
   /* salas */
   so.on('crear', async (d, cb) => {
     const { tok, user } = await ident(d); if ((!user && tok.length < 16) || typeof cb !== 'function') return;
-    const c = codigoNuevo(); salas[c] = crearSala(c, null, d && d.reglas); salas[c].setLider(tok); guardarSala(c); cb({ sala: c });
+    let reglas = { ...(d && d.reglas || {}) }, extra = null;
+    if (d && d.grupoId) {
+      const g = user && await db.grupoPor('id', Number(d.grupoId));
+      if (!g || !(await db.rolEn(g.id, user.id))) return cb({ error: 'No sos parte de ese grupo.' });
+      reglas = { ...reglas, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad };
+      extra = { grupoId: g.id, grupoNombre: g.nombre };
+      db.editarGrupo(g.id, { reglas: limpiarReglas(reglas) }).catch(() => {}); // "como siempre" del grupo
+    }
+    const c = codigoNuevo(); salas[c] = crearSala(c, null, reglas, extra); salas[c].setLider(tok); guardarSala(c); cb({ sala: c });
+  });
+  /* grupos */
+  so.on('grupos', async (d, cb) => { cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ grupos: [] });
+    try { cb({ grupos: (await db.misGrupos(user.id)).map(g => ({ id: g.id, nombre: g.nombre, rol: g.rol, miembros: g.miembros, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, mesas: mesasDeGrupo(g.id).length })) }); }
+    catch (e) { cb({ error: 'No se pudieron cargar los grupos.' }); } });
+  so.on('crearGrupo', async (d, cb) => {
+    cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta para crear un grupo.' });
+    const nombre = limpio(d && d.nombre, 30); if (nombre.length < 2) return cb({ error: 'Ponele un nombre al grupo.' });
+    try { const g = await db.crearGrupo(nombre, user.id, eqLimpia(d)); cb({ id: g.id }); } catch (e) { cb({ error: 'No se pudo crear el grupo. Probá de nuevo.' }); }
+  });
+  so.on('grupo', async (d, cb) => {
+    cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta.' });
+    try { const g = await db.grupoPor('id', Number(d && d.id)); if (!g || !(await db.rolEn(g.id, user.id))) return cb({ error: 'No sos parte de ese grupo.' }); cb(await datosGrupo(g, user)); }
+    catch (e) { console.error('grupo', e.message); cb({ error: 'No se pudo cargar el grupo.' }); }
+  });
+  so.on('verGrupo', async (d, cb) => { // vista previa de la invitación, antes de unirse
+    cb = ack(cb); try { const g = await db.grupoPor('codigo', codigo(d && d.codigo)); if (!g) return cb({ error: 'Esa invitación no existe o ya cambió. Pedí el link de nuevo.' });
+      const { user } = await ident(d); cb({ nombre: g.nombre, miembros: (await db.miembros(g.id)).length, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, id: g.id, soyMiembro: !!(user && await db.rolEn(g.id, user.id)) }); }
+    catch (e) { cb({ error: 'No se pudo abrir la invitación.' }); } });
+  so.on('unirseGrupo', async (d, cb) => {
+    cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta (o creá una) para sumarte al grupo.' });
+    try { const g = await db.grupoPor('codigo', codigo(d && d.codigo)); if (!g) return cb({ error: 'Esa invitación no existe o ya cambió.' }); await db.unirseGrupo(g.id, user.id); cb({ id: g.id }); }
+    catch (e) { cb({ error: 'No se pudo sumar al grupo.' }); }
+  });
+  so.on('grupoAdmin', async (d, cb) => {
+    cb = ack(cb); const { user } = await ident(d); if (!user || !d) return cb({ error: 'Entrá a tu cuenta.' });
+    try {
+      const g = await db.grupoPor('id', Number(d.id)), rol = g && await db.rolEn(g.id, user.id);
+      if (!g || !rol) return cb({ error: 'No sos parte de ese grupo.' });
+      if (d.cmd === 'salir') {
+        const ms = await db.miembros(g.id), admins = ms.filter(m => m.rol === 'admin');
+        if (ms.length === 1) { await db.borrarGrupo(g.id); return cb({ ok: true, borrado: true }); }
+        if (rol === 'admin' && admins.length === 1) return cb({ error: 'Sos el único admin. Antes de irte, hacé admin a alguien más.' });
+        await db.salirGrupo(g.id, user.id); return cb({ ok: true });
+      }
+      if (rol !== 'admin') return cb({ error: 'Eso lo puede hacer solo un admin del grupo.' });
+      const uid = Number(d.uid);
+      if (d.cmd === 'rol' && uid !== user.id && await db.rolEn(g.id, uid)) await db.setRol(g.id, uid, d.rol === 'admin' ? 'admin' : 'miembro');
+      else if (d.cmd === 'sacar' && uid !== user.id) await db.salirGrupo(g.id, uid);
+      else if (d.cmd === 'editar') { const nombre = limpio(d.nombre, 30); await db.editarGrupo(g.id, { nombre: nombre.length >= 2 ? nombre : null, eq: d.eqF !== undefined ? eqLimpia(d) : null }); }
+      else if (d.cmd === 'codigo') { for (let i = 0; i < 5; i++) { let c = ''; for (let k = 0; k < 6; k++) c += LETRAS[crypto.randomInt(LETRAS.length)]; if (!(await db.grupoPor('codigo', c))) { await db.editarGrupo(g.id, { codigo: c }); break; } } }
+      cb(await datosGrupo(await db.grupoPor('id', g.id), user));
+    } catch (e) { console.error('grupoAdmin', e.message); cb({ error: 'No se pudo hacer el cambio.' }); }
+  });
+  /* modo abierto: fichas de juego, sin valor */
+  so.on('config', (d, cb) => ack(cb)({ google: GOOGLE_ID || null, niveles: NIVELES, recarga: db.RECARGA }));
+  so.on('saldo', async (d, cb) => { cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta.' });
+    const sal = await db.saldo(user.id); cb({ ...sal, rating: user.rating ?? 1000, manos: user.manos || 0 }); });
+  so.on('recargar', async (d, cb) => { cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta.' });
+    const f = await db.recargar(user.id); cb(f === null ? { error: `La recarga gratis es cuando te quedan menos de ${fmt(db.RECARGA.menosDe)} fichas, una vez cada 12 horas.` } : { fichas: f }); });
+  so.on('lobby', (d, cb) => {
+    ack(cb)({ niveles: NIVELES.map(n => {
+      const ms = Object.values(salas).filter(sa => sa.info.cfg.abierta === n.id && sa.info.fase !== 'cerrada');
+      return { ...n, mesas: ms.length, jugando: ms.reduce((t, sa) => t + sa.info.sentados, 0), minimo: 40 * n.bb, maximo: 100 * n.bb };
+    }) });
+  });
+  so.on('jugarAbierta', async (d, cb) => {
+    cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta para jugar en las mesas abiertas.' });
+    const n = nivelDe(d && d.nivel); if (!n) return cb({ error: 'Ese nivel no existe.' });
+    const sal = await db.saldo(user.id); if (!sal || sal.fichas < 40 * n.bb) return cb({ error: `Para este nivel necesitás al menos ${fmt(40 * n.bb)} fichas.` });
+    // la mesa con más gente que todavía tenga lugar; si no hay, una nueva
+    const libres = Object.values(salas).filter(sa => sa.info.cfg.abierta === n.id && sa.info.fase !== 'cerrada' && sa.info.sentados < sa.info.cfg.maxJug).sort((a, b) => b.info.conectados - a.info.conectados);
+    if (libres[0]) return cb({ sala: libres[0].code });
+    const c = codigoNuevo();
+    salas[c] = crearSala(c, null, { caja: 100 * n.bb, sb: n.sb, bb: n.bb, maxJug: 6, tiempo: 30, eqF: 1, eqV: 0, unidad: 'fichas', umbral: 0, subida: 'manual', entrada: 'libre' }, { abierta: n.id, nivelNombre: n.nombre });
+    guardarSala(c); cb({ sala: c });
+  });
+  so.on('rankingAbierto', async (d, cb) => { try { ack(cb)({ ranking: (await db.rankingAbierto(50)).map(u => ({ usuario: u.usuario, nombre: u.nombre, rating: u.rating, manos: u.manos, foto: fotoUrl(u) })) }); } catch (e) { ack(cb)({ error: 'No se pudo cargar el ranking.' }); } });
+  /* login con Google: solo si está configurado GOOGLE_CLIENT_ID */
+  so.on('google', async (d, cb) => {
+    cb = ack(cb); if (!GOOGLE_ID) return cb({ error: 'El login con Google no está configurado.' });
+    try {
+      const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(String(d && d.credential || '')));
+      const t = await r.json();
+      if (!r.ok || t.aud !== GOOGLE_ID || !t.sub || String(t.email_verified) !== 'true' || Number(t.exp) * 1000 < Date.now()) return cb({ error: 'No se pudo verificar tu cuenta de Google.' });
+      if (!(d && d.mayor)) return cb({ error: 'Para entrar tenés que ser mayor de 18 y aceptar los términos.' });
+      const u = await db.usuarioGoogle(t.sub, t.email, t.given_name || t.name);
+      if (!u) return cb({ error: 'No se pudo crear tu cuenta.' });
+      cb({ sesion: await db.crearSesion(u.id), cuenta: pubCuenta(u) });
+    } catch (e) { console.error('google', e.message); cb({ error: 'No se pudo entrar con Google. Probá de nuevo.' }); }
   });
   so.on('hola', async d => {
     const { tok, user } = await ident(d), c = codigo(d && d.sala);
     if (!user && tok.length < 16) return;
     if (!salas[c]) { so.emit('noSala', { sala: c }); return; }
     if (so.data.sala && so.data.sala !== c && salas[so.data.sala]) salas[so.data.sala].salir(so);
-    salas[c].entrar(so, tok, user);
+    const gid = salas[c].info.cfg.grupoId, miembro = !!(gid && user && await db.rolEn(gid, user.id).catch(() => null));
+    salas[c].entrar(so, tok, user, { miembro });
   });
   so.on('sentarse', d => { const sa = sala(); if (sa) sa.sentarse(so.data.pid, limpio(d && d.apodo, 18)); });
   so.on('levantarse', () => { const sa = sala(); if (sa) sa.levantarse(so.data.pid); });
