@@ -67,7 +67,7 @@ input{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1px s
 <main id="inicio" class="app" hidden>
   <header class="top">
     <div class="logo"><span class="chipLogo"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 6 4 9 4 13.5A4 4 0 0 0 10.5 16L9 21h6l-1.5-5A4 4 0 0 0 20 13.5C20 9 15 6 12 2z" fill="#fff"/></svg></span>Póker con los pibes</div>
-    <button id="bYo" aria-label="Mi cuenta" style="width:42px;height:42px;padding:0;border-radius:50%;border:0;background:var(--s3)"></button>
+    <div class="row" style="gap:10px;flex-wrap:nowrap"><a href="aprender.html" class="aprLink">Aprender</a><button id="bYo" aria-label="Mi cuenta" style="width:42px;height:42px;padding:0;border-radius:50%;border:0;background:var(--s3)"></button></div>
   </header>
   <div id="tabJugar" class="stack">
     <div class="box" id="invitBox" hidden></div>
@@ -76,18 +76,23 @@ input{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1px s
     <button class="big-cta" id="bCrear"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></span><span style="flex:1"><span style="display:block;font:700 19px Sora,sans-serif">Crear mesa</span><span style="font-size:13px;opacity:.9">Elegís las reglas y pasás el link</span></span><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <form class="box" id="fEntrar"><label for="cod" style="display:block;font:700 16px Sora,sans-serif;margin-bottom:10px">Entrar con código</label>
       <div class="row" style="flex-wrap:nowrap"><input id="cod" class="cod" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters"><button class="b-main" style="height:58px;padding:0 20px;font:700 16px Sora,sans-serif">Entrar</button></div>
-      <p class="note" style="margin:10px 0 0">O tocá el link que te pasaron por WhatsApp.</p><div class="err" id="err"></div></form>
-    <a class="box aprender" href="aprender.html"><b>¿Recién empezás?</b><span class="note">Qué mano le gana a qué, cómo se apuesta y un jueguito para practicar.</span></a>
+      <div class="err" id="err"></div></form>
+    <div class="box soloPc" id="jOnline"></div>
+    <div class="box soloPc" id="jRank"></div>
   </div>
+  <div id="tabGrupos" class="stack" hidden><div class="box" id="misGruposBox"></div><div class="box" id="buscarBox"></div></div>
   <div id="tabOnline" class="stack" hidden><div class="box" id="onlineBox"><p class="note">Cargando…</p></div><div class="box" id="lobbyBox"></div><div class="box" id="rankOnBox"></div></div>
   <div id="tabRanking" class="stack" hidden><div class="box" id="rankBox"><h2>Ranking general</h2><p class="note">Cargando…</p></div></div>
-  <div id="tabAdmin" class="stack" hidden><h1 style="font-size:22px">Admin</h1><p class="note" style="margin:-6px 0 0">Esto lo ves solo vos.</p><div class="box" id="adminBox"></div></div>
+  <div id="tabAdmin" class="stack" hidden><h1 style="font-size:22px">Admin</h1><div class="box" id="adminBox"></div></div>
 </main>
 <nav class="nav" id="nav" hidden aria-label="Secciones"><div>
+  <a href="./" class="navLogo logo"><span class="chipLogo"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 6 4 9 4 13.5A4 4 0 0 0 10.5 16L9 21h6l-1.5-5A4 4 0 0 0 20 13.5C20 9 15 6 12 2z" fill="#fff"/></svg></span>Póker con los pibes</a>
   <button data-tab="jugar" class="on"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></svg>Jugar</button>
+  <button data-tab="grupos"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 19a6 6 0 0 1 12 0M14.5 19a4.5 4.5 0 0 1 7-3.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Grupos</button>
   <button data-tab="online"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Online</button>
   <button data-tab="ranking"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V11M12 20V5M18 20v-6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Ranking</button>
   <button data-tab="balance"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Mi balance</button>
+  <a href="aprender.html" class="navApr">Aprender</a>
   <button data-tab="admin" hidden><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Admin</button>
 </div></nav>
 
@@ -144,6 +149,62 @@ input{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1px s
 .saldo{font:800 34px Sora,sans-serif}
 .manos li{padding:10px 0;border-bottom:1px solid #1E252C;list-style:none}.manos{padding:0;margin:0;max-height:420px;overflow:auto}
 .manos .mini .card{width:24px;height:34px;border-radius:4px}.manos .mini .card b{font-size:13px}.manos .mini .card span{font-size:11px}.manos .mini{display:inline-flex;gap:2px;vertical-align:middle}
+</style>
+
+<style>
+/* ---- detalles nuevos ---- */
+#grupoView .gcols,#grupoView .gcols>div{display:flex;flex-direction:column;gap:14px}
+.aprLink{color:var(--mut);font-size:14px;font-weight:600;text-decoration:none;padding:8px 4px}
+.navLogo,.navApr,.soloPc{display:none}
+.lobby{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.stake{background:var(--s2);border:1px solid var(--line2);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:2px}
+.stake b{font:800 22px Sora,sans-serif}.stake .note{font-size:13px}.stake button{margin-top:8px;min-height:40px}
+.stake.no{opacity:.5}
+.badge{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--s3);color:#C9D1D9;vertical-align:3px;margin-left:6px}
+.badge.pub{background:#163A28;color:#7FE0A8}
+.busca{display:flex;gap:8px}.busca input{flex:1}
+.gres{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #222931}.gres:last-child{border-bottom:0}
+.gres .gic{width:40px;height:40px;border-radius:12px;background:var(--s3);display:flex;align-items:center;justify-content:center;font:800 17px Sora,sans-serif;flex:none}
+/* ---- compu: aprovechar la pantalla ---- */
+@media (min-width:980px){
+  body{padding-top:68px}
+  .nav{top:0;bottom:auto;border-top:0;border-bottom:1px solid #222931;padding:10px 28px}
+  .nav>div{max-width:1240px;justify-content:flex-start;align-items:center;gap:4px}
+  .navLogo{display:flex;margin-right:auto;text-decoration:none;color:var(--ink)}
+  .navApr{display:inline-flex;align-items:center;color:var(--mut);text-decoration:none;font-weight:600;font-size:14px;padding:0 14px;min-height:40px}
+  .nav button{flex-direction:row;gap:8px;font-size:14px;min-width:0;min-height:40px;padding:0 14px;border-radius:10px}
+  .nav button svg{width:19px;height:19px}.nav button.on{background:var(--s2)}
+  .app{max-width:1240px;padding:28px 28px 60px}
+  #inicio .top{display:none}
+  .box{padding:20px}
+  #tabJugar{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,.9fr);grid-template-rows:auto auto auto 1fr;grid-template-areas:"inv inv inv" "cuenta cta rank" "grupos cod rank" "grupos onl rank";gap:18px;align-items:start}
+  #invitBox{grid-area:inv}#cuentaBox{grid-area:cuenta}#gruposBox{grid-area:grupos}#bCrear{grid-area:cta;min-height:110px}#fEntrar{grid-area:cod}#jOnline{grid-area:onl}#jRank{grid-area:rank}
+  .soloPc:not([hidden]){display:block}
+  #tabGrupos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+  #tabOnline{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto 1fr;grid-template-areas:"saldo rank" "lobby rank";gap:18px;align-items:start}
+  #onlineBox{grid-area:saldo}#lobbyBox{grid-area:lobby}#rankOnBox{grid-area:rank}
+  .lobby{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #tabRanking,#tabAdmin,#perfilView{max-width:860px;margin:0 auto}
+  #cfgView{max-width:1100px}
+  #cfgView .stack{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+  #cfgView .stack>div:first-child{grid-column:1/-1}
+  #grupoView .gcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+  #grupoView .gcols>div{display:flex;flex-direction:column;gap:14px}
+}
+/* mesa en la compu: la mesa grande a la izquierda, todo lo demás al costado */
+@media (min-width:1100px){
+  #juego:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-areas:"top top" "sheet sheet" "cierre cierre" "mesa side" "you side" "dock side";column-gap:28px;max-width:1500px;margin:0 auto;padding:0 28px;align-items:start}
+  #juego .mtop{grid-area:top;max-width:none;padding:16px 0 4px;margin:0}
+  #juego .sheet{grid-area:sheet;max-width:none;padding:0}
+  #cierreSec{grid-area:cierre;max-width:760px;margin:10px 0 0;padding:0}
+  #mesaSec{grid-area:mesa;max-width:none;padding:0;margin:0;width:100%}
+  #youSec{grid-area:you;max-width:none;margin:-4px 0 0;width:100%}
+  #juego .panels{grid-area:side;max-width:none;margin:16px 0 0;padding:0;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
+  #dock{grid-area:dock;margin-top:8px;border-radius:18px;border:1px solid #222931;position:static}
+  .tablebox{max-height:none;aspect-ratio:auto;height:clamp(380px,calc(100vh - 330px),640px)}
+  .board .card,.board .slot{width:46px;height:64px;border-radius:7px}.board .card b{font-size:23px}.board .card span{font-size:19px}.board{gap:5px}
+  .seat{transform:translate(-50%,-50%) scale(1.18)}
+}
 </style>
 <input type="file" id="fotoCam" accept="image/*" capture="user" hidden>
 <input type="file" id="fotoGal" accept="image/*" hidden>
@@ -325,7 +386,7 @@ const dealTotal=s=>{const o=ordenReparto(s);return o._n?(2*o._n-1)*DEAL_GAP+DEAL
 function animAttr(start,dur,cls,extra=''){const el=nowMs()-start;if(el>=dur)return extra?` style="${extra}"`:'';return ` data-a="${cls}" style="--d:${Math.round(-el)}ms;${extra}"`}
 
 const CONFIG={google:null,niveles:[],recarga:{hasta:10000,menosDe:2000}};
-let grupos=null,grupoAbierto=null,creandoGrupo=false,gNuevo={nombre:'',eqF:1,eqV:1,unidad:'pesos'},invit=null,saldoInfo=null,lobby=null,rankOn=null,autoSentar=false,confirmG='';
+let grupos=null,grupoAbierto=null,creandoGrupo=false,gNuevo={nombre:'',eqF:1,eqV:1,unidad:'pesos',publico:true},busq={q:'',res:null,t:0},invit=null,saldoInfo=null,lobby=null,rankOn=null,autoSentar=false,confirmG='';
 let sala=(new URLSearchParams(location.search).get('sala')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);
 /* identidad: un código guardado en el teléfono para recuperar el lugar si se corta */
 let token='';try{token=localStorage.getItem('pokerToken')||''}catch(e){}
@@ -352,13 +413,13 @@ function vista(){
   $('#grupoView').hidden=!enGrupo;
   $('#inicio').hidden=enMesa||enReglas||!!perfilAbierto||enGrupo;$('#nav').hidden=enMesa||enReglas;
   const admin=!!(cuenta&&cuenta.admin);if(tab==='admin'&&!admin)tab='jugar';
-  $('#tabJugar').hidden=tab!=='jugar';$('#tabOnline').hidden=tab!=='online';$('#tabRanking').hidden=tab!=='ranking';$('#tabAdmin').hidden=tab!=='admin';
+  $('#tabJugar').hidden=tab!=='jugar';$('#tabGrupos').hidden=tab!=='grupos';$('#tabOnline').hidden=tab!=='online';$('#tabRanking').hidden=tab!=='ranking';$('#tabAdmin').hidden=tab!=='admin';
   $('#nav [data-tab="admin"]').hidden=!admin;
-  $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===(perfilAbierto?'balance':enGrupo?'jugar':tab)));
+  $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===(perfilAbierto?'balance':enGrupo?'grupos':tab)));
 }
 $$('#nav button').forEach(b=>b.onclick=()=>{const t=b.dataset.tab;
   if(t==='balance'){if(cuenta){grupoAbierto=null;abrirPerfil()}else{tab='jugar';perfilAbierto=null;grupoAbierto=null;vista();$('#cuentaBox').scrollIntoView({behavior:'smooth'});const u=$('#cUsr');if(u)u.focus()}return}
-  tab=t;perfilAbierto=null;if(grupoAbierto)cerrarGrupo();vista();scrollTo(0,0);if(t==='ranking')cargarRanking();if(t==='online')cargarOnline();if(t==='admin'){adminLista=null;renderAdmin()}});
+  tab=t;perfilAbierto=null;if(grupoAbierto)cerrarGrupo();vista();scrollTo(0,0);if(t==='ranking')cargarRanking();if(t==='online')cargarOnline();if(t==='grupos'){cargarGrupos();buscarGrupos()}if(t==='admin'){adminLista=null;renderAdmin()}});
 function irSala(c){sala=c;S=null;me=null;myCards=null;enReglas=false;history.replaceState(null,'','?sala='+c);vista();render();socket.emit('hola',{token,sesion,sala})}
 socket.on('connect',()=>{$('#conn').style.display='none';
   if(!CONFIG.cargada)socket.emit('config',{},r=>{Object.assign(CONFIG,r||{},{cargada:true});renderCuenta()});
@@ -473,8 +534,7 @@ function renderCuenta(){
     ${CONFIG.google?`<button type="button" id="gBtn" class="gBtn"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Continuar con Google</span></button><div class="sep"><span>o con usuario y contraseña</span></div>`:''}
     <form id="fCta"><label class="campo">Usuario<input id="cUsr" maxlength="16" autocomplete="username" autocapitalize="none" placeholder="Ej: nacho"></label>
     <label class="campo">${tabCuenta==='crear'?'Contraseña (6 o más caracteres)':'Contraseña o PIN'}<input type="password" id="cPin" maxlength="64" autocomplete="${tabCuenta==='crear'?'new-password':'current-password'}"></label>
-    <button class="b-main b-big">${tabCuenta==='crear'?'Crear mi cuenta':'Entrar'}</button><div class="err" id="eCta"></div></form>
-    <p class="note" style="margin:6px 0 0">Con cuenta armás tu grupo, se guarda cuánto ganaste y jugás en las mesas abiertas. Sin cuenta podés jugar igual una mesa suelta como invitado.</p>`;
+    <button class="b-main b-big">${tabCuenta==='crear'?'Crear mi cuenta':'Entrar'}</button><div class="err" id="eCta"></div></form>`;
   b.querySelectorAll('[data-tab]').forEach(x=>x.onclick=()=>{tabCuenta=x.dataset.tab;renderCuenta()});
   $('#fCta').onsubmit=e=>{e.preventDefault();const usuario=$('#cUsr').value.trim(),pin=$('#cPin').value.trim();
     if(!usuario||!pin){$('#eCta').textContent='Completá el usuario y la contraseña.';return}
@@ -489,7 +549,17 @@ function renderCuenta(){
 /* ---------- ranking ---------- */
 function cargarRanking(){socket.emit('ranking',{},r=>{rankData=r.ranking||[];renderRanking()})}
 function rankLista(lista){return`<ul class="rank">${lista.map((u,i)=>`<li><span class="puesto">${i+1}</span><button class="who" data-perfil="${esc(u.usuario)}">${av(u.foto,u.nombre,34)}<span style="text-align:left;font-weight:600">${esc(u.nombre)}<span class="sub">${u.noches} ${u.noches===1?'noche':'noches'} · ganó ${u.ganadas}</span></span></button><span class="tot num ${clase(u.total)}">${signo(u.total)}</span></li>`).join('')}</ul>`}
-function renderRanking(){
+function renderJugarPc(){
+  const o=$('#jOnline'),r=$('#jRank');if(!o||!r)return;
+  o.innerHTML=`<h2 style="font-size:18px">Online</h2><p class="note" style="margin:4px 0 12px">${cuenta&&saldoInfo?`Tenés ${fmt(saldoInfo.fichas)} fichas de juego.`:'Mesas abiertas con fichas de juego.'}</p><button class="b-main" style="width:100%" data-ir="online">Jugar online</button>`;
+  o.querySelector('[data-ir]').onclick=()=>{tab='online';vista();cargarOnline();scrollTo(0,0)};
+  const top=(rankData||[]).slice(0,6);
+  r.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="font-size:18px">Ranking</h2><button class="small b-ghost" style="border:0" data-ir="ranking">Ver todo</button></div>
+    ${top.length?`<ul class="rank">${top.map((u,i)=>`<li><span class="puesto">${i+1}</span><button class="who" data-perfil="${esc(u.usuario)}">${av(u.foto,u.nombre,30)}<span style="text-align:left;font-weight:600">${esc(u.nombre)}</span></button><span class="tot num ${clase(u.total)}">${signo(u.total)}</span></li>`).join('')}</ul>`:'<p class="note">Todavía no hay noches cerradas.</p>'}`;
+  r.querySelector('[data-ir]').onclick=()=>{tab='ranking';vista();scrollTo(0,0)};
+  r.querySelectorAll('[data-perfil]').forEach(x=>x.onclick=()=>abrirPerfil(x.dataset.perfil));
+}
+function renderRanking(){renderJugarPc();
   const vacio='<p class="note">Todavía no hay noches cerradas. Cuando el líder cierre una mesa, acá aparece quién va ganando.</p>';
   if(!rankData)return;
   $('#rankBox').innerHTML=`<h2>Ranking general</h2><p class="note">La plata ganada o perdida en pesos, sumando las noches cerradas de todas las mesas.</p>${rankData.length?rankLista(rankData):vacio}`;
@@ -612,7 +682,7 @@ function ponerGoogle(){ // botón propio (mismo estilo que la página) que abre 
 
 /* ---------- grupos ---------- */
 const eqDeG=g=>eqDe({eqF:g.eqF,eqV:g.eqV,unidad:g.unidad});
-function cargarGrupos(){if(!cuenta){grupos=null;renderGrupos();return}socket.emit('grupos',{sesion},r=>{grupos=r.grupos||[];renderGrupos()})}
+function cargarGrupos(){if(cuenta&&!saldoInfo)socket.emit('saldo',{sesion},r=>{if(!r.error){saldoInfo=r;renderJugarPc()}});if(!cuenta){grupos=null;renderGrupos();return}socket.emit('grupos',{sesion},r=>{grupos=r.grupos||[];renderGrupos()})}
 function eqEditor(o,pref){ // selector de valor de ficha (para crear o editar un grupo)
   return`<div class="seg" role="group" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[['pesos','Pesos'],['dólares','Dólares'],['birras','Birras'],['','Sin valor']].map(([u,l])=>`<button type="button" data-${pref}u="${u}" class="${(u===''?!o.eqV:o.eqV&&String(o.unidad).toLowerCase()===u)?'on':''}">${l}</button>`).join('')}</div>
     <div class="eqRow" ${o.eqV?'':'hidden'}><input id="${pref}F" type="number" inputmode="numeric" min="1" value="${o.eqF}" aria-label="Cantidad de fichas"><span>fichas =</span>
@@ -626,26 +696,49 @@ function bindEq(root,o,pref,rerender){
   const f=root.querySelector('#'+pref+'F'),v=root.querySelector('#'+pref+'V'),u=root.querySelector('#'+pref+'U');
   if(f)f.oninput=()=>{o.eqF=Math.max(1,Math.round(n(f.value,1)))||1;upd()};if(v)v.oninput=()=>{o.eqV=Math.round(n(v.value,0)*100)/100;upd()};if(u)u.oninput=()=>{o.unidad=u.value.trim()||'pesos';upd()};
 }
+const tarjetaG=g=>`<button class="gcard" data-g="${Number(g.id)}"><span class="gic">${esc(g.nombre.trim().charAt(0).toUpperCase())}</span><span style="flex:1"><b>${esc(g.nombre)}${g.mesas?'<span class="vivo">jugando</span>':''}</b><span class="note">${g.miembros} ${g.miembros===1?'miembro':'miembros'} · ${esc(eqTxt(eqDeG(g)))}</span></span></button>`;
 function renderGrupos(){
-  const b=$('#gruposBox');if(!b)return;b.hidden=!cuenta;if(!cuenta)return;
+  // Jugar: tus grupos, a mano
+  const mini=$('#gruposBox');
+  if(mini){mini.hidden=!cuenta;if(cuenta){const gs=grupos||[];
+    mini.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="font-size:18px">Tus grupos</h2><button class="small" data-ir="grupos">${gs.length?'Ver todos':'Buscar o crear'}</button></div>${gs.slice(0,4).map(tarjetaG).join('')}`;
+    mini.querySelectorAll('[data-g]').forEach(x=>x.onclick=()=>abrirGrupo(+x.dataset.g));mini.querySelector('[data-ir]').onclick=()=>{tab='grupos';vista();cargarGrupos();buscarGrupos();scrollTo(0,0)}}}
+  // Grupos: los tuyos, crear y unirse con código
+  const b=$('#misGruposBox');if(!b)return;
+  if(!cuenta){b.innerHTML=`<h2 style="font-size:18px">Tus grupos</h2><p class="note" style="margin:6px 0 12px">Entrá a tu cuenta para armar o sumarte a un grupo.</p><button class="b-main" data-ir="jugar">Entrar o crear cuenta</button>`;
+    b.querySelector('[data-ir]').onclick=()=>{tab='jugar';vista();scrollTo(0,0)};return}
   if(creandoGrupo){
-    b.innerHTML=`<h2 style="font-size:18px;margin-bottom:10px">Nuevo grupo</h2><label class="campo">Nombre del grupo<input id="gNom" maxlength="30" placeholder="Ej: Los del jueves" value="${esc(gNuevo.nombre)}"></label>
-      <div style="font-size:15px;margin:4px 0 8px">¿Cuánto vale una ficha en este grupo?</div>${eqEditor(gNuevo,'gn')}
-      <p class="note" style="margin:8px 0 0">Después lo pueden cambiar los admins del grupo.</p>
+    b.innerHTML=`<h2 style="font-size:18px;margin-bottom:10px">Nuevo grupo</h2><label class="campo">Nombre<input id="gNom" maxlength="30" placeholder="Ej: Los del jueves" value="${esc(gNuevo.nombre)}"></label>
+      <div class="seg" role="group" style="grid-template-columns:1fr 1fr;margin-bottom:12px"><button type="button" data-pub="1" class="${gNuevo.publico?'on':''}">Público</button><button type="button" data-pub="0" class="${gNuevo.publico?'':'on'}">Privado</button></div>
+      <p class="note" style="margin:-4px 0 12px">${gNuevo.publico?'Aparece en el buscador y cualquiera se puede sumar.':'No aparece en el buscador: se entra solo con el link.'}</p>
+      <div style="font-size:15px;margin:4px 0 8px">¿Cuánto vale una ficha?</div>${eqEditor(gNuevo,'gn')}
       <div class="row" style="margin-top:12px"><button class="b-acc" id="bGCrear">Crear grupo</button><button id="bGCanc">Cancelar</button></div><div class="err" id="eG"></div>`;
     $('#gNom').oninput=e=>gNuevo.nombre=e.target.value;bindEq(b,gNuevo,'gn',renderGrupos);
+    b.querySelectorAll('[data-pub]').forEach(x=>x.onclick=()=>{gNuevo.publico=x.dataset.pub==='1';renderGrupos()});
     $('#bGCanc').onclick=()=>{creandoGrupo=false;renderGrupos()};
     $('#bGCrear').onclick=()=>{if(gNuevo.nombre.trim().length<2){$('#eG').textContent='Ponele un nombre al grupo.';return}$('#bGCrear').disabled=true;
-      socket.emit('crearGrupo',{sesion,...gNuevo},r=>{if(r.error){$('#eG').textContent=r.error;$('#bGCrear').disabled=false;return}creandoGrupo=false;gNuevo={nombre:'',eqF:1,eqV:1,unidad:'pesos'};cargarGrupos();abrirGrupo(r.id)})};
+      socket.emit('crearGrupo',{sesion,...gNuevo},r=>{if(r.error){$('#eG').textContent=r.error;$('#bGCrear').disabled=false;return}creandoGrupo=false;gNuevo={nombre:'',eqF:1,eqV:1,unidad:'pesos',publico:true};cargarGrupos();abrirGrupo(r.id)})};
     return}
   const gs=grupos||[];
   b.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="font-size:18px">Tus grupos</h2><button class="small b-main" id="bGNuevo">+ Crear grupo</button></div>
-    ${grupos===null?'<p class="note">Cargando…</p>':gs.length?gs.map(g=>`<button class="gcard" data-g="${Number(g.id)}"><span class="gic">${esc(g.nombre.trim().charAt(0).toUpperCase())}</span><span style="flex:1"><b>${esc(g.nombre)}${g.mesas?'<span class="vivo">jugando</span>':''}</b><span class="note">${g.miembros} ${g.miembros===1?'miembro':'miembros'} · ${esc(eqTxt(eqDeG(g)))}</span></span></button>`).join('')
-      :'<p class="note" style="margin:6px 0 0">Armá un grupo con tus amigos: tiene su ranking, su historial y su valor de ficha. Pasás un link y se suman.</p>'}
-    <form id="fUnirG" class="row" style="margin-top:12px;flex-wrap:nowrap"><input id="gCod" maxlength="6" placeholder="Código de grupo" autocapitalize="characters" autocomplete="off" style="flex:1;text-transform:uppercase"><button class="small">Unirme</button></form><div class="err" id="eG"></div>`;
+    ${grupos===null?'<p class="note">Cargando…</p>':gs.length?gs.map(tarjetaG).join(''):'<p class="note" style="margin:6px 0 0">Todavía no estás en ningún grupo. Creá uno o buscá uno al lado.</p>'}
+    <form id="fUnirG" class="row" style="margin-top:14px;flex-wrap:nowrap"><input id="gCod" maxlength="6" placeholder="¿Te pasaron un código?" autocapitalize="characters" autocomplete="off" style="flex:1"><button class="small">Unirme</button></form><div class="err" id="eG"></div>`;
   $('#bGNuevo').onclick=()=>{creandoGrupo=true;renderGrupos()};
   b.querySelectorAll('[data-g]').forEach(x=>x.onclick=()=>abrirGrupo(+x.dataset.g));
   $('#fUnirG').onsubmit=e=>{e.preventDefault();const c=$('#gCod').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<4){$('#eG').textContent='Escribí el código que te pasaron.';return}verInvitacion(c)};
+}
+/* buscador de grupos públicos (como los clubes): los que tienen más gente, arriba */
+function buscarGrupos(){socket.emit('buscarGrupos',{sesion,q:busq.q},r=>{busq.res=r.grupos||[];renderBuscar()});renderBuscar()}
+function renderBuscar(){
+  const b=$('#buscarBox');if(!b)return;
+  if(!b.querySelector('#bQ')){b.innerHTML=`<h2 style="font-size:18px;margin-bottom:10px">Buscar grupos</h2><div class="busca"><input id="bQ" maxlength="30" placeholder="Nombre del grupo" autocomplete="off"></div><div id="bRes" style="margin-top:6px"></div><div class="err" id="eB"></div>`;
+    $('#bQ').value=busq.q;$('#bQ').oninput=e=>{busq.q=e.target.value;clearTimeout(busq.t);busq.t=setTimeout(buscarGrupos,300)}}
+  const r=busq.res;
+  $('#bRes').innerHTML=r===null?'<p class="note">Buscando…</p>':r.length?r.map(g=>`<div class="gres"><span class="gic">${esc(g.nombre.trim().charAt(0).toUpperCase())}</span><span style="flex:1"><b>${esc(g.nombre)}</b>${g.mesas?'<span class="vivo">jugando</span>':''}<span class="note" style="display:block">${g.miembros} ${g.miembros===1?'miembro':'miembros'} · ${esc(eqTxt(eqDeG(g)))}</span></span>
+    ${g.soyMiembro?`<button class="small" data-g="${Number(g.id)}">Abrir</button>`:`<button class="small b-main" data-unir="${Number(g.id)}">Unirme</button>`}</div>`).join(''):`<p class="note">${busq.q?'No hay grupos públicos con ese nombre.':'Todavía no hay grupos públicos.'}</p>`;
+  b.querySelectorAll('[data-g]').forEach(x=>x.onclick=()=>abrirGrupo(+x.dataset.g));
+  b.querySelectorAll('[data-unir]').forEach(x=>x.onclick=()=>{if(!cuenta){$('#eB').textContent='Entrá a tu cuenta para sumarte.';return}x.disabled=true;
+    socket.emit('unirsePublico',{sesion,id:+x.dataset.unir},r=>{if(r.error){$('#eB').textContent=r.error;x.disabled=false;return}cargarGrupos();abrirGrupo(r.id)})});
 }
 /* invitación: ?g=CODIGO */
 function verInvitacion(cod){
@@ -677,26 +770,28 @@ function renderGrupo(){
   const g=G.grupo,eq=eqDeG(g),admin=G.rol==='admin',link=location.origin+location.pathname+'?g='+g.codigo;
   const txt=`Sumate a nuestro grupo de póker "${g.nombre}": ${link}`;
   const fecha=t=>new Date(t).toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'});
-  v.innerHTML=`<div class="hdr">${volver}<div style="flex:1"><h1 style="font-size:24px">${esc(g.nombre)}</h1><span class="eqPill">${esc(eqTxt(eq))}</span></div></div>
-  <div class="stack">
+  v.innerHTML=`<div class="hdr">${volver}<div style="flex:1"><h1 style="font-size:24px">${esc(g.nombre)}<span class="badge${g.publico?' pub':''}">${g.publico?'Público':'Privado'}</span></h1><span class="eqPill">${esc(eqTxt(eq))}</span></div></div>
+  <div class="gcols"><div>
     <button class="big-cta" id="bGMesa"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></span><span style="flex:1"><span style="display:block;font:700 19px Sora,sans-serif">Crear mesa del grupo</span><span style="font-size:13px;opacity:.9">Solo se sientan los del grupo</span></span></button>
     ${G.mesas.length?`<section class="box"><h2 style="font-size:17px">Jugándose ahora</h2>${G.mesas.map(m=>`<div class="row" style="padding:8px 0;flex-wrap:nowrap"><span style="flex:1"><b>Mesa ${esc(m.sala)}</b><span class="note" style="display:block">${m.jugadores.length?esc(m.jugadores.join(', ')):'Todavía no se sentó nadie'}</span></span><button class="small b-main" data-sala="${esc(m.sala)}">Entrar</button></div>`).join('')}</section>`:''}
-    <section class="box"><h2 style="font-size:17px">Invitar al grupo</h2><p class="note" style="margin:2px 0 10px">Pasales este link. Entran, crean su cuenta y quedan adentro.</p>
+    <section class="box"><h2 style="font-size:17px">Invitar al grupo</h2><div style="height:8px"></div>
       <div class="row"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Pasar por WhatsApp</a><button class="small" id="bGCopy">Copiar link</button>${admin?'<button class="small b-ghost" id="bGCod">Cambiar link</button>':''}</div>
       <p class="note" style="margin:8px 0 0">Código: <b class="num">${esc(g.codigo)}</b></p></section>
-    <section class="box"><h2 style="font-size:17px">Ranking del grupo</h2><p class="note" style="margin:2px 0 4px">Sumando las noches cerradas del grupo, en ${esc(eq.v?eq.u:'fichas')}.</p>
-      ${G.ranking.length?`<ul class="rank">${G.ranking.map((u,i)=>`<li><span class="puesto">${i+1}</span><button class="who" data-perfil="${esc(u.usuario)}">${av(u.foto,u.nombre,34)}<span style="text-align:left;font-weight:600">${esc(u.nombre)}<span class="sub">${u.noches} ${u.noches===1?'noche':'noches'} · ganó ${u.ganadas}</span></span></button><span class="tot num ${clase(u.total)}">${eq.v?signoU(u.total,eq):'—'}</span></li>`).join('')}</ul>`:'<p class="note">Todavía no se cerró ninguna mesa del grupo.</p>'}</section>
-    ${G.noches.length?`<section class="box"><h2 style="font-size:17px">Últimas noches</h2>${G.noches.map(n=>{const e=eqDe(n.eqF?n:{});const top=(n.filas||[]).slice().sort((a,b)=>(b.netoF??b.neto)-(a.netoF??a.neto))[0];const pend=n.pagos.filter(x=>!x.pagado).length;
-      return`<div class="noche"><div class="row" style="flex-wrap:nowrap"><div style="flex:1"><div style="font-weight:600;text-transform:capitalize">${esc(fecha(n.fecha))}</div><div class="note">Mesa ${esc(n.codigo)}${top?` · ganó ${esc(top.nombre)} ${e.v?signoU(top.neto,e):''}`:''}</div></div><span class="note">${n.pagos.length?(pend?`${pend} sin pagar`:'✓ todo pago'):''}</span></div></div>`}).join('')}</section>`:''}
     <section class="box"><h2 style="font-size:17px">Miembros (${G.miembros.length})</h2><div class="err" id="eGrp"></div>
       ${G.miembros.map(m=>{const yo=cuenta&&m.usuario===cuenta.usuario;return`<div class="row" style="padding:8px 0;border-bottom:1px solid #222931;flex-wrap:nowrap">${av(m.foto,m.nombre,34)}<span style="flex:1;font-weight:600">${esc(m.nombre)}${yo?' <span class="note">(vos)</span>':''}${m.rol==='admin'?' <span class="lid">Admin</span>':''}</span>
         ${admin&&!yo?`<button class="small" data-rol="${Number(m.id)}" data-r="${m.rol==='admin'?'miembro':'admin'}">${m.rol==='admin'?'Quitar admin':'Hacer admin'}</button><button class="small b-fold" data-sacar="${Number(m.id)}">${confirmG==='s'+m.id?'¿Seguro?':'Sacar'}</button>`:''}</div>`}).join('')}</section>
-    ${admin?`<section class="box sec" id="gEdit"><h2 style="font-size:17px">Ajustes del grupo</h2><label class="campo">Nombre<input id="geNom" maxlength="30" value="${esc(G.edit?G.edit.nombre:g.nombre)}"></label>
-      <div style="font-size:15px">Valor de la ficha</div>${eqEditor(G.edit||(G.edit={nombre:g.nombre,eqF:g.eqF,eqV:g.eqV,unidad:g.unidad}),'ge')}
-      <p class="note" style="margin:0">Si cambiás la unidad, el ranking del grupo arranca de nuevo en la unidad nueva (las noches viejas quedan en el historial).</p>
+  </div><div>
+    <section class="box"><h2 style="font-size:17px">Ranking${eq.v?` <span class="note" style="font:500 14px Inter,sans-serif">en ${esc(eq.u)}</span>`:''}</h2>
+      ${G.ranking.length?`<ul class="rank">${G.ranking.map((u,i)=>`<li><span class="puesto">${i+1}</span><button class="who" data-perfil="${esc(u.usuario)}">${av(u.foto,u.nombre,34)}<span style="text-align:left;font-weight:600">${esc(u.nombre)}<span class="sub">${u.noches} ${u.noches===1?'noche':'noches'} · ganó ${u.ganadas}</span></span></button><span class="tot num ${clase(u.total)}">${eq.v?signoU(u.total,eq):'—'}</span></li>`).join('')}</ul>`:'<p class="note">Todavía no se cerró ninguna mesa del grupo.</p>'}</section>
+    ${G.noches.length?`<section class="box"><h2 style="font-size:17px">Últimas noches</h2>${G.noches.map(n=>{const e=eqDe(n.eqF?n:{});const top=(n.filas||[]).slice().sort((a,b)=>(b.netoF??b.neto)-(a.netoF??a.neto))[0];const pend=n.pagos.filter(x=>!x.pagado).length;
+      return`<div class="noche"><div class="row" style="flex-wrap:nowrap"><div style="flex:1"><div style="font-weight:600;text-transform:capitalize">${esc(fecha(n.fecha))}</div><div class="note">Mesa ${esc(n.codigo)}${top?` · ganó ${esc(top.nombre)} ${e.v?signoU(top.neto,e):''}`:''}</div></div><span class="note">${n.pagos.length?(pend?`${pend} sin pagar`:'✓ todo pago'):''}</span></div></div>`}).join('')}</section>`:''}
+    ${admin?`<section class="box sec" id="gEdit"><h2 style="font-size:17px">Ajustes del grupo</h2><div class="seg" role="group" style="grid-template-columns:1fr 1fr"><button type="button" data-gpub="1" class="${(G.edit?G.edit.publico:g.publico)?'on':''}">Público</button><button type="button" data-gpub="0" class="${(G.edit?G.edit.publico:g.publico)?'':'on'}">Privado</button></div>
+      <label class="campo">Nombre<input id="geNom" maxlength="30" value="${esc(G.edit?G.edit.nombre:g.nombre)}"></label>
+      <div style="font-size:15px">Valor de la ficha</div>${eqEditor(G.edit||(G.edit={nombre:g.nombre,eqF:g.eqF,eqV:g.eqV,unidad:g.unidad,publico:g.publico}),'ge')}
+      <p class="note" style="margin:0">Si cambiás la unidad, el ranking arranca de nuevo.</p>
       <button class="b-main" id="bGGuardar">Guardar cambios</button></section>`:''}
     <button class="b-fold" id="bGSalir" style="margin-bottom:24px">${confirmG==='salir'?'Tocá de nuevo para salir del grupo':'Salir del grupo'}</button>
-  </div>`;
+  </div></div>`;
   $('#bGVolver').onclick=cerrarGrupo;
   $('#bGMesa').onclick=()=>{const r=g.reglas?{...REGLAS_DEF,...g.reglas}:{...REGLAS_DEF};cfgBase=g.reglas?'siempre':'siempre';
     cfgEdit={...r,eqF:g.eqF,eqV:g.eqV,unidad:g.unidad,grupoId:g.id,grupoNombre:g.nombre,grupoReglas:g.reglas||null};enReglas=true;vista();renderReglas();scrollTo(0,0)};
@@ -707,7 +802,8 @@ function renderGrupo(){
   v.querySelectorAll('[data-rol]').forEach(b=>b.onclick=()=>grupoCmd('rol',{uid:+b.dataset.rol,rol:b.dataset.r}));
   v.querySelectorAll('[data-sacar]').forEach(b=>b.onclick=()=>{const k='s'+b.dataset.sacar;if(confirmG!==k){confirmG=k;renderGrupo();return}grupoCmd('sacar',{uid:+b.dataset.sacar})});
   if(admin){const ed=G.edit,box=$('#gEdit');bindEq(box,ed,'ge',renderGrupo);$('#geNom').oninput=e=>ed.nombre=e.target.value;
-    $('#bGGuardar').onclick=()=>grupoCmd('editar',{nombre:ed.nombre,eqF:ed.eqF,eqV:ed.eqV,unidad:ed.unidad})}
+    box.querySelectorAll('[data-gpub]').forEach(x=>x.onclick=()=>{ed.publico=x.dataset.gpub==='1';renderGrupo()});
+    $('#bGGuardar').onclick=()=>grupoCmd('editar',{nombre:ed.nombre,eqF:ed.eqF,eqV:ed.eqV,unidad:ed.unidad,publico:!!ed.publico})}
   $('#bGSalir').onclick=()=>{if(confirmG!=='salir'){confirmG='salir';renderGrupo();return}grupoCmd('salir')};
 }
 
@@ -720,20 +816,19 @@ function cargarOnline(){
 }
 function renderOnline(){
   const ob=$('#onlineBox'),lb=$('#lobbyBox'),rb=$('#rankOnBox');if(!ob)return;
-  const rc=CONFIG.recarga||{hasta:10000,menosDe:2000};
-  if(!cuenta)ob.innerHTML=`<h2 style="font-size:18px">Jugá online con cualquiera</h2><p class="note" style="margin:4px 0 12px">Mesas abiertas con fichas de juego: no valen plata y no se pueden comprar. Necesitás una cuenta.</p><button class="b-main" id="bOnCta">Entrar o crear cuenta</button>`;
-  else{const s=saldoInfo;ob.innerHTML=`<div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="note">Tus fichas de juego</div><div class="saldo num">${s?fmt(s.fichas):'…'}</div></div>
-    <div style="text-align:right"><div class="note">Rating</div><div class="num" style="font:800 24px Sora,sans-serif">${s&&s.rating!=null?fmt(s.rating):'…'}</div></div></div>
-    <p class="note" style="margin:6px 0 10px">No valen plata y no se compran. Si te quedan menos de ${fmt(rc.menosDe)}, recargás gratis hasta ${fmt(rc.hasta)} (una vez cada 12 horas).</p>
-    <button class="small" id="bRecarga" ${s&&s.fichas<rc.menosDe?'':'disabled'}>Recargar fichas gratis</button><div class="err" id="eOn"></div>`}
-  const bo=$('#bOnCta');if(bo)bo.onclick=()=>{tab='jugar';vista();$('#cuentaBox').scrollIntoView({behavior:'smooth'})};
-  const br=$('#bRecarga');if(br)br.onclick=()=>socket.emit('recargar',{sesion},r=>{if(r.error){$('#eOn').textContent=r.error;return}saldoInfo={...saldoInfo,fichas:r.fichas};renderOnline()});
+  if(!cuenta)ob.innerHTML=`<h2 style="font-size:18px">Jugá online con cualquiera</h2><p class="note" style="margin:4px 0 12px">Con fichas de juego, que no valen plata.</p><button class="b-main" id="bOnCta">Entrar o crear cuenta</button>`;
+  else{const s=saldoInfo;ob.innerHTML=`<div class="row" style="justify-content:space-between;align-items:flex-end">
+      <div><div class="note">Tus fichas</div><div class="saldo num">${s?fmt(s.fichas):'…'}</div></div>
+      <div style="text-align:right"><div class="note">Rating</div><div class="num" style="font:800 26px Sora,sans-serif">${s&&s.rating!=null?fmt(s.rating):'…'}</div></div></div>
+    <button class="small" style="margin-top:12px;width:100%" disabled>Más fichas mirando un anuncio · muy pronto</button>`}
+  const bo=$('#bOnCta');if(bo)bo.onclick=()=>{tab='jugar';vista();scrollTo(0,0)};
   const f=saldoInfo?saldoInfo.fichas:0;
-  lb.innerHTML=`<h2 style="font-size:18px">Mesas abiertas</h2><p class="note" style="margin:2px 0 4px">Te sentás con hasta 100 ciegas grandes de tu saldo. 30 segundos por jugada.</p>
-    ${(lobby||[]).map(n=>`<div class="nivel"><span class="cb num">${fmt(n.sb)}/${fmt(n.bb)}</span><span style="flex:1"><b>${esc(n.nombre)}</b><span class="note" style="display:block">${n.jugando?`${n.jugando} jugando`:'Nadie todavía'} · desde ${fmt(n.minimo)}</span></span><button class="small b-main" data-nivel="${esc(n.id)}" ${cuenta&&f>=n.minimo?'':'disabled'}>Jugar</button></div>`).join('')||'<p class="note">Cargando…</p>'}<div class="err" id="eLob"></div>`;
+  lb.innerHTML=`<h2 style="font-size:18px">Elegí la mesa</h2><div class="lobby">${(lobby||[]).map(n=>{const ok=cuenta&&f>=n.minimo;
+    return`<div class="stake${ok?'':' no'}"><b class="num">${fmt(n.sb)}/${fmt(n.bb)}</b><span class="note">${n.jugando?`${n.jugando} jugando`:'Libre'}</span><span class="note">Entrás con ${fmt(Math.min(n.maximo,Math.max(f,0))||n.maximo)}</span>
+      <button class="small b-main" data-nivel="${esc(n.id)}" ${ok?'':'disabled'}>${!cuenta||ok?'Jugar':`Necesitás ${fmt(n.minimo)}`}</button></div>`}).join('')||'<p class="note">Cargando…</p>'}</div><div class="err" id="eLob"></div>`;
   lb.querySelectorAll('[data-nivel]').forEach(b=>b.onclick=()=>{b.disabled=true;socket.emit('jugarAbierta',{sesion,nivel:b.dataset.nivel},r=>{if(r.error){$('#eLob').textContent=r.error;b.disabled=false;return}autoSentar=true;irSala(r.sala)})});
-  rb.innerHTML=`<h2 style="font-size:18px">Ranking online</h2><p class="note" style="margin:2px 0 4px">El rating sube o baja según las ciegas grandes que ganás o perdés en cada mano.</p>
-    ${rankOn===null?'<p class="note">Cargando…</p>':rankOn.length?`<ul class="rank">${rankOn.map((u,i)=>`<li><span class="puesto">${i+1}</span><span class="who" style="display:flex;align-items:center">${av(u.foto,u.nombre,34)}<span style="text-align:left;font-weight:600">${esc(u.nombre)}<span class="sub">${fmt(u.manos)} manos</span></span></span><span class="tot num">${fmt(u.rating)}</span></li>`).join('')}</ul>`:'<p class="note">Todavía nadie jugó una mano abierta. ¡Estrenalo vos!</p>'}`;
+  rb.innerHTML=`<h2 style="font-size:18px">Ranking online</h2>
+    ${rankOn===null?'<p class="note">Cargando…</p>':rankOn.length?`<ul class="rank">${rankOn.map((u,i)=>`<li><span class="puesto">${i+1}</span><span class="who" style="display:flex;align-items:center">${av(u.foto,u.nombre,34)}<span style="text-align:left;font-weight:600">${esc(u.nombre)}<span class="sub">${fmt(u.manos)} manos</span></span></span><span class="tot num">${fmt(u.rating)}</span></li>`).join('')}</ul>`:'<p class="note">Todavía nadie jugó online.</p>'}`;
 }
 
 /* ---------- últimas manos de la mesa ---------- */
@@ -781,7 +876,7 @@ function render(){
   const s=S;
   if(!s){renderDock();renderSeatPanel();return}
   const abierta=!!s.cfg.abierta;
-  $('#tTitle').textContent=abierta?`Mesa abierta · ${s.cfg.nivelNombre||''}`:s.cfg.grupoId?`${s.cfg.grupoNombre||'Grupo'} · mesa ${sala}`:'Mesa '+sala;
+  $('#tTitle').textContent=abierta?`Mesa abierta · ${fmt(s.cfg.sb)}/${fmt(s.cfg.bb)}`:s.cfg.grupoId?`${s.cfg.grupoNombre||'Grupo'} · mesa ${sala}`:'Mesa '+sala;
   $('#tEq').hidden=false;$('#tEq').textContent=abierta?'Fichas de juego · no valen nada':eqTxt(mesaEq());
   $('#bInvitar').hidden=abierta;
   $('#tSub').textContent=(s.mano?`Mano ${s.mano} · `:'')+`ciegas ${fmt(s.sb)}/${fmt(s.bb)}`+(s.prox?` → ${fmt(s.prox.sb)}/${fmt(s.prox.bb)}`:'');

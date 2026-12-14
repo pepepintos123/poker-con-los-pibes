@@ -83,7 +83,12 @@ async function init() {
       alter table usuarios add column if not exists rating int not null default 1000;
       alter table usuarios add column if not exists manos int not null default 0;
       alter table usuarios add column if not exists email text;
-      alter table usuarios add column if not exists google_sub text unique;`);
+      alter table usuarios add column if not exists google_sub text unique;
+      -- grupos públicos (aparecen en el buscador) o privados (solo con invitación)
+      alter table grupos add column if not exists publico boolean not null default false;
+      -- online: se arranca con 20.000 fichas de juego
+      alter table usuarios alter column fichas set default 20000;
+      update usuarios set fichas = 20000 where manos = 0 and fichas = 10000;`);
     console.log('Base de datos: Postgres');
   } else {
     try { mem = { ...mem, ...JSON.parse(fs.readFileSync(ARCHIVO, 'utf8')) }; } catch (e) { /* vacío */ }
@@ -105,7 +110,7 @@ function pinOk(pin, guardado) {
 
 /* ---------- usuarios ---------- */
 const fila = r => r && { id: r.id, usuario: r.usuario, nombre: r.nombre, pin_hash: r.pin_hash, avatar_v: r.avatar_v || 0,
-  fichas: Number(r.fichas ?? 10000), recarga: r.recarga ? new Date(r.recarga).getTime() : 0, rating: r.rating ?? 1000, manos: r.manos || 0, google: !!r.google_sub };
+  fichas: Number(r.fichas ?? 20000), recarga: r.recarga ? new Date(r.recarga).getTime() : 0, rating: r.rating ?? 1000, manos: r.manos || 0, google: !!r.google_sub };
 async function crearUsuario(usuario, nombre, pin) {
   const h = hashPin(pin);
   if (pool) {
@@ -231,18 +236,18 @@ async function ranking() {
 /* ---------- grupos ---------- */
 const LETRAS_G = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const codigoGrupo = () => { let c = ''; for (let i = 0; i < 6; i++) c += LETRAS_G[crypto.randomInt(LETRAS_G.length)]; return c; };
-const filaG = g => g && { id: g.id, nombre: g.nombre, codigo: g.codigo, creador: g.creador, eqF: Number(g.eqf ?? g.eqF), eqV: Number(g.eqv ?? g.eqV), unidad: g.unidad, reglas: g.reglas || null };
-async function crearGrupo(nombre, uid, eq) {
+const filaG = g => g && { id: g.id, nombre: g.nombre, codigo: g.codigo, creador: g.creador, eqF: Number(g.eqf ?? g.eqF), eqV: Number(g.eqv ?? g.eqV), unidad: g.unidad, reglas: g.reglas || null, publico: !!g.publico };
+async function crearGrupo(nombre, uid, eq, publico = false) {
   for (let i = 0; i < 5; i++) {
     const codigo = codigoGrupo();
     if (pool) {
-      const r = await pool.query('insert into grupos (nombre, codigo, creador, eqf, eqv, unidad) values ($1,$2,$3,$4,$5,$6) on conflict (codigo) do nothing returning *', [nombre, codigo, uid, eq.f, eq.v, eq.u]);
+      const r = await pool.query('insert into grupos (nombre, codigo, creador, eqf, eqv, unidad, publico) values ($1,$2,$3,$4,$5,$6,$7) on conflict (codigo) do nothing returning *', [nombre, codigo, uid, eq.f, eq.v, eq.u, !!publico]);
       if (!r.rows[0]) continue;
       await pool.query("insert into grupo_miembros (grupo_id, usuario_id, rol) values ($1,$2,'admin')", [r.rows[0].id, uid]);
       return filaG(r.rows[0]);
     }
     if (mem.grupos.some(g => g.codigo === codigo)) continue;
-    const g = { id: mem.sigG++, nombre, codigo, creador: uid, eqF: eq.f, eqV: eq.v, unidad: eq.u, reglas: null, creado: Date.now() };
+    const g = { id: mem.sigG++, nombre, codigo, creador: uid, eqF: eq.f, eqV: eq.v, unidad: eq.u, reglas: null, publico: !!publico, creado: Date.now() };
     mem.grupos.push(g); mem.miembros.push({ grupo_id: g.id, usuario_id: uid, rol: 'admin', unido: Date.now() }); persistir(); return filaG(g);
   }
   throw new Error('sin código');
@@ -283,10 +288,19 @@ async function editarGrupo(gid, c) { // c: {nombre?, eq?, reglas?, codigo?}
     if (c.eq) await pool.query('update grupos set eqf=$2, eqv=$3, unidad=$4 where id=$1', [gid, c.eq.f, c.eq.v, c.eq.u]);
     if (c.reglas) await pool.query('update grupos set reglas=$2 where id=$1', [gid, c.reglas]);
     if (c.codigo) await pool.query('update grupos set codigo=$2 where id=$1', [gid, c.codigo]);
+    if (c.publico !== undefined && c.publico !== null) await pool.query('update grupos set publico=$2 where id=$1', [gid, !!c.publico]);
     return;
   }
   const g = mem.grupos.find(x => x.id === gid); if (!g) return;
-  if (c.nombre) g.nombre = c.nombre; if (c.eq) { g.eqF = c.eq.f; g.eqV = c.eq.v; g.unidad = c.eq.u; } if (c.reglas) g.reglas = c.reglas; if (c.codigo) g.codigo = c.codigo; persistir();
+  if (c.nombre) g.nombre = c.nombre; if (c.eq) { g.eqF = c.eq.f; g.eqV = c.eq.v; g.unidad = c.eq.u; } if (c.reglas) g.reglas = c.reglas; if (c.codigo) g.codigo = c.codigo; if (c.publico !== undefined && c.publico !== null) g.publico = !!c.publico; persistir();
+}
+// buscador de grupos públicos: los que tienen más gente, primero
+async function buscarGrupos(q, n = 40) {
+  const t = String(q || '').trim().toLowerCase().replace(/[%_\\]/g, '');
+  if (pool) return (await pool.query(`select g.*, (select count(*)::int from grupo_miembros m where m.grupo_id=g.id) as miembros
+    from grupos g where g.publico and ($1 = '' or lower(g.nombre) like '%' || $1 || '%') order by miembros desc, g.creado desc limit $2`, [t, n])).rows.map(g => ({ ...filaG(g), miembros: g.miembros }));
+  return mem.grupos.filter(g => g.publico && (!t || g.nombre.toLowerCase().includes(t)))
+    .map(g => ({ ...filaG(g), miembros: mem.miembros.filter(m => m.grupo_id === g.id).length })).sort((a, b) => b.miembros - a.miembros).slice(0, n);
 }
 async function borrarGrupo(gid) {
   if (pool) { await pool.query('delete from grupos where id=$1', [gid]); return; }
@@ -318,7 +332,7 @@ async function moverFichas(uid, delta) {
   delta = Math.round(delta);
   if (pool) { const r = await pool.query('update usuarios set fichas=fichas+$2 where id=$1 and fichas+$2 >= 0 returning fichas', [uid, delta]); return r.rows[0] ? Number(r.rows[0].fichas) : null; }
   const u = mem.usuarios.find(x => x.id === uid); if (!u) return null;
-  const f = (u.fichas ?? 10000) + delta; if (f < 0) return null; u.fichas = f; persistir(); return f;
+  const f = (u.fichas ?? 20000) + delta; if (f < 0) return null; u.fichas = f; persistir(); return f;
 }
 // recarga gratis: si te quedan menos de 2.000, cada 12 horas volvés a 10.000
 const RECARGA = { hasta: 10000, menosDe: 2000, cadaMs: 12 * 3600 * 1000 };
@@ -329,12 +343,12 @@ async function recargar(uid) {
     return r.rows[0] ? Number(r.rows[0].fichas) : null;
   }
   const u = mem.usuarios.find(x => x.id === uid); if (!u) return null;
-  if ((u.fichas ?? 10000) >= RECARGA.menosDe || (u.recarga && Date.now() - u.recarga < RECARGA.cadaMs)) return null;
+  if ((u.fichas ?? 20000) >= RECARGA.menosDe || (u.recarga && Date.now() - u.recarga < RECARGA.cadaMs)) return null;
   u.fichas = RECARGA.hasta; u.recarga = Date.now(); persistir(); return u.fichas;
 }
 async function saldo(uid) {
   if (pool) { const r = (await pool.query('select fichas, recarga from usuarios where id=$1', [uid])).rows[0]; return r ? { fichas: Number(r.fichas), recarga: r.recarga ? new Date(r.recarga).getTime() : 0 } : null; }
-  const u = mem.usuarios.find(x => x.id === uid); return u ? { fichas: u.fichas ?? 10000, recarga: u.recarga || 0 } : null;
+  const u = mem.usuarios.find(x => x.id === uid); return u ? { fichas: u.fichas ?? 20000, recarga: u.recarga || 0 } : null;
 }
 async function sumarRating(uid, delta) {
   if (pool) { await pool.query('update usuarios set rating=greatest(100, rating+$2), manos=manos+1 where id=$1', [uid, Math.round(delta)]); return; }
@@ -343,7 +357,7 @@ async function sumarRating(uid, delta) {
 async function rankingAbierto(n = 50) {
   if (pool) return (await pool.query('select id, usuario, nombre, avatar_v, rating, manos, fichas from usuarios where manos > 0 order by rating desc, manos desc limit $1', [n])).rows.map(r => ({ ...r, fichas: Number(r.fichas) }));
   return mem.usuarios.filter(u => u.manos).sort((a, b) => (b.rating ?? 1000) - (a.rating ?? 1000)).slice(0, n)
-    .map(u => ({ id: u.id, usuario: u.usuario, nombre: u.nombre, avatar_v: u.avatar && u.avatar_v || 0, rating: u.rating ?? 1000, manos: u.manos, fichas: u.fichas ?? 10000 }));
+    .map(u => ({ id: u.id, usuario: u.usuario, nombre: u.nombre, avatar_v: u.avatar && u.avatar_v || 0, rating: u.rating ?? 1000, manos: u.manos, fichas: u.fichas ?? 20000 }));
 }
 
 /* ---------- login con Google (solo si está configurado) ---------- */
@@ -383,4 +397,4 @@ async function actualizarCierre(id, datos) {
   const c = mem.cierres.find(x => x.id === id); if (c) { c.datos = datos; persistir(); }
 }
 
-module.exports = { esPesos, crearGrupo, grupoPor, misGrupos, miembros, rolEn, unirseGrupo, salirGrupo, setRol, editarGrupo, borrarGrupo, rankingGrupo, nochesGrupo, moverFichas, recargar, saldo, RECARGA, sumarRating, rankingAbierto, usuarioGoogle, existeGoogle, setNombre, setEmail, setFoto, fotoDe, actualizarCierre, historial, ranking, guardarCierre, init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };
+module.exports = { esPesos, crearGrupo, buscarGrupos, grupoPor, misGrupos, miembros, rolEn, unirseGrupo, salirGrupo, setRol, editarGrupo, borrarGrupo, rankingGrupo, nochesGrupo, moverFichas, recargar, saldo, RECARGA, sumarRating, rankingAbierto, usuarioGoogle, existeGoogle, setNombre, setEmail, setFoto, fotoDe, actualizarCierre, historial, ranking, guardarCierre, init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };

@@ -56,12 +56,10 @@ function limpiarReglas(r = {}) {
 const SALA_VIEJA = 1000 * 60 * 60 * 18; // se borran salas sin uso por 18 horas
 const ABIERTA_VIEJA = 1000 * 60 * 20;     // las mesas abiertas vacías, a los 20 minutos
 // mesas abiertas: fichas de juego sin valor, por nivel de ciegas
-const NIVELES = [
-  { id: 'chicas', nombre: 'Principiantes', sb: 5, bb: 10 },
-  { id: 'medias', nombre: 'Intermedias', sb: 25, bb: 50 },
-  { id: 'grandes', nombre: 'Avanzadas', sb: 100, bb: 200 },
-  { id: 'altas', nombre: 'Para valientes', sb: 500, bb: 1000 },
-];
+const NIVELES = [ // se elige solo por el valor de la ciega
+  { id: 'chicas', sb: 5, bb: 10 }, { id: 'n10', sb: 10, bb: 20 }, { id: 'medias', sb: 25, bb: 50 }, { id: 'n50', sb: 50, bb: 100 },
+  { id: 'grandes', sb: 100, bb: 200 }, { id: 'n250', sb: 250, bb: 500 }, { id: 'altas', sb: 500, bb: 1000 }, { id: 'n1000', sb: 1000, bb: 2000 },
+].map(n => ({ ...n, nombre: `${n.sb.toLocaleString('es-AR')}/${n.bb.toLocaleString('es-AR')}` }));
 const GOOGLE_ID = process.env.GOOGLE_CLIENT_ID || '';
 // tu usuario: puede resetear PINs (se ignoran mayúsculas y espacios; se pueden poner varios separados por coma)
 const ADMINS = String(process.env.ADMIN_USUARIO || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
@@ -549,7 +547,7 @@ const nivelDe = id => NIVELES.find(n => n.id === id);
 const mesasDeGrupo = gid => Object.values(salas).filter(sa => sa.info.cfg.grupoId === gid && sa.info.fase !== 'cerrada').map(sa => ({ sala: sa.code, jugadores: sa.info.jugadores }));
 async function datosGrupo(g, user) {
   const [ms, rk, ns] = await Promise.all([db.miembros(g.id), db.rankingGrupo(g.id, g.unidad), db.nochesGrupo(g.id, 15)]);
-  return { grupo: { id: g.id, nombre: g.nombre, codigo: g.codigo, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, reglas: g.reglas },
+  return { grupo: { id: g.id, nombre: g.nombre, codigo: g.codigo, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, reglas: g.reglas, publico: g.publico },
     rol: ms.find(m => m.id === user.id)?.rol || null,
     miembros: ms.map(m => ({ id: m.id, usuario: m.usuario, nombre: m.nombre, rol: m.rol, foto: fotoUrl(m) })),
     ranking: rk.map(u => ({ usuario: u.usuario, nombre: u.nombre, noches: u.noches, total: u.total, ganadas: u.ganadas, foto: fotoUrl(u) })),
@@ -649,12 +647,12 @@ io.on('connection', so => {
   });
   /* grupos */
   so.on('grupos', async (d, cb) => { cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ grupos: [] });
-    try { cb({ grupos: (await db.misGrupos(user.id)).map(g => ({ id: g.id, nombre: g.nombre, rol: g.rol, miembros: g.miembros, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, mesas: mesasDeGrupo(g.id).length })) }); }
+    try { cb({ grupos: (await db.misGrupos(user.id)).map(g => ({ id: g.id, nombre: g.nombre, rol: g.rol, miembros: g.miembros, publico: g.publico, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, mesas: mesasDeGrupo(g.id).length })) }); }
     catch (e) { cb({ error: 'No se pudieron cargar los grupos.' }); } });
   so.on('crearGrupo', async (d, cb) => {
     cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta para crear un grupo.' });
     const nombre = limpio(d && d.nombre, 30); if (nombre.length < 2) return cb({ error: 'Ponele un nombre al grupo.' });
-    try { const g = await db.crearGrupo(nombre, user.id, eqLimpia(d)); cb({ id: g.id }); } catch (e) { cb({ error: 'No se pudo crear el grupo. Probá de nuevo.' }); }
+    try { const g = await db.crearGrupo(nombre, user.id, eqLimpia(d), !!(d && d.publico)); cb({ id: g.id }); } catch (e) { cb({ error: 'No se pudo crear el grupo. Probá de nuevo.' }); }
   });
   so.on('grupo', async (d, cb) => {
     cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta.' });
@@ -665,6 +663,17 @@ io.on('connection', so => {
     cb = ack(cb); try { const g = await db.grupoPor('codigo', codigo(d && d.codigo)); if (!g) return cb({ error: 'Esa invitación no existe o ya cambió. Pedí el link de nuevo.' });
       const { user } = await ident(d); cb({ nombre: g.nombre, miembros: (await db.miembros(g.id)).length, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, id: g.id, soyMiembro: !!(user && await db.rolEn(g.id, user.id)) }); }
     catch (e) { cb({ error: 'No se pudo abrir la invitación.' }); } });
+  so.on('buscarGrupos', async (d, cb) => {
+    cb = ack(cb); try {
+      const { user } = await ident(d), mios = user ? new Set((await db.misGrupos(user.id)).map(g => g.id)) : new Set();
+      cb({ grupos: (await db.buscarGrupos(limpio(d && d.q, 30))).map(g => ({ id: g.id, nombre: g.nombre, miembros: g.miembros, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, soyMiembro: mios.has(g.id), mesas: mesasDeGrupo(g.id).length })) });
+    } catch (e) { console.error('buscarGrupos', e.message); cb({ error: 'No se pudo buscar.' }); }
+  });
+  so.on('unirsePublico', async (d, cb) => {
+    cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta para sumarte a un grupo.' });
+    try { const g = await db.grupoPor('id', Number(d && d.id)); if (!g || !g.publico) return cb({ error: 'Ese grupo es privado: se entra solo con invitación.' }); await db.unirseGrupo(g.id, user.id); cb({ id: g.id }); }
+    catch (e) { cb({ error: 'No se pudo sumar al grupo.' }); }
+  });
   so.on('unirseGrupo', async (d, cb) => {
     cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta (o creá una) para sumarte al grupo.' });
     try { const g = await db.grupoPor('codigo', codigo(d && d.codigo)); if (!g) return cb({ error: 'Esa invitación no existe o ya cambió.' }); await db.unirseGrupo(g.id, user.id); cb({ id: g.id }); }
@@ -685,7 +694,7 @@ io.on('connection', so => {
       const uid = Number(d.uid);
       if (d.cmd === 'rol' && uid !== user.id && await db.rolEn(g.id, uid)) await db.setRol(g.id, uid, d.rol === 'admin' ? 'admin' : 'miembro');
       else if (d.cmd === 'sacar' && uid !== user.id) await db.salirGrupo(g.id, uid);
-      else if (d.cmd === 'editar') { const nombre = limpio(d.nombre, 30); await db.editarGrupo(g.id, { nombre: nombre.length >= 2 ? nombre : null, eq: d.eqF !== undefined ? eqLimpia(d) : null }); }
+      else if (d.cmd === 'editar') { const nombre = limpio(d.nombre, 30); await db.editarGrupo(g.id, { nombre: nombre.length >= 2 ? nombre : null, eq: d.eqF !== undefined ? eqLimpia(d) : null, publico: typeof d.publico === 'boolean' ? d.publico : null }); }
       else if (d.cmd === 'codigo') { for (let i = 0; i < 5; i++) { let c = ''; for (let k = 0; k < 6; k++) c += LETRAS[crypto.randomInt(LETRAS.length)]; if (!(await db.grupoPor('codigo', c))) { await db.editarGrupo(g.id, { codigo: c }); break; } } }
       cb(await datosGrupo(await db.grupoPor('id', g.id), user));
     } catch (e) { console.error('grupoAdmin', e.message); cb({ error: 'No se pudo hacer el cambio.' }); }
@@ -708,7 +717,7 @@ io.on('connection', so => {
   so.on('saldo', async (d, cb) => { cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta.' });
     const sal = await db.saldo(user.id); cb({ ...sal, rating: user.rating ?? 1000, manos: user.manos || 0 }); });
   so.on('recargar', async (d, cb) => { cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta.' });
-    const f = await db.recargar(user.id); cb(f === null ? { error: `La recarga gratis es cuando te quedan menos de ${fmt(db.RECARGA.menosDe)} fichas, una vez cada 12 horas.` } : { fichas: f }); });
+    cb({ error: 'Muy pronto vas a poder conseguir más fichas mirando un anuncio.' }); }); // la recarga gratis queda apagada
   so.on('lobby', (d, cb) => {
     ack(cb)({ niveles: NIVELES.map(n => {
       const ms = Object.values(salas).filter(sa => sa.info.cfg.abierta === n.id && sa.info.fase !== 'cerrada');
