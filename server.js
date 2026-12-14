@@ -731,9 +731,19 @@ io.on('connection', so => {
   so.on('google', async (d, cb) => {
     cb = ack(cb); if (!GOOGLE_ID) return cb({ error: 'El login con Google no está configurado.' });
     try {
-      const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(String(d && d.credential || '')));
-      const t = await r.json();
-      if (!r.ok || t.aud !== GOOGLE_ID || !t.sub || String(t.email_verified) !== 'true' || Number(t.exp) * 1000 < Date.now()) return cb({ error: 'No se pudo verificar tu cuenta de Google.' });
+      let t;
+      if (d && d.access_token) { // botón propio: Google nos da un permiso; verificamos que sea para esta página y pedimos los datos
+        const tok = encodeURIComponent(String(d.access_token));
+        const ri = await fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + tok), info = await ri.json();
+        if (!ri.ok || (info.aud !== GOOGLE_ID && info.azp !== GOOGLE_ID) || !(Number(info.expires_in) > 0)) return cb({ error: 'No se pudo verificar tu cuenta de Google.' });
+        const ru = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: 'Bearer ' + String(d.access_token) } });
+        t = await ru.json();
+        if (!ru.ok || !t.sub || t.sub !== info.sub || String(t.email_verified) !== 'true') return cb({ error: 'No se pudo verificar tu cuenta de Google.' });
+      } else {
+        const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(String(d && d.credential || '')));
+        t = await r.json();
+        if (!r.ok || t.aud !== GOOGLE_ID || !t.sub || String(t.email_verified) !== 'true' || Number(t.exp) * 1000 < Date.now()) return cb({ error: 'No se pudo verificar tu cuenta de Google.' });
+      }
       // cuenta nueva: solo desde "Crear cuenta", con lo de mayor de 18 tildado
       if (!(d && d.mayor) && !(await db.existeGoogle(t.sub))) return cb({ error: 'No tenés cuenta todavía. Andá a "Crear cuenta", tildá que sos mayor de 18 y tocá de nuevo "Continuar con Google".' });
       const nuevo = !(await db.existeGoogle(t.sub));
