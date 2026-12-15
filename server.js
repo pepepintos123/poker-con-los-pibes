@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const { Server } = require('socket.io');
 
 const PORT = process.env.PORT || 3000;
+const CORRIDA_MS = 15000; // si el que da las cartas no toca, salen solas
 const PAUSA = 9000; // tiempo para ver las cartas antes de la próxima mano
 
 /* ---------- reglas de la mesa (se eligen al crearla) ---------- */
@@ -160,7 +161,7 @@ function crearSala(code, guardado, reglas, extra) {
   let ultimo = (guardado && guardado.ultimo) || Date.now();
   const sockets = {};                                                     // pid -> Set
   const ausentes = {};                                                    // pid -> timer (no se guarda)
-  let tNext = null, tEmit = null, tTurno = null, turnoKey = '';
+  let tNext = null, tEmit = null, tTurno = null, turnoKey = '', tCorrida = null;
   const esLider = pid => pid === s.lider || s.colideres.includes(pid);
   const nivelCiegas = n => ({ sb: s.cfg.sb * 2 ** n, bb: s.cfg.bb * 2 ** n });
   const avisar = (pid, texto) => { for (const so of sockets[pid] || []) so.emit('aviso', texto); };
@@ -198,7 +199,7 @@ function crearSala(code, guardado, reglas, extra) {
     const sbI = heads ? s.boton : nextIdx(s.boton, en), bbI = nextIdx(sbI, en);
     post(s.asientos[sbI], s.sb, 'Ciega chica'); post(s.asientos[bbI], s.bb, 'Ciega grande');
     s.max = Math.max(s.asientos[sbI].apuesta, s.asientos[bbI].apuesta); s.minR = s.bb;
-    s.calle = 'preflop'; s.comunidad = []; s.fase = 'apuestas'; s.resultado = null; s.turno = null;
+    s.calle = 'preflop'; s.comunidad = []; s.fase = 'apuestas'; s.corrida = null; s.resultado = null; s.turno = null;
     log(`Mano #${s.mano} · ciegas ${fmt(s.sb)}/${fmt(s.bb)}`);
     s.paso++; advance(bbI); return true;
   }
@@ -211,13 +212,39 @@ function crearSala(code, guardado, reglas, extra) {
     s.asientos.forEach(a => { a.apuesta = 0; a.actuo = false; if (a.estado === 'activo') a.ult = ''; });
     s.max = 0; s.minR = s.bb; s.turno = null;
     if (s.calle === 'river') return showdown();
+    // all-in: ya nadie puede apostar. Se dan vuelta las cartas y uno de los que siguen da el flop, el turn y el river
+    if (en.length >= 2 && act.length <= 1) {
+      en.forEach(a => { a.ver = Q.cartas[a.id]; });
+      const n = s.asientos.length, orden = []; for (let k = 1; k <= n; k++) orden.push(s.asientos[(s.boton + k) % n]);
+      let q = null; for (const a of orden) if (en.includes(a) && (!q || a.fichas + a.total > q.fichas + q.total)) q = a; // más fichas; si empatan, el más cerca de la ciega chica
+      s.corrida = { quien: q.id, hasta: Date.now() + CORRIDA_MS };
+      log(`All-in. ${nom(q.id)} da las cartas`);
+      return armarCorrida();
+    }
+    darCalle();
+    advance(s.boton);
+  }
+  function darCalle() {
     Q.mazo.pop(); // quemar
     if (s.calle === 'preflop') { s.comunidad = [Q.mazo.pop(), Q.mazo.pop(), Q.mazo.pop()]; s.calle = 'flop'; }
     else { s.comunidad = [...s.comunidad, Q.mazo.pop()]; s.calle = s.calle === 'flop' ? 'turn' : 'river'; }
-    advance(s.boton);
+  }
+  function armarCorrida() {
+    clearTimeout(tCorrida); tCorrida = null;
+    if (!s.corrida || s.fase !== 'apuestas') return;
+    tCorrida = setTimeout(() => darCarta(null), Math.max(500, s.corrida.hasta - Date.now()));
+  }
+  function darCarta(pid) { // pid null = se acabó el tiempo
+    if (!s.corrida || s.fase !== 'apuestas') return;
+    if (pid !== null && pid !== s.corrida.quien && !esLider(pid)) return;
+    darCalle();
+    log(`${pid === null ? 'Salen solas' : nom(pid) + ' da'}: ${s.calle === 'flop' ? 'el flop' : 'el ' + s.calle}`);
+    if (s.calle === 'river') { s.corrida = null; clearTimeout(tCorrida); tCorrida = null; showdown(); }
+    else { s.corrida.hasta = Date.now() + CORRIDA_MS; armarCorrida(); }
+    tick();
   }
   function fin() {
-    s.fase = 'fin'; s.turno = null; s.finAt = Date.now();
+    s.fase = 'fin'; s.turno = null; s.finAt = Date.now(); s.corrida = null; clearTimeout(tCorrida); tCorrida = null;
     // historial: las últimas manos, con lo que puso y ganó cada uno (las cartas solo si se mostraron)
     const jug = s.asientos.filter(a => a.estado !== 'afuera').map(a => ({ id: a.id, nombre: nom(a.id), ver: a.ver || null, puso: a.total || 0, gano: a.gano || 0, fold: a.estado === 'fold' }));
     s.manos = [...(s.manos || []), { mano: s.mano, sb: s.sb, bb: s.bb, board: [...s.comunidad], jug, res: (s.resultado || []).map(r => ({ id: r.id, nombre: nom(r.id), monto: r.monto, mano: r.mano })) }].slice(-15);
@@ -376,6 +403,7 @@ function crearSala(code, guardado, reglas, extra) {
   if (guardado && s.cfg.abierta) for (const p of Object.values(players)) if (p.sentado) {
     ausentes[p.pid] = setTimeout(() => { if (!online(p.pid) && p.sentado) { p.sentado = false; if (s.turno === p.pid) aplicar(p.pid, 'fold', 0, 'tiempo'); tick(); } }, 90000);
   }
+  if (s.corrida) armarCorrida(); // después de reiniciar el servidor
   return {
     code,
     get ultimo() { return ultimo; },
@@ -433,6 +461,7 @@ function crearSala(code, guardado, reglas, extra) {
       p.sentado = true; tick();
     },
     parar(pid) { pararReloj(pid); },
+    darCarta(pid) { darCarta(pid); },
     actualizarFoto(uid, url) { let hay = false; for (const p of Object.values(players)) if (p.usuarioId === uid) { p.foto = url; hay = true; } if (hay) { s.v++; emitir(); guardar(); } },
     // el que paga, el que cobra o el líder marcan un pago como hecho (o lo desmarcan)
     pagado(pid, idx) {
@@ -774,6 +803,7 @@ io.on('connection', so => {
   so.on('accion', d => { const sa = sala(); if (sa && d) sa.accion(so.data.pid, d); });
   so.on('recompra', () => { const sa = sala(); if (sa) sa.recompra(so.data.pid); });
   so.on('parar', () => { const sa = sala(); if (sa) sa.parar(so.data.pid); });
+  so.on('darCarta', () => { const sa = sala(); if (sa) sa.darCarta(so.data.pid); });
   so.on('pagado', d => { const sa = sala(); if (sa && d) sa.pagado(so.data.pid, d.idx); });
   so.on('lider', d => { const sa = sala(); if (sa && d) sa.lider(so.data.pid, d); });
   so.on('disconnect', () => { const sa = sala(); if (sa) sa.salir(so); });
