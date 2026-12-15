@@ -219,6 +219,7 @@ function crearSala(code, guardado, reglas, extra) {
       let q = null; for (const a of orden) if (en.includes(a) && (!q || a.fichas + a.total > q.fichas + q.total)) q = a; // más fichas; si empatan, el más cerca de la ciega chica
       s.corrida = { quien: q.id, hasta: Date.now() + CORRIDA_MS };
       log(`All-in. ${nom(q.id)} da las cartas`);
+      prepCalle();
       return armarCorrida();
     }
     darCalle();
@@ -229,19 +230,39 @@ function crearSala(code, guardado, reglas, extra) {
     if (s.calle === 'preflop') { s.comunidad = [Q.mazo.pop(), Q.mazo.pop(), Q.mazo.pop()]; s.calle = 'flop'; }
     else { s.comunidad = [...s.comunidad, Q.mazo.pop()]; s.calle = s.calle === 'flop' ? 'turn' : 'river'; }
   }
+  // la próxima calle queda boca abajo en la mesa: el que da la va orejeando carta por carta
+  function prepCalle() {
+    Q.mazo.pop(); // quemar
+    const n = s.calle === 'preflop' ? 3 : 1;
+    s.corrida.prox = Array.from({ length: n }, () => Q.mazo.pop());
+    s.corrida.vistas = Array(n).fill(false);
+  }
   function armarCorrida() {
     clearTimeout(tCorrida); tCorrida = null;
     if (!s.corrida || s.fase !== 'apuestas') return;
     tCorrida = setTimeout(() => darCarta(null), Math.max(500, s.corrida.hasta - Date.now()));
   }
-  function darCarta(pid) { // pid null = se acabó el tiempo
-    if (!s.corrida || s.fase !== 'apuestas') return;
-    if (pid !== null && pid !== s.corrida.quien && !esLider(pid)) return;
-    darCalle();
-    log(`${pid === null ? 'Salen solas' : nom(pid) + ' da'}: ${s.calle === 'flop' ? 'el flop' : 'el ' + s.calle}`);
-    if (s.calle === 'river') { s.corrida = null; clearTimeout(tCorrida); tCorrida = null; showdown(); }
-    else { s.corrida.hasta = Date.now() + CORRIDA_MS; armarCorrida(); }
+  // pid null = se acabó el tiempo; i undefined = todas las de esta calle
+  function revelar(pid, i) {
+    const c = s.corrida; if (!c || s.fase !== 'apuestas' || !c.prox) return;
+    if (pid !== null && pid !== c.quien && !esLider(pid)) return;
+    if (i === undefined || i === null) c.vistas = c.vistas.map(() => true);
+    else { i = Number(i); if (!(i >= 0 && i < c.vistas.length) || c.vistas[i]) return; c.vistas[i] = true; }
+    if (c.vistas.every(Boolean)) {
+      s.comunidad = [...s.comunidad, ...c.prox];
+      s.calle = s.calle === 'preflop' ? 'flop' : s.calle === 'flop' ? 'turn' : 'river';
+      log(`${pid === null ? 'Salen solas' : nom(pid) + ' da'}: ${s.calle === 'flop' ? 'el flop' : 'el ' + s.calle}`);
+      if (s.calle === 'river') { s.corrida = null; clearTimeout(tCorrida); tCorrida = null; showdown(); }
+      else { prepCalle(); c.hasta = Date.now() + CORRIDA_MS; armarCorrida(); }
+    } else { c.hasta = Date.now() + CORRIDA_MS; armarCorrida(); }
     tick();
+  }
+  const darCarta = pid => revelar(pid);
+  // lo que va levantando el que orejea se ve en vivo en los demás teléfonos (no se guarda)
+  function orejaMov(pid, d) {
+    const c = s.corrida; if (!c || s.fase !== 'apuestas' || !d || pid !== c.quien) return;
+    const m = { mano: s.mano, i: Number(d.i) || 0, x: Math.max(0, Math.min(160, Number(d.x) || 0)) };
+    for (const [q, set] of Object.entries(sockets)) if (q !== pid) for (const so of set) so.emit('oreja', m);
   }
   function fin() {
     s.fase = 'fin'; s.turno = null; s.finAt = Date.now(); s.corrida = null; clearTimeout(tCorrida); tCorrida = null;
@@ -403,7 +424,7 @@ function crearSala(code, guardado, reglas, extra) {
   if (guardado && s.cfg.abierta) for (const p of Object.values(players)) if (p.sentado) {
     ausentes[p.pid] = setTimeout(() => { if (!online(p.pid) && p.sentado) { p.sentado = false; if (s.turno === p.pid) aplicar(p.pid, 'fold', 0, 'tiempo'); tick(); } }, 90000);
   }
-  if (s.corrida) armarCorrida(); // después de reiniciar el servidor
+  if (s.corrida) { if (!s.corrida.prox) prepCalle(); armarCorrida(); } // después de reiniciar el servidor
   return {
     code,
     get ultimo() { return ultimo; },
@@ -462,6 +483,8 @@ function crearSala(code, guardado, reglas, extra) {
     },
     parar(pid) { pararReloj(pid); },
     darCarta(pid) { darCarta(pid); },
+    revelar(pid, i) { revelar(pid, i); },
+    orejaMov(pid, d) { orejaMov(pid, d); },
     actualizarFoto(uid, url) { let hay = false; for (const p of Object.values(players)) if (p.usuarioId === uid) { p.foto = url; hay = true; } if (hay) { s.v++; emitir(); guardar(); } },
     // el que paga, el que cobra o el líder marcan un pago como hecho (o lo desmarcan)
     pagado(pid, idx) {
@@ -804,6 +827,8 @@ io.on('connection', so => {
   so.on('recompra', () => { const sa = sala(); if (sa) sa.recompra(so.data.pid); });
   so.on('parar', () => { const sa = sala(); if (sa) sa.parar(so.data.pid); });
   so.on('darCarta', () => { const sa = sala(); if (sa) sa.darCarta(so.data.pid); });
+  so.on('revelar', d => { const sa = sala(); if (sa && d) sa.revelar(so.data.pid, d.i); });
+  so.on('orejaMov', d => { const sa = sala(); if (sa) sa.orejaMov(so.data.pid, d); });
   so.on('pagado', d => { const sa = sala(); if (sa && d) sa.pagado(so.data.pid, d.idx); });
   so.on('lider', d => { const sa = sala(); if (sa && d) sa.lider(so.data.pid, d); });
   so.on('disconnect', () => { const sa = sala(); if (sa) sa.salir(so); });
