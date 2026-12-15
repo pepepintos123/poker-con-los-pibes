@@ -34,11 +34,14 @@ input{font:16px Figtree,sans-serif;min-height:44px;border-radius:10px;border:1px
 .lid{font-size:11px;font-weight:500;background:none;color:var(--mut);border:1px solid var(--line2);border-radius:4px;padding:0 4px;margin-left:4px;vertical-align:1px}
 [hidden]{display:none!important}
 .app{max-width:560px;margin:0 auto;padding:16px 16px 110px}
+.ic3{flex:none;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35));vertical-align:middle}
+.ihd{display:flex;align-items:center;gap:10px}.ihd h2{margin:0}
+.vacio3{text-align:center;padding:8px 0 4px}.vacio3 img{display:block;margin:0 auto 8px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div id="conn" style="display:none;position:sticky;top:0;z-index:50;background:var(--acc);color:var(--accInk);text-align:center;padding:8px;font-weight:600">Reconectando con la mesa…</div>
+<div id="conn" style="display:none;position:sticky;top:0;z-index:50;background:var(--acc);color:var(--accInk);text-align:center;padding:8px;font-weight:600"><img src="/i/reconectando.webp" width="22" height="22" alt="" style="vertical-align:-6px;margin-right:6px">Reconectando con la mesa…</div>
 
 <!-- ================= INICIO ================= -->
 <style>
@@ -73,13 +76,13 @@ input{font:16px Figtree,sans-serif;min-height:44px;border-radius:10px;border:1px
 <main id="inicio" class="app" hidden>
   <header class="top">
     <div class="logo"><span class="chipLogo"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 6 4 9 4 13.5A4 4 0 0 0 10.5 16L9 21h6l-1.5-5A4 4 0 0 0 20 13.5C20 9 15 6 12 2z" fill="#1c1307"/></svg></span>Póker con los pibes</div>
-    <div class="row" style="gap:10px;flex-wrap:nowrap"><a href="aprender.html" class="aprLink">Aprender</a><button id="bYo" aria-label="Mi cuenta" style="width:42px;height:42px;padding:0;border-radius:50%;border:0;background:var(--s3)"></button></div>
+    <div class="row" style="gap:10px;flex-wrap:nowrap"><a href="aprender.html" class="aprLink"><img src="/i/aprender.webp" width="26" height="26" alt="" style="vertical-align:-8px;margin-right:4px">Aprender</a><button id="bYo" aria-label="Mi cuenta" style="width:42px;height:42px;padding:0;border-radius:50%;border:0;background:var(--s3)"></button></div>
   </header>
   <div id="tabJugar" class="stack">
     <div class="box" id="invitBox" hidden></div>
     <div class="box" id="cuentaBox"><p class="note">Cargando tu cuenta…</p></div>
     <button class="big-cta" id="bCrear"><span><b>Crear mesa</b><small>Elegís las reglas y pasás el link</small></span><span class="fichas" aria-hidden="true"><i></i><i></i><i></i></span></button>
-    <form class="box" id="fEntrar"><label for="cod" style="display:block;font:600 16px Figtree,sans-serif;margin-bottom:10px">Entrar con código</label>
+    <form class="box" id="fEntrar"><label for="cod" style="display:flex;align-items:center;gap:10px;font:600 16px Figtree,sans-serif;margin-bottom:10px"><img class="ic3" src="/i/entrar.webp" width="40" height="40" alt="">Entrar con código</label>
       <div class="row" style="flex-wrap:nowrap"><input id="cod" class="cod" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters"><button class="b-main" style="height:58px;padding:0 20px;font:600 16px Figtree,sans-serif">Entrar</button></div>
       <div class="err" id="err"></div></form>
     <div class="box" id="gruposBox" hidden></div>
@@ -161,7 +164,7 @@ input{font:16px Figtree,sans-serif;min-height:44px;border-radius:10px;border:1px
 <style>
 /* ---- detalles nuevos ---- */
 #grupoView .gcols,#grupoView .gcols>div{display:flex;flex-direction:column;gap:14px}
-.aprLink{color:var(--mut);font-size:14px;font-weight:600;text-decoration:none;padding:8px 4px}
+.aprLink{color:var(--mut);font-size:14px;font-weight:600;text-decoration:none;padding:8px 4px;display:inline-flex;align-items:center;white-space:nowrap}
 .navLogo,.navApr,.soloPc{display:none}
 .lobby{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
 .stake{background:var(--s2);border:1px solid var(--line2);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:2px}
@@ -359,7 +362,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 4px;b
   <section class="you" id="youSec"><div class="mine" id="mine"></div><div id="youInfo" style="flex:1"></div></section>
   <div class="panels">
     <div class="box" id="seatPanel"><h2>Tu lugar</h2><p class="note">Conectando con la mesa…</p></div>
-    <div class="box" id="hostPanel" hidden><h2>Sos el líder</h2><div id="hostBody"></div></div>
+    <div class="box" id="hostPanel" hidden><div class="ihd" style="margin-bottom:8px"><img class="ic3" src="/i/lider.webp" width="36" height="36" alt=""><h2>Sos el líder</h2></div><div id="hostBody"></div></div>
     <div class="box" id="cuentasPanel"><h2>Cuentas</h2>
       <table><thead><tr><th>Jugador</th><th class="r">Cajas</th><th class="r">Fichas</th><th class="r">Neto</th></tr></thead><tbody id="cuentas"></tbody></table>
       <div id="prevPagos"></div></div>
@@ -371,6 +374,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 4px;b
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
+const ic=(n,z=40,st='')=>`<img class="ic3" src="/i/${n}.webp" width="${z}" height="${z}" alt="" loading="lazy" decoding="async"${st?` style="${st}"`:''}>`;
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -599,7 +603,7 @@ function cargarRanking(){socket.emit('ranking',{},r=>{rankData=r.ranking||[];ren
 function rankLista(lista){return`<ul class="rank">${lista.map((u,i)=>`<li><span class="puesto">${i+1}</span><button class="who" data-perfil="${esc(u.usuario)}">${av(u.foto,u.nombre,34)}<span style="text-align:left;font-weight:600">${esc(u.nombre)}<span class="sub">${u.noches} ${u.noches===1?'noche':'noches'} · ganó ${u.ganadas}</span></span></button><span class="tot num ${clase(u.total)}">${signo(u.total)}</span></li>`).join('')}</ul>`}
 function renderJugarPc(){
   const o=$('#jOnline'),r=$('#jRank');if(!o||!r)return;
-  o.innerHTML=`<h2 style="font-size:18px">Online</h2><p class="note" style="margin:4px 0 12px">${cuenta&&saldoInfo?`Tenés ${fmt(saldoInfo.fichas)} fichas de juego.`:'Mesas abiertas con fichas de juego.'}</p><button class="b-main" style="width:100%" data-ir="online">Jugar online</button>`;
+  o.innerHTML=`<div class="ihd">${ic('online')}<h2 style="font-size:18px">Online</h2></div><p class="note" style="margin:4px 0 12px">${cuenta&&saldoInfo?`Tenés ${fmt(saldoInfo.fichas)} fichas de juego.`:'Mesas abiertas con fichas de juego.'}</p><button class="b-main" style="width:100%" data-ir="online">Jugar online</button>`;
   o.querySelector('[data-ir]').onclick=()=>{tab='online';vista();cargarOnline();scrollTo(0,0)};
   const top=(rankData||[]).slice(0,6);
   r.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="font-size:18px">Ranking</h2><button class="small b-ghost" style="border:0" data-ir="ranking">Ver todo</button></div>
@@ -608,9 +612,9 @@ function renderJugarPc(){
   r.querySelectorAll('[data-perfil]').forEach(x=>x.onclick=()=>abrirPerfil(x.dataset.perfil));
 }
 function renderRanking(){renderJugarPc();
-  const vacio='<p class="note">Todavía no hay noches cerradas. Cuando el líder cierre una mesa, acá aparece quién va ganando.</p>';
+  const vacio=`<div class="vacio3">${ic('sin-noches',96)}<p class="note" style="margin:0">Todavía no hay noches cerradas. Cuando el líder cierre una mesa, acá aparece quién va ganando.</p></div>`;
   if(!rankData)return;
-  $('#rankBox').innerHTML=`<h2>Ranking general <span class="note" style="font:500 14px Figtree,sans-serif">en pesos</span></h2>${rankData.length?rankLista(rankData):vacio}`;
+  $('#rankBox').innerHTML=`<div class="ihd">${ic('ranking')}<h2>Ranking general <span class="note" style="font:500 14px Figtree,sans-serif">en pesos</span></h2></div>${rankData.length?rankLista(rankData):vacio}`;
   $$('[data-perfil]').forEach(x=>x.onclick=()=>abrirPerfil(x.dataset.perfil));
 }
 
@@ -755,7 +759,7 @@ function renderGrupos(){
   // Jugar: tus grupos, a mano
   const mini=$('#gruposBox');
   if(mini){mini.hidden=!cuenta;if(cuenta){const gs=grupos||[];
-    mini.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="font-size:18px">Tus grupos</h2><button class="small" data-ir="grupos">${gs.length?'Ver todos':'Buscar o crear'}</button></div>${gs.length?gs.slice(0,4).map(tarjetaG).join(''):'<p class="note" style="margin:6px 0 0">Todavía no estás en ningún grupo.</p>'}`;
+    mini.innerHTML=`<div class="row" style="justify-content:space-between"><div class="ihd">${ic('grupos')}<h2 style="font-size:18px">Tus grupos</h2></div><button class="small" data-ir="grupos">${gs.length?'Ver todos':'Buscar o crear'}</button></div>${gs.length?gs.slice(0,4).map(tarjetaG).join(''):'<p class="note" style="margin:6px 0 0">Todavía no estás en ningún grupo.</p>'}`;
     mini.querySelectorAll('[data-g]').forEach(x=>x.onclick=()=>abrirGrupo(+x.dataset.g));mini.querySelector('[data-ir]').onclick=()=>{tab='grupos';vista();cargarGrupos();buscarGrupos();scrollTo(0,0)}}}
   // Grupos: los tuyos, crear y unirse con código
   const b=$('#misGruposBox');if(!b)return;
@@ -763,7 +767,7 @@ function renderGrupos(){
     b.querySelector('[data-ir]').onclick=()=>{tab='jugar';vista();scrollTo(0,0)};return}
   if(creandoGrupo){
     b.innerHTML=`<h2 style="font-size:18px;margin-bottom:10px">Nuevo grupo</h2><label class="campo">Nombre<input id="gNom" maxlength="30" placeholder="Ej: Los del jueves" value="${esc(gNuevo.nombre)}"></label>
-      <div class="seg" role="group" style="grid-template-columns:1fr 1fr;margin-bottom:12px"><button type="button" data-pub="1" class="${gNuevo.publico?'on':''}">Público</button><button type="button" data-pub="0" class="${gNuevo.publico?'':'on'}">Privado</button></div>
+      <div class="seg" role="group" style="grid-template-columns:1fr 1fr;margin-bottom:12px"><button type="button" data-pub="1" class="${gNuevo.publico?'on':''}">${ic('publico',26)}Público</button><button type="button" data-pub="0" class="${gNuevo.publico?'':'on'}">${ic('privado',26)}Privado</button></div>
       <p class="note" style="margin:-4px 0 12px">${gNuevo.publico?'Aparece en el buscador y cualquiera se puede sumar.':'No aparece en el buscador: se entra solo con el link.'}</p>
       <div style="font-size:15px;margin:4px 0 8px">¿Cuánto vale una ficha?</div>${eqEditor(gNuevo,'gn')}
       <div class="row" style="margin-top:12px"><button class="b-acc" id="bGCrear">Crear grupo</button><button id="bGCanc">Cancelar</button></div><div class="err" id="eG"></div>`;
@@ -774,8 +778,8 @@ function renderGrupos(){
       socket.emit('crearGrupo',{sesion,...gNuevo},r=>{if(r.error){$('#eG').textContent=r.error;$('#bGCrear').disabled=false;return}creandoGrupo=false;gNuevo={nombre:'',eqF:1,eqV:1,unidad:'pesos',publico:true};cargarGrupos();abrirGrupo(r.id)})};
     return}
   const gs=grupos||[];
-  b.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="font-size:18px">Tus grupos</h2><button class="small b-main" id="bGNuevo">+ Crear grupo</button></div>
-    ${grupos===null?'<p class="note">Cargando…</p>':gs.length?gs.map(tarjetaG).join(''):'<p class="note" style="margin:6px 0 0">Todavía no estás en ningún grupo. Creá uno o buscá uno al lado.</p>'}
+  b.innerHTML=`<div class="row" style="justify-content:space-between"><div class="ihd">${ic('grupos')}<h2 style="font-size:18px">Tus grupos</h2></div><button class="small b-main" id="bGNuevo">+ Crear grupo</button></div>
+    ${grupos===null?'<p class="note">Cargando…</p>':gs.length?gs.map(tarjetaG).join(''):`<div class="vacio3">${ic('sin-grupos',88)}<p class="note" style="margin:0">Todavía no estás en ningún grupo. Creá uno o buscá uno al lado.</p></div>`}
     <form id="fUnirG" class="row" style="margin-top:14px;flex-wrap:nowrap"><input id="gCod" maxlength="6" placeholder="¿Te pasaron un código?" autocapitalize="characters" autocomplete="off" style="flex:1"><button class="small">Unirme</button></form><div class="err" id="eG"></div>`;
   $('#bGNuevo').onclick=()=>{creandoGrupo=true;renderGrupos()};
   b.querySelectorAll('[data-g]').forEach(x=>x.onclick=()=>abrirGrupo(+x.dataset.g));
@@ -828,7 +832,7 @@ function renderGrupo(){
   <div class="gcols"><div>
     <button class="big-cta" id="bGMesa"><span><b>Crear mesa del grupo</b><small>Solo se sientan los del grupo</small></span><span class="fichas" aria-hidden="true"><i></i><i></i><i></i></span></button>
     ${G.mesas.length?`<section class="box"><h2 style="font-size:17px">Jugándose ahora</h2>${G.mesas.map(m=>`<div class="row" style="padding:8px 0;flex-wrap:nowrap"><span style="flex:1"><b>Mesa ${esc(m.sala)}</b><span class="note" style="display:block">${m.jugadores.length?esc(m.jugadores.join(', ')):'Todavía no se sentó nadie'}</span></span><button class="small b-main" data-sala="${esc(m.sala)}">Entrar</button></div>`).join('')}</section>`:''}
-    <section class="box"><h2 style="font-size:17px">Invitar al grupo</h2><div style="height:8px"></div>
+    <section class="box"><div class="ihd">${ic('invitar',36)}<h2 style="font-size:17px">Invitar al grupo</h2></div><div style="height:8px"></div>
       <div class="row"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Pasar por WhatsApp</a><button class="small" id="bGCopy">Copiar link</button>${admin?'<button class="small b-ghost" id="bGCod">Cambiar link</button>':''}</div>
       <p class="note" style="margin:8px 0 0">Código: <b class="num">${esc(g.codigo)}</b></p></section>
     <section class="box"><h2 style="font-size:17px">Miembros (${G.miembros.length})</h2><div class="err" id="eGrp"></div>
@@ -840,7 +844,7 @@ function renderGrupo(){
     ${G.noches.length?`<section class="box"><h2 style="font-size:17px">Últimas noches</h2>${G.noches.map(n=>{const e=eqDe(n.eqF?n:{});const top=(n.filas||[]).slice().sort((a,b)=>(b.netoF??b.neto)-(a.netoF??a.neto))[0];const pend=n.pagos.filter(x=>!x.pagado).length;
       return`<div class="noche"><div class="row" style="flex-wrap:nowrap"><div style="flex:1"><div style="font-weight:600;text-transform:capitalize">${esc(fecha(n.fecha))}</div><div class="note">Mesa ${esc(n.codigo)}${top?` · ganó ${esc(top.nombre)} ${e.v?signoU(top.neto,e):''}`:''}</div></div><span class="note">${n.pagos.length?(pend?`${pend} sin pagar`:'✓ todo pago'):''}</span></div></div>`}).join('')}</section>`:''}
     ${admin?`<button class="small" id="bGAjustes" style="align-self:flex-start">${G.verAjustes?'Cerrar ajustes':'Ajustes del grupo'}</button>`:''}
-    ${admin&&G.verAjustes?`<section class="box sec" id="gEdit"><h2 style="font-size:17px">Ajustes del grupo</h2><div class="seg" role="group" style="grid-template-columns:1fr 1fr"><button type="button" data-gpub="1" class="${(G.edit?G.edit.publico:g.publico)?'on':''}">Público</button><button type="button" data-gpub="0" class="${(G.edit?G.edit.publico:g.publico)?'':'on'}">Privado</button></div>
+    ${admin&&G.verAjustes?`<section class="box sec" id="gEdit"><h2 style="font-size:17px">Ajustes del grupo</h2><div class="seg" role="group" style="grid-template-columns:1fr 1fr"><button type="button" data-gpub="1" class="${(G.edit?G.edit.publico:g.publico)?'on':''}">${ic('publico',26)}Público</button><button type="button" data-gpub="0" class="${(G.edit?G.edit.publico:g.publico)?'':'on'}">${ic('privado',26)}Privado</button></div>
       <label class="campo">Nombre<input id="geNom" maxlength="30" value="${esc(G.edit?G.edit.nombre:g.nombre)}"></label>
       <div style="font-size:15px">Valor de la ficha</div>${eqEditor(G.edit||(G.edit={nombre:g.nombre,eqF:g.eqF,eqV:g.eqV,unidad:g.unidad,publico:g.publico}),'ge')}
       <p class="note" style="margin:0">Si cambiás la unidad, el ranking arranca de nuevo.</p>
@@ -962,7 +966,7 @@ function render(){
       <div class="plate"><b>${esc(isMe?'Vos':nom(a.id))}${s.lider===a.id?'<span class="lid">L</span>':''}</b><span class="num">${fmt(suspenso?a.fichas-(a.gano||0):a.fichas)}</span>${s.turno===a.id&&s.turnoHasta?'<span class="timer"><i></i></span>':''}</div>
       <div class="ult">${esc(!suspenso&&s.fase==='fin'&&a.gano?'+'+fmt(a.gano):a.ult||'')}</div>${a.apuesta>0?`<div class="bet num ${P.lado}"><i></i>${fmt(a.apuesta)}</div>`:''}</div>`;
   }
-  if(!n)html=`<div class="empty">Mesa vacía. Sentate abajo y pasales el link con “Invitar”.</div>`;
+  if(!n)html=`<div class="empty"><div>${ic('jugar',64)}<br>Mesa vacía. Sentate abajo y pasales el link con “Invitar”.</div></div>`;
   $('#seats').innerHTML=html;
   const com=(s.comunidad||[]).filter(okCard);
   $('#board').innerHTML=com.map((c,i)=>card(c,animAttr(anim.board[i]??-1e9,FLIP_DUR,'flipIn'))).join('')+'<i class="slot"></i>'.repeat(Math.max(0,5-com.length));
@@ -982,7 +986,7 @@ function renderShare(){
   const eq=mesaEq(),reglas=[`Caja de ${fmt(c.caja)} fichas${eq.v?` (vale ${enU(c.caja*eq.v/eq.f,eq)})`:''}`,eqTxt(eq),`Ciegas ${fmt(c.sb)}/${fmt(c.bb)} al empezar; ${sub}`,
     `Se compra caja con ${fmt(c.umbral)} fichas o menos, de a una${c.maxCajas?`, hasta ${c.maxCajas} por jugador`:''}${c.aprobarCompras?'; el líder aprueba cada compra':''}`,
     c.entrada==='aprobacion'?'El líder acepta a cada jugador nuevo':'Se sienta cualquiera que tenga el link',`Hasta ${c.maxJug} jugadores`,c.tiempo?`${c.tiempo} segundos por jugada (se puede parar el tiempo)`:'Sin tiempo por jugada'];
-  $('#share').innerHTML=`<div class="row" style="justify-content:space-between"><div><div class="note">Código de la sala</div><div class="code">${esc(sala)}</div></div>
+  $('#share').innerHTML=`<div class="row" style="justify-content:space-between"><div class="ihd">${ic('invitar',44)}<div><div class="note">Código de la sala</div><div class="code">${esc(sala)}</div></div></div>
     <div class="row"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Pasar por WhatsApp</a><button class="small" id="bCopy">Copiar link</button></div></div>
     <details class="reglas"><summary>Reglas de esta mesa</summary><ul>${reglas.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></details>`;
   const dd=$('#share details');dd.open=!!renderShare.abierto;dd.ontoggle=()=>{renderShare.abierto=dd.open};
@@ -1030,20 +1034,20 @@ function renderDock(){
   else mine.innerHTML=a?card(null)+card(null):'';
   mine.style.opacity=has&&a.estado!=='fold'?1:.45;
   const jg=has&&a.estado!=='fold'?miJuego():-1;
-  info.innerHTML=a?`<div class="note">${esc(nom(me.pid))} · vos</div><div class="num" style="font:600 22px Figtree,sans-serif">${fmt(a.fichas)}</div>${tapadas?'<span class="orejaTip">Arrastrá desde la esquina para orejear · doble toque para darlas vuelta</span>':jg>=0?`<span class="jugada">Tenés ${NOMBRES[jg].toLowerCase()}</span>`:''}`:'';
+  info.innerHTML=a?`<div class="note">${esc(nom(me.pid))} · vos</div><div class="num" style="font:600 22px Figtree,sans-serif">${fmt(a.fichas)}</div>${tapadas?`<span class="orejaTip">${ic('orejear',22,'margin-right:4px')}Arrastrá desde la esquina para orejear · doble toque para darlas vuelta</span>`:jg>=0?`<span class="jugada">Tenés ${NOMBRES[jg].toLowerCase()}</span>`:''}`:'';
   if(!s){acts.innerHTML='<p class="status">Conectando…</p>';return}
   if(!a){acts.innerHTML='<p class="status">Sentate en la mesa para jugar: más abajo, en “Tu lugar”.</p>';return}
   if(s.corrida&&s.fase==='apuestas'){
     subiendo=false;
     const prox=s.calle==='preflop'?'el flop':s.calle==='flop'?'el turn':'el river',yo=s.corrida.quien===me.pid,puedo=yo||soyLider();
-    acts.innerHTML=`<p class="status">${yo?'<b>All-in: das vos las cartas</b>':`All-in: <b>${esc(nom(s.corrida.quien))}</b> da las cartas`}</p>`+
+    acts.innerHTML=`<p class="status">${ic(yo?'dar':'allin',30,'margin-right:6px')}${yo?'<b>All-in: das vos las cartas</b>':`All-in: <b>${esc(nom(s.corrida.quien))}</b> da las cartas`}</p>`+
       (yo?`<button class="b-acc b-big" id="bDar" style="min-height:56px;font:600 17px Figtree,sans-serif">Dar ${prox}</button>`:puedo?`<button class="small" id="bDar">Dar ${prox} por ${esc(nom(s.corrida.quien))}</button>`:'')+
       `<p class="note" style="margin:0">Si no toca, ${prox} sale solo en unos segundos.</p>`;
     if(puedo)$('#bDar').onclick=e=>{e.currentTarget.disabled=true;socket.emit('darCarta')};
     return}
   if(s.fase!=='apuestas'||s.turno!==me.pid){
     subiendo=false;
-    const t=s.fase==='apuestas'?(a.estado==='fold'?'Te fuiste al mazo. Esperá la próxima.':a.estado==='afuera'?'Entrás en la próxima mano.':`Le toca a <b>${esc(nom(s.turno))}</b>.`):s.fase==='fin'?'Mano terminada. La siguiente arranca sola.':'Esperando la primera mano.';
+    const t=s.fase==='apuestas'?(a.estado==='fold'?ic('mazo',26,'margin-right:6px')+'Te fuiste al mazo. Esperá la próxima.':a.estado==='afuera'?'Entrás en la próxima mano.':`Le toca a <b>${esc(nom(s.turno))}</b>.`):s.fase==='fin'?'Mano terminada. La siguiente arranca sola.':'Esperando la primera mano.';
     const t2=s.fase==='apuestas'&&soyLider()&&s.turno&&s.turno!==me.pid?s.asientos[sIdx(s.turno)]:null;
     acts.innerHTML=`<p class="status">${t}</p>${relojHtml(s)}${buyBlock(a)}${t2?`<button class="small" id="dForzar">${t2.apuesta>=s.max?'Pasar por '+esc(nom(t2.id)):'Mandar al mazo a '+esc(nom(t2.id))}</button>`:''}`;
     bindBuy(acts);bindParar(acts);updTimer();
@@ -1080,7 +1084,7 @@ function buyBlock(a){
   if(tope)return`<p class="aviso">Ya compraste las ${cf.maxCajas} cajas que permite esta mesa.</p>`;
   if(buyV===S.v)return`<p class="aviso">Comprando…</p>`;
   if(confirmBuy)return`<div class="aviso"><b>¿Comprás otra caja de ${fmt(S.caja)}?</b> Sería tu caja número ${(c.cajas||0)+1} y entra en la próxima mano.${cf.aprobarCompras&&!soyLider()?' El líder tiene que aprobarla.':''}<div class="row" style="margin-top:10px"><button class="b-acc" data-buy="si">Sí, comprar 1 caja</button><button data-buy="no">Cancelar</button></div></div>`;
-  return`<div class="aviso"><b>${a.fichas?`Te quedan ${fmt(a.fichas)} fichas.`:'Te quedaste sin fichas.'}</b> Ya podés comprar otra caja.<div class="row" style="margin-top:10px"><button class="b-acc" data-buy="pedir">Comprar otra caja (${fmt(S.caja)})</button></div></div>`;
+  return`<div class="aviso">${ic('caja',48,'float:left;margin:0 12px 4px 0')}<b>${a.fichas?`Te quedan ${fmt(a.fichas)} fichas.`:'Te quedaste sin fichas.'}</b> Ya podés comprar otra caja.<div class="row" style="margin-top:10px"><button class="b-acc" data-buy="pedir">Comprar otra caja (${fmt(S.caja)})</button></div></div>`;
 }
 function bindBuy(root){root.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{const v=b.dataset.buy;
   if(v==='pedir')confirmBuy=true;else if(v==='no')confirmBuy=false;else{confirmBuy=false;buyV=S.v;socket.emit('recompra')}render()})}
@@ -1131,9 +1135,9 @@ function renderCierre(){
   const top=c.filas[0],lider=soyLider(),pend=c.pagos.filter(x=>!x.pagado).length;
   $('#cierreSec').innerHTML=`<div><div class="note" style="text-transform:capitalize">${esc(fecha)}</div><h1 style="font-size:30px;margin-top:4px">Mesa cerrada</h1>
     <div class="eqTxt" style="margin-top:10px"><b>${esc(eqTxt(eq))}</b>${eq.v?`<span class="note"> · las cuentas van en ${esc(eq.u)}</span>`:''}</div></div>
-  ${top&&nf(top)>0?`<div class="ganador"><div style="font-size:13px;color:#DDF3E6">El que más ganó</div><div style="font:600 24px Figtree,sans-serif">${esc(top.nombre)}</div><div class="num" style="font:600 34px Figtree,sans-serif">${eq.v?signoU(top.neto,eq):fx(nf(top))}</div><div style="font-size:13px;color:#DDF3E6">${eq.v?`Ganó ${fichasTxt(nf(top))} · `:''}${top.cajas} ${top.cajas===1?'caja':'cajas'} · terminó con ${fmt(top.fichas)} fichas</div></div>`:''}
-  <div><h2 style="font-size:18px">Quién le paga a quién</h2><p class="note" style="margin:2px 0 10px">${!eq.v?'Se jugó sin valor: nadie le debe nada a nadie.':c.pagos.length?(pend?`${c.pagos.length} ${c.pagos.length===1?'pago':'pagos'} y quedan todos a mano.`:'Ya pagaron todos'):'Nadie le debe nada a nadie.'}</p>
-  <div class="stack" style="gap:10px">${c.pagos.map((x,i)=>{const mio=me&&(me.pid===x.deId||me.pid===x.aId);return`<div class="pago${x.pagado?' hecho':''}"><div class="row" style="flex-wrap:nowrap">${av(fotoDe(x.deId),x.de,38)}<svg width="24" height="14" viewBox="0 0 28 16" aria-hidden="true"><path d="M2 8h22M18 2l6 6-6 6" stroke="#a1a1a6" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>${av(fotoDe(x.aId),x.a,38)}<span style="flex:1;font-size:14px"><b>${esc(x.de)}</b> le debe a <b>${esc(x.a)}</b></span><span style="text-align:right"><b class="num" style="display:block;font:600 18px Figtree,sans-serif">${enU(x.monto,eq)}</b>${x.fichas?`<span class="note num">${fichasTxt(x.fichas)}</span>`:''}</span></div>
+  ${top&&nf(top)>0?`<div class="ganador">${ic('gana',72,'float:right;margin:-6px -4px 0 8px')}<div style="font-size:13px;color:#DDF3E6">El que más ganó</div><div style="font:600 24px Figtree,sans-serif">${esc(top.nombre)}</div><div class="num" style="font:600 34px Figtree,sans-serif">${eq.v?signoU(top.neto,eq):fx(nf(top))}</div><div style="font-size:13px;color:#DDF3E6">${eq.v?`Ganó ${fichasTxt(nf(top))} · `:''}${top.cajas} ${top.cajas===1?'caja':'cajas'} · terminó con ${fmt(top.fichas)} fichas</div></div>`:''}
+  <div><div class="ihd">${ic('pagos',40)}<h2 style="font-size:18px">Quién le paga a quién</h2></div><p class="note" style="margin:2px 0 10px">${!eq.v?'Se jugó sin valor: nadie le debe nada a nadie.':c.pagos.length?(pend?`${c.pagos.length} ${c.pagos.length===1?'pago':'pagos'} y quedan todos a mano.`:'Ya pagaron todos'):'Nadie le debe nada a nadie.'}</p>
+  <div class="stack" style="gap:10px">${c.pagos.map((x,i)=>{const mio=me&&(me.pid===x.deId||me.pid===x.aId);return`<div class="pago${x.pagado?' hecho':''}"><div class="row" style="flex-wrap:nowrap">${av(fotoDe(x.deId),x.de,38)}<svg width="24" height="14" viewBox="0 0 28 16" aria-hidden="true"><path d="M2 8h22M18 2l6 6-6 6" stroke="#a1a1a6" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>${av(fotoDe(x.aId),x.a,38)}<span style="flex:1;font-size:14px">${x.pagado?ic('pagado',26,'margin-right:4px'):''}<b>${esc(x.de)}</b> ${x.pagado?'le pagó a':'le debe a'} <b>${esc(x.a)}</b></span><span style="text-align:right"><b class="num" style="display:block;font:600 18px Figtree,sans-serif">${enU(x.monto,eq)}</b>${x.fichas?`<span class="note num">${fichasTxt(x.fichas)}</span>`:''}</span></div>
     <div class="row" style="margin-top:10px;flex-wrap:nowrap"><button class="small" style="flex:1" data-copiar="${esc(fmtD(x.monto))}">Copiar monto</button>${mio||lider?`<button class="small ${x.pagado?'b-ok':''}" style="flex:1" data-pagado="${i}">${x.pagado?'✓ Pagado':'Marcar pagado'}</button>`:`<span class="note" style="flex:1;text-align:center">${x.pagado?'✓ Pagado':'Sin pagar'}</span>`}</div></div>`}).join('')}</div></div>
   <div><h2 style="font-size:18px;margin-bottom:8px">Cómo terminó cada uno</h2><div class="box" style="padding:4px 14px">${c.filas.map(x=>`<div class="row" style="flex-wrap:nowrap;padding:10px 0;border-bottom:1px solid rgba(237,237,237,.08)">${av(x.usuarioId?fotoDe(x.id):null,x.nombre,30)}<span style="flex:1;font-weight:600">${esc(x.nombre)}${x.usuarioId?'':' <span class="note">invitado</span>'}<span class="note" style="display:block;font-weight:400">${x.cajas} ${x.cajas===1?'caja':'cajas'} · ${fx(nf(x))}</span></span><b class="num ${clase(nf(x))}" style="text-align:right;font:600 15px Figtree,sans-serif">${eq.v?signoU(x.neto,eq):fx(nf(x))}</b></div>`).join('')}</div>
   <p class="note" style="margin:8px 0 0">${c.error?'No se pudo guardar en el balance. Avisale al admin.':!c.guardado?'Guardando…':c.grupoId?`Quedó en el ranking del grupo ${esc(c.grupoNombre||'')}${eq.v&&esPesos(eq.u)?' y en el balance de cada uno':''}.`:!eq.v||!esPesos(eq.u)?'Quedó guardada en el historial. No suma al balance ni al ranking general, que van en pesos.':'Quedó guardado en el balance de cada uno. Los invitados no tienen balance.'}</p></div>
