@@ -304,7 +304,15 @@ details.reglas{font-size:14px;color:var(--mut);margin-top:6px}details.reglas sum
 .empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:0 22%;color:#E3F1E8;font-size:15px}
 .you{display:flex;align-items:center;gap:14px;max-width:560px;margin:-4px auto 0;padding:0 16px}
 .mine{display:flex;flex:none}.mine .card{width:64px;height:90px;border-radius:9px;box-shadow:0 8px 18px rgba(0,0,0,.5)}.mine .card b{font-size:32px}.mine .card span{font-size:25px}
-.mine .card:first-child{transform:rotate(-6deg)}.mine .card+.card{transform:rotate(5deg) translate(-12px,4px)}
+.mine>:first-child{transform:rotate(-6deg)}.mine>*+*{transform:rotate(5deg) translate(-12px,4px)}
+/* orejear: la tapa tapa la carta y se levanta desde la esquina de abajo a la derecha */
+.oreja{position:relative;display:inline-block;width:64px;height:90px;flex:none;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;--x:0%}
+.oreja .card{position:absolute;inset:0}
+.oreja .tapa{clip-path:polygon(0 0,100% 0,100% calc(100% - var(--x)),calc(100% - var(--x)) 100%,0 100%)}
+.oreja .rizo{position:absolute;right:0;bottom:0;width:var(--x);height:var(--x);max-width:100%;max-height:100%;pointer-events:none;border-radius:0 0 9px 0;
+  background:linear-gradient(315deg,rgba(0,0,0,0) 49%,#e9e2d2 50%,#fbf8f1 72%,#d9d0bd);clip-path:polygon(0 0,100% 0,0 100%);transform-origin:0 0;filter:drop-shadow(-3px -3px 4px rgba(0,0,0,.45))}
+.oreja.suelta .tapa,.oreja.suelta .rizo{transition:clip-path .25s var(--ease),width .25s var(--ease),height .25s var(--ease)}
+.orejaTip{display:block;font-size:12px;color:var(--mut);margin-top:4px}
 .jugada{display:inline-block;margin-top:4px;color:var(--pos);font-size:14px;font-weight:500}
 .panels{max-width:560px;margin:14px auto 0;padding:0 14px;display:flex;flex-direction:column;gap:12px}
 .panels h2{font-size:17px;margin-bottom:8px}
@@ -369,6 +377,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=n=>Math.round(Number(n)||0).toLocaleString('es-AR');
 const RANKS='23456789TJQKA',SUITS={s:'♠',h:'♥',d:'♦',c:'♣'};
 const NOMBRES=['Carta alta','Par','Doble par','Trío','Escalera','Color','Full','Póker','Escalera de color'];
+let oreja={mano:-1,rev:[0,0]},peeling=false,orejear=(()=>{try{return localStorage.getItem('orejear')!=='no'}catch(e){return true}})();
 let S=null,me=null,myCards=null,myCardsMano=-1,sentV=-1,confirmReset=false,confirmBuy=false,buyV=-1,skew=0,subiendo=false,montoSubir=0;
 const REGLAS_DEF={caja:5000,valor:5000,eqF:1,eqV:1,unidad:'pesos',sb:100,bb:200,subida:'manual',cadaMin:30,cadaCajas:4,umbral:1000,maxCajas:0,aprobarCompras:false,entrada:'libre',maxJug:9,tiempo:0};
 const cfgDe=()=>({...REGLAS_DEF,...(S&&S.cfg||{})});
@@ -995,16 +1004,32 @@ function relojHtml(s){ // anillo de tiempo + botón para pararlo
   return`<div class="reloj"><span style="position:relative;width:34px;height:34px;flex:none"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(237,237,237,.1)" stroke-width="4"/><circle class="ring" cx="18" cy="18" r="15" fill="none" stroke="#ededed" stroke-width="4" stroke-dasharray="94.2" stroke-dashoffset="0" stroke-linecap="round" transform="rotate(-90 18 18)"/></svg><b class="secs num" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 11px Figtree,sans-serif">${cfgDe().tiempo}</b></span>
     <span style="flex:1;font-size:14px">${yo?'Te quedan unos segundos':'Le toca a '+esc(nom(s.turno))}</span>${puede?`<button class="small" data-parar="1">${yo?'Parar tiempo':'Parar su tiempo'}</button>`:''}</div>`;
 }
+(()=>{const box=$('#mine');let el=null,x0=0,y0=0,ult=0;
+  const fin=()=>{if(!el)return;const x=parseFloat(el.style.getPropertyValue('--x'))||0,i=+el.dataset.i;
+    el.classList.add('suelta');if(x>=115){oreja.rev[i]=1;el.style.setProperty('--x','160%')}else el.style.setProperty('--x','0%');
+    const e=el;el=null;setTimeout(()=>{peeling=false;e.classList.remove('suelta');renderDock()},260)};
+  box.addEventListener('pointerdown',ev=>{const o=ev.target.closest('.oreja');if(!o)return;ev.preventDefault();
+    const now=Date.now(),i=+o.dataset.i;
+    if(now-ult<320){oreja.rev=[1,1];ult=0;peeling=false;renderDock();return}ult=now;
+    el=o;peeling=true;el.classList.remove('suelta');x0=ev.clientX;y0=ev.clientY;try{o.setPointerCapture(ev.pointerId)}catch(e){}});
+  box.addEventListener('pointermove',ev=>{if(!el)return;const d=Math.max(0,y0-ev.clientY)+Math.max(0,x0-ev.clientX)*.8;
+    el.style.setProperty('--x',Math.min(160,d/90*130).toFixed(1)+'%')});
+  box.addEventListener('pointerup',fin);box.addEventListener('pointercancel',fin);
+})();
 const bindParar=root=>root.querySelectorAll('[data-parar]').forEach(b=>b.onclick=()=>{b.disabled=true;socket.emit('parar')});
 function renderDock(){
   const s=S,mine=$('#mine'),acts=$('#acts'),info=$('#youInfo');
   const a=s&&me?s.asientos[sIdx(me.pid)]:null;
   const has=a&&myCards&&myCardsMano===s.mano&&a.estado!=='afuera';
-  if(has){const o=s?ordenReparto(s):{},k=o[me.pid]||0;mine.innerHTML=myCards.map((c,i)=>card(c,animAttr(anim.dealT+(i*(o._n||1)+k)*DEAL_GAP+DEAL_DUR*.6,FLIP_DUR,'flipIn'))).join('')}
+  if(has&&oreja.mano!==s.mano)oreja={mano:s.mano,rev:[0,0]};
+  const tapadas=has&&orejear&&a.estado!=='fold'&&s.fase==='apuestas'&&!(oreja.rev[0]&&oreja.rev[1]);
+  if(peeling){}
+  else if(has&&tapadas)mine.innerHTML=myCards.map((c,i)=>oreja.rev[i]?card(c):`<span class="oreja" data-i="${i}">${card(c)}<i class="card back tapa"></i><i class="rizo"></i></span>`).join('');
+  else if(has){const o=s?ordenReparto(s):{},k=o[me.pid]||0;mine.innerHTML=myCards.map((c,i)=>card(c,orejear?'':animAttr(anim.dealT+(i*(o._n||1)+k)*DEAL_GAP+DEAL_DUR*.6,FLIP_DUR,'flipIn'))).join('')}
   else mine.innerHTML=a?card(null)+card(null):'';
   mine.style.opacity=has&&a.estado!=='fold'?1:.45;
   const jg=has&&a.estado!=='fold'?miJuego():-1;
-  info.innerHTML=a?`<div class="note">${esc(nom(me.pid))} · vos</div><div class="num" style="font:600 22px Figtree,sans-serif">${fmt(a.fichas)}</div>${jg>=0?`<span class="jugada">Tenés ${NOMBRES[jg].toLowerCase()}</span>`:''}`:'';
+  info.innerHTML=a?`<div class="note">${esc(nom(me.pid))} · vos</div><div class="num" style="font:600 22px Figtree,sans-serif">${fmt(a.fichas)}</div>${tapadas?'<span class="orejaTip">Arrastrá desde la esquina para orejear · doble toque para darlas vuelta</span>':jg>=0?`<span class="jugada">Tenés ${NOMBRES[jg].toLowerCase()}</span>`:''}`:'';
   if(!s){acts.innerHTML='<p class="status">Conectando…</p>';return}
   if(!a){acts.innerHTML='<p class="status">Sentate en la mesa para jugar: más abajo, en “Tu lugar”.</p>';return}
   if(s.fase!=='apuestas'||s.turno!==me.pid){
@@ -1061,8 +1086,9 @@ function renderSeatPanel(){
     if(!a&&!j.sentado){p.innerHTML=`<h2>Tu lugar</h2><p class="note" style="margin:0 0 10px">Te sentás con hasta ${fmt(100*bb)} fichas de tu saldo (mínimo ${fmt(40*bb)}).${sal!==null?` Tenés ${fmt(sal)}.`:''}</p><button class="b-main b-big" id="bSitA">Sentarme</button>`;
       $('#bSitA').onclick=()=>socket.emit('sentarse',{});return}
     p.innerHTML=`<h2>Tu lugar</h2><p style="margin:0 0 10px">${a?`Tenés <b class="num">${fmt(a.fichas)}</b> fichas en la mesa.`:'Entrás cuando termine la mano.'}${sal!==null?` En tu saldo quedan ${fmt(sal)}.`:''}</p>
-      <div class="row"><button id="bUp" class="small">${j.sentado===false?'Volver a sentarme':'Levantarme'}</button></div><p class="note" style="margin:8px 0 0">Al levantarte, las fichas de la mesa vuelven a tu saldo.</p>`;
-    $('#bUp').onclick=()=>socket.emit(j.sentado===false?'sentarse':'levantarse',{});return}
+      <div class="row"><button id="bUp" class="small">${j.sentado===false?'Volver a sentarme':'Levantarme'}</button><button id="bOreja" class="small tg" role="switch" aria-checked="${orejear}" style="width:auto;gap:10px;font-size:14px"><i></i>Orejear mis cartas</button></div><p class="note" style="margin:8px 0 0">Al levantarte, las fichas de la mesa vuelven a tu saldo.</p>`;
+    $('#bUp').onclick=()=>socket.emit(j.sentado===false?'sentarse':'levantarse',{});
+    $('#bOreja').onclick=()=>{orejear=!orejear;try{localStorage.setItem('orejear',orejear?'si':'no')}catch(e){}if(!orejear)oreja.rev=[1,1];render()};return}
   if(!a&&!j.sentado&&S.cfg.grupoId&&cuenta&&me.miembro===false){p.innerHTML=`<h2>Tu lugar</h2><p class="aviso">Esta mesa es del grupo <b>${esc(S.cfg.grupoNombre||'')}</b> y vos no estás en el grupo. Pedile a alguien el link del grupo para sumarte, y después volvé a abrir esta mesa.</p>`;return}
   if(!a&&!j.sentado&&S.cfg.grupoId&&!cuenta){p.innerHTML=`<h2>Tu lugar</h2><p class="note">Esta mesa es del grupo ${esc(S.cfg.grupoNombre||'')}. Entrá a tu cuenta para jugar.</p><a class="btn b-main" href="./">Entrar a mi cuenta</a>`;return}
   if(!a&&((S.solic||{}).entradas||{})[me.pid]){
@@ -1080,10 +1106,11 @@ function renderSeatPanel(){
   const c=(S.cuentas||{})[me.pid]||{},pend=c.pend||0,bb=buyBlock(a);
   p.innerHTML=`<h2>Tu lugar</h2><p style="margin:0 0 10px">Tenés <b class="num">${fmt(a.fichas)}</b> fichas · ${c.cajas===1?'compraste 1 caja':`compraste ${c.cajas||0} cajas`}${pend?' (+1 que entra en la próxima mano)':''}.</p>
   ${bb||''}
-  <div class="row" style="margin-top:10px"><button id="bUp" class="small">${j.sentado===false?'Volver a sentarme':'Levantarme'}</button></div>
+  <div class="row" style="margin-top:10px"><button id="bUp" class="small">${j.sentado===false?'Volver a sentarme':'Levantarme'}</button><button id="bOreja" class="small tg" role="switch" aria-checked="${orejear}" style="width:auto;gap:10px;font-size:14px"><i></i>Orejear mis cartas</button></div>
   <p class="note" style="margin:8px 0 0">${j.sentado===false?'Te levantás al terminar la mano; tus fichas quedan guardadas.':'Si se te corta, volvé a abrir el mismo link desde el mismo teléfono y seguís en tu lugar.'}</p>`;
   bindBuy(p);
   $('#bUp').onclick=()=>j.sentado===false?socket.emit('sentarse',{apodo:nom(me.pid)}):socket.emit('levantarse');
+  $('#bOreja').onclick=()=>{orejear=!orejear;try{localStorage.setItem('orejear',orejear?'si':'no')}catch(e){}if(!orejear)oreja.rev=[1,1];render()};
 }
 function renderCierre(){
   const c=S.cierre||{filas:[],pagos:[]},f=new Date(c.fecha||Date.now()),eq=eqDe(c.eqF?c:{caja:c.caja,valor:c.valor});
