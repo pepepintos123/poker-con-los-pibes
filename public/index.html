@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=DM+Serif+Display&display=swap" rel="stylesheet">
 <style>
 /* Noche de mesa: fondo carbón, paño verde, ficha roja como acento. Botones grandes abajo, al alcance del pulgar. */
-:root{color-scheme:dark;--bg:#141415;--s0:#0f0f10;--s1:#19191b;--s2:#1e1e20;--s3:#232325;--line:rgba(237,237,237,.08);--line2:rgba(237,237,237,.12);--ink:#ededed;--sec:#c4c4c8;--mut:#a1a1a6;--acc:#E8A33D;--accInk:#1c1307;--ok:#2f8f5f;--pos:#4cc38a;--neg:#ef6b6f;--gold:#E8A33D;--card:#FBF8F1;--felt1:#23935C;--felt2:#16714A;--felt3:#0E5236;--ease:cubic-bezier(.22,1,.36,1)}
+:root{color-scheme:dark;--bg:#141415;--s0:#0f0f10;--s1:#19191b;--s2:#1e1e20;--s3:#232325;--line:rgba(237,237,237,.08);--line2:rgba(237,237,237,.12);--ink:#ededed;--sec:#c4c4c8;--mut:#a1a1a6;--acc:#E8A33D;--accInk:#1c1307;--ok:#237a4b;--no:#b8403a;--pos:#4cc38a;--neg:#ef6b6f;--gold:#E8A33D;--card:#FBF8F1;--felt1:#23935C;--felt2:#16714A;--felt3:#0E5236;--ease:cubic-bezier(.22,1,.36,1)}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -24,7 +24,7 @@ input{font:16px Figtree,sans-serif;min-height:44px;border-radius:10px;border:1px
 .box{background:var(--s1);border:1px solid var(--line);border-radius:20px;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .b-main{background:var(--ink);color:var(--bg);border-color:var(--ink)}.b-acc{background:var(--acc);border-color:var(--acc);color:var(--accInk)}.b-ok{background:var(--ok);border-color:var(--ok);color:#fff}
-.b-fold{background:var(--s1);border-color:var(--line2);color:var(--sec)}.b-ghost{background:transparent}.b-big{min-height:48px;font:500 16px Figtree,sans-serif;border-radius:10px;width:100%}
+.b-fold{background:rgba(239,107,111,.10);border-color:rgba(239,107,111,.35);color:#ff9fa2}.b-ghost{background:transparent}.b-big{min-height:48px;font:500 16px Figtree,sans-serif;border-radius:10px;width:100%}
 .small{min-height:36px;font-size:14px;padding:0 12px;border-radius:8px}
 .err{color:var(--neg);font-size:14px;min-height:1.4em;margin-top:8px}
 .aviso{background:var(--s2);border:1px solid var(--line2);border-left:3px solid var(--acc);border-radius:12px;padding:12px 16px;font-size:15px}
@@ -38,7 +38,7 @@ input{font:16px Figtree,sans-serif;min-height:44px;border-radius:10px;border:1px
 </style>
 </head>
 <body>
-<div id="conn" style="display:none;position:sticky;top:0;z-index:50;background:var(--acc);color:#fff;text-align:center;padding:8px;font-weight:600">Reconectando con la mesa…</div>
+<div id="conn" style="display:none;position:sticky;top:0;z-index:50;background:var(--acc);color:var(--accInk);text-align:center;padding:8px;font-weight:600">Reconectando con la mesa…</div>
 
 <!-- ================= INICIO ================= -->
 <style>
@@ -279,8 +279,9 @@ details.reglas{font-size:14px;color:var(--mut);margin-top:6px}details.reglas sum
 .seat{position:absolute;transform:translate(-50%,-50%);width:84px;display:flex;flex-direction:column;align-items:center;z-index:2}
 .seat .avw{position:relative}
 .seat .av{width:46px;height:46px;box-shadow:0 0 0 3px var(--bg);font-size:17px}
-.seat.turn .av{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink)}
-.seat.win .av{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--gold);animation:winPulse 1.2s ease-in-out 2}
+.seat.turn .av{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--acc);animation:turnPulse 1.4s ease-in-out infinite}
+@keyframes turnPulse{50%{box-shadow:0 0 0 3px var(--bg),0 0 0 9px rgba(232,163,61,.55)}}
+.seat.win .av{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--pos);animation:winPulse 1.2s ease-in-out 2}
 @keyframes winPulse{50%{transform:scale(1.08)}}
 .seat .dealer{position:absolute;left:-7px;top:-5px;width:21px;height:21px;border-radius:50%;background:var(--ink);color:var(--bg);font:600 11px/21px Figtree,sans-serif;text-align:center;z-index:3}
 .seat .hc{position:absolute;left:30px;top:8px;display:flex;z-index:1}
@@ -294,7 +295,7 @@ details.reglas{font-size:14px;color:var(--mut);margin-top:6px}details.reglas sum
 .ult{font-size:11px;color:#DCE7DF;margin-top:1px;white-space:nowrap;max-width:96px;overflow:hidden;text-overflow:ellipsis}
 .seat.fold{opacity:.45}.seat.out{opacity:.35}
 .seat.off .plate b::after{content:" · sin señal";font-weight:400;color:var(--mut)}
-.timer{position:absolute;left:5px;right:5px;bottom:1px;height:3px;border-radius:2px;background:#ffffff22;overflow:hidden}.timer i{display:block;height:100%;background:var(--ink);transition:width .5s linear}.timer.low i{background:var(--acc)}
+.timer{position:absolute;left:5px;right:5px;bottom:1px;height:3px;border-radius:2px;background:#ffffff22;overflow:hidden}.timer i{display:block;height:100%;background:var(--ink);transition:width .5s linear}.timer.low i{background:var(--neg)}
 /* la apuesta va pegada a cada jugador, del lado que mira al centro */
 .bet{position:absolute;display:flex;align-items:center;gap:4px;font:600 12px Figtree,sans-serif;z-index:4;white-space:nowrap;background:rgba(15,15,16,.72);border-radius:999px;padding:2px 7px 2px 3px}
 .bet.l{left:calc(100% - 6px);top:54px}.bet.r{right:calc(100% - 6px);top:54px}
@@ -317,6 +318,10 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 4px;b
 .acts3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .acts3 button{min-height:56px;border-radius:12px;font:600 16px Figtree,sans-serif;flex-direction:column;gap:0;line-height:1.1}
 .acts3 small{font:600 13px Figtree,sans-serif}
+.acts3 [data-a=fold]{background:var(--no);border-color:var(--no);color:#fff}
+.acts3 [data-a=call],.acts3 [data-a=check]{background:var(--ok);border-color:var(--ok);color:#fff}
+.dock:has(.acts3 button:not(:disabled)) .status b:first-child{color:var(--acc)}
+.dock:has(.acts3 button:not(:disabled)){border-top:2px solid var(--acc);background:linear-gradient(rgba(232,163,61,.10),rgba(20,20,21,.97) 60%)}
 .raise{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:12px}
 .raise input[type=range]{width:100%;accent-color:var(--acc);min-height:32px;padding:0;border:0;background:none}
 .raise .pre{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
