@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#141415">
+<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="Pokerhood">
 <title>Pokerhood</title>
+<meta property="og:image" content="/icon-512.png">
 <meta name="description" content="Póker con tu grupo de siempre: la página reparte, lleva las fichas y al final dice quién le paga a quién.">
 <meta property="og:title" content="Pokerhood">
 <meta property="og:description" content="Póker con tu grupo de siempre: la página reparte, lleva las fichas y al final dice quién le paga a quién.">
@@ -50,7 +52,7 @@ input{font:16px Figtree,sans-serif;min-height:44px;border-radius:10px;border:1px
 <style>
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
 .logo{display:flex;align-items:center;gap:10px;font:600 17px Figtree,sans-serif}
-.chipLogo{width:32px;height:32px;border-radius:50%;background:var(--acc);display:flex;align-items:center;justify-content:center;border:3px dashed var(--card);box-sizing:border-box}
+.chipLogo{width:32px;height:32px;flex:none;display:block}
 .stack{display:flex;flex-direction:column;gap:14px}
 .big-cta{position:relative;overflow:hidden;display:flex;align-items:center;gap:16px;width:100%;min-height:104px;padding:20px 24px;text-align:left;color:#fff;border:0;border-radius:16px;
   background:radial-gradient(ellipse 120% 140% at 20% 0%,var(--felt1),var(--felt2) 55%,var(--felt3));box-shadow:inset 0 0 0 5px #3b2418,inset 0 0 0 6px rgba(0,0,0,.35),inset 0 18px 32px rgba(0,0,0,.25)}
@@ -78,7 +80,7 @@ input{font:16px Figtree,sans-serif;min-height:44px;border-radius:10px;border:1px
 </style>
 <main id="inicio" class="app" hidden>
   <header class="top">
-    <div class="logo"><span class="chipLogo"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 6 4 9 4 13.5A4 4 0 0 0 10.5 16L9 21h6l-1.5-5A4 4 0 0 0 20 13.5C20 9 15 6 12 2z" fill="#1c1307"/></svg></span>Pokerhood</div>
+    <div class="logo"><img class="chipLogo" src="/ficha.svg" width="32" height="32" alt="">Pokerhood</div>
     <div class="row" style="gap:10px;flex-wrap:nowrap"><a href="aprender.html" class="aprLink"><img src="/i/aprender.webp" width="26" height="26" alt="" style="vertical-align:-8px;margin-right:4px">Aprender</a><button id="bYo" aria-label="Mi cuenta" style="width:42px;height:42px;padding:0;border-radius:50%;border:0;background:var(--s3)"></button></div>
   </header>
   <div id="tabJugar" class="stack">
@@ -98,7 +100,7 @@ input{font:16px Figtree,sans-serif;min-height:44px;border-radius:10px;border:1px
   <div id="tabAdmin" class="stack" hidden><h1 style="font-size:22px">Admin</h1><div class="box" id="adminBox"></div></div>
 </main>
 <nav class="nav" id="nav" hidden aria-label="Secciones"><div>
-  <a href="./" class="navLogo logo"><span class="chipLogo"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 6 4 9 4 13.5A4 4 0 0 0 10.5 16L9 21h6l-1.5-5A4 4 0 0 0 20 13.5C20 9 15 6 12 2z" fill="#1c1307"/></svg></span>Pokerhood</a>
+  <a href="./" class="navLogo logo"><img class="chipLogo" src="/ficha.svg" width="32" height="32" alt="">Pokerhood</a>
   <button data-tab="jugar" class="on"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></svg>Jugar</button>
   <button data-tab="grupos"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3.2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="17" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 19a6 6 0 0 1 12 0M14.5 19a4.5 4.5 0 0 1 7-3.7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Grupos</button>
   <button data-tab="online"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Online</button>
