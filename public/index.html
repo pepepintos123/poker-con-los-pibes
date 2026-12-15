@@ -3,78 +3,84 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#101418">
+<meta name="theme-color" content="#141415">
 <title>Póker con los pibes</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=DM+Serif+Display&display=swap" rel="stylesheet">
 <style>
 /* Noche de mesa: fondo carbón, paño verde, ficha roja como acento. Botones grandes abajo, al alcance del pulgar. */
-:root{color-scheme:dark;--bg:#101418;--s1:#171C22;--s2:#1B2128;--s3:#262D36;--line:#262D36;--line2:#333C47;--ink:#F4F1EA;--mut:#A3ADB7;--acc:#E5484D;--ok:#1F8A5B;--pos:#5BD08A;--neg:#FF8A82;--gold:#E8B04B;--card:#FBF8F1;--felt1:#23935C;--felt2:#16714A;--felt3:#0E5236}
+:root{color-scheme:dark;--bg:#141415;--s0:#0f0f10;--s1:#19191b;--s2:#1e1e20;--s3:#232325;--line:rgba(237,237,237,.08);--line2:rgba(237,237,237,.12);--ink:#ededed;--sec:#c4c4c8;--mut:#a1a1a6;--acc:#E8A33D;--accInk:#1c1307;--ok:#2f8f5f;--pos:#4cc38a;--neg:#ef6b6f;--gold:#E8A33D;--card:#FBF8F1;--felt1:#23935C;--felt2:#16714A;--felt3:#0E5236;--ease:cubic-bezier(.22,1,.36,1)}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
-h1,h2,h3{font-family:Sora,Inter,sans-serif;font-weight:700;line-height:1.1;margin:0;text-wrap:balance}
-button,.btn{font:600 15px Inter,sans-serif;min-height:44px;border-radius:12px;border:1px solid var(--line2);background:var(--s2);color:var(--ink);padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Figtree,system-ui,sans-serif;font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
+button,.btn{font:500 15px Figtree,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line2);background:var(--s2);color:var(--ink);padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
 button:disabled{opacity:.45;cursor:default}
+button,.btn{transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease),transform .12s var(--ease)}button:active:not(:disabled){transform:scale(.98)}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-input{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1px solid var(--line2);background:#0C1014;color:var(--ink);padding:0 12px}
+input{font:16px Figtree,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line2);background:var(--s0);color:var(--ink);padding:0 12px}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .pos{color:var(--pos)}.neg{color:var(--neg)}.mut,.note{color:var(--mut)}.note{font-size:13px}
 .box{background:var(--s1);border:1px solid var(--line);border-radius:20px;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.b-main{background:var(--ink);color:var(--bg);border-color:var(--ink)}.b-acc{background:var(--acc);border-color:var(--acc);color:#fff}.b-ok{background:var(--ok);border-color:var(--ok);color:#fff}
-.b-fold{background:#22191A;border-color:#3A2A2A}.b-ghost{background:transparent}.b-big{min-height:56px;font:700 17px Sora,sans-serif;border-radius:16px;width:100%}
-.small{min-height:38px;font-size:13px;padding:0 11px;border-radius:10px}
+.b-main{background:var(--ink);color:var(--bg);border-color:var(--ink)}.b-acc{background:var(--acc);border-color:var(--acc);color:var(--accInk)}.b-ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.b-fold{background:var(--s1);border-color:var(--line2);color:var(--sec)}.b-ghost{background:transparent}.b-big{min-height:48px;font:500 16px Figtree,sans-serif;border-radius:10px;width:100%}
+.small{min-height:36px;font-size:14px;padding:0 12px;border-radius:8px}
 .err{color:var(--neg);font-size:14px;min-height:1.4em;margin-top:8px}
-.aviso{background:#2A1D1B;border:1px solid #6B3A33;border-radius:14px;padding:12px 14px;font-size:15px}
-.wa{background:#25D366;border-color:#25D366;color:#08250F;font-weight:700}
-.av{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;font:700 15px Sora,sans-serif;overflow:hidden;flex:none;background:#3B6FD8}
+.aviso{background:var(--s2);border:1px solid var(--line2);border-left:3px solid var(--acc);border-radius:12px;padding:12px 16px;font-size:15px}
+.wa{background:#25D366;border-color:#25D366;color:#08250F;font-weight:600}
+.av{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;font:600 15px Figtree,sans-serif;overflow:hidden;flex:none;background:#3B6FD8}
 .av img{width:100%;height:100%;object-fit:cover;display:block}
-.lid{font-size:10px;font-weight:700;background:var(--acc);color:#fff;border-radius:6px;padding:1px 5px;margin-left:4px;vertical-align:1px}
+.lid{font-size:11px;font-weight:500;background:none;color:var(--mut);border:1px solid var(--line2);border-radius:4px;padding:0 4px;margin-left:4px;vertical-align:1px}
 [hidden]{display:none!important}
 .app{max-width:560px;margin:0 auto;padding:16px 16px 110px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div id="conn" style="display:none;position:sticky;top:0;z-index:50;background:var(--acc);color:#fff;text-align:center;padding:8px;font-weight:700">Reconectando con la mesa…</div>
+<div id="conn" style="display:none;position:sticky;top:0;z-index:50;background:var(--acc);color:#fff;text-align:center;padding:8px;font-weight:600">Reconectando con la mesa…</div>
 
 <!-- ================= INICIO ================= -->
 <style>
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
-.logo{display:flex;align-items:center;gap:10px;font:700 17px Sora,sans-serif}
-.chipLogo{width:36px;height:36px;border-radius:50%;background:var(--acc);display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 3px var(--bg),inset 0 0 0 5px rgba(255,255,255,.55)}
+.logo{display:flex;align-items:center;gap:10px;font:600 17px Figtree,sans-serif}
+.chipLogo{width:32px;height:32px;border-radius:50%;background:var(--acc);display:flex;align-items:center;justify-content:center;border:3px dashed var(--card);box-sizing:border-box}
 .stack{display:flex;flex-direction:column;gap:14px}
-.big-cta{display:flex;align-items:center;gap:14px;background:var(--acc);border:0;color:#fff;border-radius:20px;padding:18px;min-height:78px;width:100%;text-align:left}
-.big-cta .ic{width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;flex:none}
-.cod{flex:1 1 160px;height:58px;text-transform:uppercase;letter-spacing:.5em;text-align:center;font:700 26px Sora,sans-serif;padding-left:.5em}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#0C1014;border-radius:12px;padding:4px;margin-bottom:12px}
-.tabs button{border:0;background:transparent;color:#C9D1D9;min-height:40px}.tabs button.on{background:var(--ink);color:var(--bg)}
+.big-cta{position:relative;overflow:hidden;display:flex;align-items:center;gap:16px;width:100%;min-height:104px;padding:20px 24px;text-align:left;color:#fff;border:0;border-radius:16px;
+  background:radial-gradient(ellipse 120% 140% at 20% 0%,var(--felt1),var(--felt2) 55%,var(--felt3));box-shadow:inset 0 0 0 5px #3b2418,inset 0 0 0 6px rgba(0,0,0,.35),inset 0 18px 32px rgba(0,0,0,.25)}
+.big-cta b{display:block;font:600 20px Figtree,sans-serif}.big-cta small{display:block;font:400 14px Figtree,sans-serif;color:#d6ecdf;margin-top:2px}
+.big-cta:hover{filter:brightness(1.05)}
+.fichas{position:relative;width:72px;height:52px;flex:none;margin-left:auto}
+.fichas i{position:absolute;width:40px;height:40px;border-radius:50%;border:4px dashed var(--card);box-sizing:border-box;box-shadow:0 3px 0 rgba(0,0,0,.35),0 6px 10px rgba(0,0,0,.25)}
+.fichas i:nth-child(1){left:0;top:10px;background:#c2473a}.fichas i:nth-child(2){left:16px;top:4px;background:#1d1d1f}.fichas i:nth-child(3){left:32px;top:0;background:var(--acc)}
+.cod{flex:1 1 160px;height:58px;text-transform:uppercase;letter-spacing:.5em;text-align:center;font:600 26px Figtree,sans-serif;padding-left:.5em}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--s0);border-radius:12px;padding:4px;margin-bottom:12px}
+.tabs button{border:0;background:transparent;color:var(--sec);min-height:40px;border-radius:8px}.tabs button.on{background:var(--ink);color:var(--bg)}
 .campo{display:flex;flex-direction:column;gap:5px;margin-bottom:10px;font-size:13px;color:var(--mut)}
-.campo input.pin{letter-spacing:.5em;text-align:center;font:700 22px Sora,sans-serif}
+.campo input.pin{letter-spacing:.5em;text-align:center;font:600 22px Figtree,sans-serif}
 .rank{list-style:none;padding:0;margin:6px 0 0}
-.rank li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #222931}.rank li:last-child{border-bottom:0}
-.rank .puesto{width:26px;height:26px;border-radius:50%;background:var(--line2);font:800 13px Sora,sans-serif;display:flex;align-items:center;justify-content:center;flex:none}
+.rank li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(237,237,237,.08)}.rank li:last-child{border-bottom:0}
+.rank .puesto{width:26px;height:26px;border-radius:50%;background:var(--line2);font:600 13px Figtree,sans-serif;display:flex;align-items:center;justify-content:center;flex:none}
 .rank li:first-child .puesto{background:var(--gold);color:var(--bg)}
 .rank .who{flex:1;text-align:left;background:none;border:0;padding:0;justify-content:flex-start;gap:10px;min-height:44px}
 .rank .sub{display:block;font-size:12px;color:var(--mut);font-weight:400}
-.rank .tot{font:700 15px Sora,sans-serif}
+.rank .tot{font:600 15px Figtree,sans-serif}
 .ulist{list-style:none;padding:0;margin:8px 0 0;max-height:320px;overflow:auto}.ulist li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
-.nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(16,20,24,.96);backdrop-filter:blur(8px);border-top:1px solid #222931;padding:8px 12px calc(10px + env(safe-area-inset-bottom))}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(20,20,21,.96);backdrop-filter:blur(8px);border-top:1px solid rgba(237,237,237,.08);padding:8px 12px calc(10px + env(safe-area-inset-bottom))}
 .nav div{max-width:560px;margin:0 auto;display:flex;justify-content:space-around}
-.nav button{flex-direction:column;gap:2px;border:0;background:none;color:#8A949E;font-size:11.5px;min-width:60px;padding:0 4px}.nav button.on{color:var(--ink)}
+.nav button{flex-direction:column;gap:2px;border:0;background:none;color:var(--mut);font-size:11.5px;min-width:60px;padding:0 4px}.nav button.on{color:var(--ink)}
 </style>
 <main id="inicio" class="app" hidden>
   <header class="top">
-    <div class="logo"><span class="chipLogo"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 6 4 9 4 13.5A4 4 0 0 0 10.5 16L9 21h6l-1.5-5A4 4 0 0 0 20 13.5C20 9 15 6 12 2z" fill="#fff"/></svg></span>Póker con los pibes</div>
+    <div class="logo"><span class="chipLogo"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 6 4 9 4 13.5A4 4 0 0 0 10.5 16L9 21h6l-1.5-5A4 4 0 0 0 20 13.5C20 9 15 6 12 2z" fill="#1c1307"/></svg></span>Póker con los pibes</div>
     <div class="row" style="gap:10px;flex-wrap:nowrap"><a href="aprender.html" class="aprLink">Aprender</a><button id="bYo" aria-label="Mi cuenta" style="width:42px;height:42px;padding:0;border-radius:50%;border:0;background:var(--s3)"></button></div>
   </header>
   <div id="tabJugar" class="stack">
     <div class="box" id="invitBox" hidden></div>
     <div class="box" id="cuentaBox"><p class="note">Cargando tu cuenta…</p></div>
-    <button class="big-cta" id="bCrear"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></span><span style="flex:1"><span style="display:block;font:700 19px Sora,sans-serif">Crear mesa</span><span style="font-size:13px;opacity:.9">Elegís las reglas y pasás el link</span></span><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <form class="box" id="fEntrar"><label for="cod" style="display:block;font:700 16px Sora,sans-serif;margin-bottom:10px">Entrar con código</label>
-      <div class="row" style="flex-wrap:nowrap"><input id="cod" class="cod" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters"><button class="b-main" style="height:58px;padding:0 20px;font:700 16px Sora,sans-serif">Entrar</button></div>
+    <button class="big-cta" id="bCrear"><span><b>Crear mesa</b><small>Elegís las reglas y pasás el link</small></span><span class="fichas" aria-hidden="true"><i></i><i></i><i></i></span></button>
+    <form class="box" id="fEntrar"><label for="cod" style="display:block;font:600 16px Figtree,sans-serif;margin-bottom:10px">Entrar con código</label>
+      <div class="row" style="flex-wrap:nowrap"><input id="cod" class="cod" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters"><button class="b-main" style="height:58px;padding:0 20px;font:600 16px Figtree,sans-serif">Entrar</button></div>
       <div class="err" id="err"></div></form>
     <div class="box" id="gruposBox" hidden></div>
     <div class="box soloPc" id="jOnline"></div>
@@ -86,14 +92,14 @@ input{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1px s
   <div id="tabAdmin" class="stack" hidden><h1 style="font-size:22px">Admin</h1><div class="box" id="adminBox"></div></div>
 </main>
 <nav class="nav" id="nav" hidden aria-label="Secciones"><div>
-  <a href="./" class="navLogo logo"><span class="chipLogo"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 6 4 9 4 13.5A4 4 0 0 0 10.5 16L9 21h6l-1.5-5A4 4 0 0 0 20 13.5C20 9 15 6 12 2z" fill="#fff"/></svg></span>Póker con los pibes</a>
-  <button data-tab="jugar" class="on"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></svg>Jugar</button>
-  <button data-tab="grupos"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 19a6 6 0 0 1 12 0M14.5 19a4.5 4.5 0 0 1 7-3.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Grupos</button>
-  <button data-tab="online"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Online</button>
-  <button data-tab="ranking"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V11M12 20V5M18 20v-6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Ranking</button>
-  <button data-tab="balance"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Mi balance</button>
+  <a href="./" class="navLogo logo"><span class="chipLogo"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 6 4 9 4 13.5A4 4 0 0 0 10.5 16L9 21h6l-1.5-5A4 4 0 0 0 20 13.5C20 9 15 6 12 2z" fill="#1c1307"/></svg></span>Póker con los pibes</a>
+  <button data-tab="jugar" class="on"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></svg>Jugar</button>
+  <button data-tab="grupos"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3.2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="17" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 19a6 6 0 0 1 12 0M14.5 19a4.5 4.5 0 0 1 7-3.7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Grupos</button>
+  <button data-tab="online"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Online</button>
+  <button data-tab="ranking"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V11M12 20V5M18 20v-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Ranking</button>
+  <button data-tab="balance"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Mi balance</button>
   <a href="aprender.html" class="navApr">Aprender</a>
-  <button data-tab="admin" hidden><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Admin</button>
+  <button data-tab="admin" hidden><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Admin</button>
 </div></nav>
 
 <!-- ================= CREAR MESA ================= -->
@@ -103,51 +109,52 @@ input{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1px s
 .presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .presets button{min-height:66px;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;border-radius:14px;background:transparent;padding:8px 10px;gap:0}
 .presets button.on{border:2px solid var(--ink);background:var(--s2)}
-.presets b{font:700 14px Sora,sans-serif}.presets span{font-size:12px;color:var(--mut);font-weight:400}
+.presets b{font:600 14px Figtree,sans-serif}.presets span{font-size:12px;color:var(--mut);font-weight:400}
 .sec{display:flex;flex-direction:column;gap:12px}
 .st{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .st .ctl{display:flex;align-items:center;gap:6px;flex:none}
 .st .ctl button{width:44px;height:44px;padding:0;border:0;background:var(--s3);font-size:20px}
-.st .ctl b{min-width:78px;text-align:center;font:700 17px Sora,sans-serif}
-.seg{display:grid;gap:4px;background:#0C1014;border-radius:12px;padding:4px}
-.seg button{border:0;background:transparent;color:#C9D1D9;min-height:40px;padding:0 6px}.seg button.on{background:var(--ink);color:var(--bg)}
-.tg{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;width:100%;border:0;background:none;padding:0;text-align:left;font:500 15px Inter,sans-serif}
+.st .ctl b{min-width:78px;text-align:center;font:600 17px Figtree,sans-serif}
+.seg{display:grid;gap:4px;background:var(--s0);border-radius:12px;padding:4px}
+.seg button{border:0;background:transparent;color:var(--sec);min-height:40px;padding:0 8px;border-radius:8px}.seg button.on{background:var(--ink);color:var(--bg)}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;width:100%;border:0;background:none;padding:0;text-align:left;font:500 15px Figtree,sans-serif}
 .tg i{width:50px;height:30px;border-radius:999px;background:var(--line2);position:relative;flex:none;transition:background .15s}
 .tg i::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:var(--ink);transition:transform .15s}
 .tg[aria-checked=true] i{background:var(--ok)}.tg[aria-checked=true] i::after{transform:translateX(20px);background:#fff}
-.eqRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.eqRow input{min-height:46px;width:96px;text-align:center;font:700 17px Sora,sans-serif}.eqRow #eqU{width:auto;flex:1 1 120px;text-align:left;font:600 16px Inter,sans-serif}
-.eqTxt{margin:0;padding:10px 12px;border-radius:12px;background:#0C1014;font-size:15px}
-.eqPill{display:inline-block;margin-top:3px;font-size:12px;font-weight:700;color:var(--bg);background:var(--ink);border-radius:999px;padding:2px 9px}
-.foot{position:sticky;bottom:0;background:var(--bg);border-top:1px solid #222931;padding:12px 0 calc(14px + env(safe-area-inset-bottom));margin-top:14px}
+.eqRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.eqRow input{min-height:46px;width:96px;text-align:center;font:600 17px Figtree,sans-serif}.eqRow #eqU{width:auto;flex:1 1 120px;text-align:left;font:600 16px Figtree,sans-serif}
+.eqTxt{margin:0;padding:10px 12px;border-radius:12px;background:var(--s0);font-size:15px}
+.eqPill{display:inline-flex;align-items:center;gap:6px;margin-top:4px;font-size:13px;font-weight:500;color:var(--sec);background:none;padding:0}
+.eqPill::before,.ficha::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--acc);border:2px dashed var(--card);box-sizing:border-box;flex:none}
+.foot{position:sticky;bottom:0;background:var(--bg);border-top:1px solid rgba(237,237,237,.08);padding:12px 0 calc(14px + env(safe-area-inset-bottom));margin-top:14px}
 </style>
 <main id="cfgView" class="app" style="padding-bottom:0" hidden></main>
 
 <!-- ================= PERFIL ================= -->
 <style>
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.stat{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:12px 14px}.stat span{display:block;font-size:12px;color:var(--mut)}.stat b{font:800 20px Sora,sans-serif}
+.stat{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:12px 14px}.stat span{display:block;font-size:12px;color:var(--mut)}.stat b{font:600 20px Figtree,sans-serif}
 .curva{position:relative;height:150px;margin-top:10px}.curva svg{position:absolute;inset:0;width:100%;height:100%}
-.noche{padding:12px 0;border-bottom:1px solid #222931}.noche:last-child{border-bottom:0}
-.noche ul{list-style:none;margin:8px 0 0;padding:8px 10px;background:#0C1014;border-radius:10px;font-size:13px;color:#C9D1D9}
+.noche{padding:12px 0;border-bottom:1px solid rgba(237,237,237,.08)}.noche:last-child{border-bottom:0}
+.noche ul{list-style:none;margin:8px 0 0;padding:8px 10px;background:var(--s0);border-radius:10px;font-size:13px;color:var(--sec)}
 .camBtn{position:absolute;right:-4px;bottom:-2px;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;border:3px solid var(--bg);background:var(--ink)}
 </style>
 <main id="perfilView" class="app" hidden></main>
 <main id="grupoView" class="app" hidden></main>
 <style>
-.gBtn{width:100%;min-height:54px;border-radius:16px;background:var(--s2);border:1px solid var(--line2);font:600 16px Inter,sans-serif;gap:12px;margin:2px 0 0}
+.gBtn{width:100%;min-height:54px;border-radius:16px;background:var(--s2);border:1px solid var(--line2);font:600 16px Figtree,sans-serif;gap:12px;margin:2px 0 0}
 .gBtn:active{background:var(--s3)}
 .sep{display:flex;align-items:center;gap:10px;margin:12px 0 10px;color:var(--mut);font-size:13px}.sep::before,.sep::after{content:"";flex:1;height:1px;background:var(--line2)}
-.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:#C9D1D9;margin:2px 0 12px;cursor:pointer}.chk input{min-height:0;width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--acc)}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--sec);margin:2px 0 12px;cursor:pointer}.chk input{min-height:0;width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--acc)}
 .chk a{color:var(--ink)}
 .aprender{display:flex;flex-direction:column;gap:2px;text-decoration:none;color:var(--ink)}
 .gcard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;justify-content:flex-start;min-height:64px;padding:10px 12px;border-radius:16px;background:var(--s2);border:1px solid var(--line2);margin-top:8px}
-.gcard .gic{width:42px;height:42px;border-radius:12px;background:var(--acc);display:flex;align-items:center;justify-content:center;font:800 18px Sora,sans-serif;color:#fff;flex:none}
-.gcard b{display:block;font:700 16px Sora,sans-serif}.gcard span.note{display:block;font-weight:400}
-.vivo{display:inline-block;background:var(--ok);color:#fff;border-radius:999px;font-size:11px;font-weight:700;padding:1px 8px;margin-left:6px;vertical-align:2px}
-.nivel{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #222931}.nivel:last-child{border-bottom:0}
-.nivel .cb{font:800 15px Sora,sans-serif;background:#0C1014;border-radius:10px;padding:8px 10px;min-width:84px;text-align:center}
-.saldo{font:800 34px Sora,sans-serif}
-.manos li{padding:10px 0;border-bottom:1px solid #1E252C;list-style:none}.manos{padding:0;margin:0;max-height:420px;overflow:auto}
+.gcard .gic{width:42px;height:42px;border-radius:12px;background:var(--acc);display:flex;align-items:center;justify-content:center;font:600 18px Figtree,sans-serif;color:#fff;flex:none}
+.gcard b{display:block;font:600 16px Figtree,sans-serif}.gcard span.note{display:block;font-weight:400}
+.vivo{display:inline-flex;align-items:center;gap:6px;color:var(--pos);font-size:12px;font-weight:500;margin-left:8px;vertical-align:1px}.vivo::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--pos)}
+.nivel{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(237,237,237,.08)}.nivel:last-child{border-bottom:0}
+.nivel .cb{font:600 15px Figtree,sans-serif;background:var(--s0);border-radius:10px;padding:8px 10px;min-width:84px;text-align:center}
+.saldo{font:600 34px Figtree,sans-serif}
+.manos li{padding:10px 0;border-bottom:1px solid rgba(237,237,237,.06);list-style:none}.manos{padding:0;margin:0;max-height:420px;overflow:auto}
 .manos .mini .card{width:24px;height:34px;border-radius:4px}.manos .mini .card b{font-size:13px}.manos .mini .card span{font-size:11px}.manos .mini{display:inline-flex;gap:2px;vertical-align:middle}
 </style>
 
@@ -158,22 +165,22 @@ input{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1px s
 .navLogo,.navApr,.soloPc{display:none}
 .lobby{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
 .stake{background:var(--s2);border:1px solid var(--line2);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:2px}
-.stake b{font:800 22px Sora,sans-serif}.stake .note{font-size:13px}.stake button{margin-top:8px;min-height:40px}
+.stake b{font:600 22px Figtree,sans-serif}.stake .note{font-size:13px}.stake button{margin-top:8px;min-height:40px}
 .stake.no{opacity:.5}
-.badge{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--s3);color:#C9D1D9;vertical-align:3px;margin-left:6px}
-.badge.pub{background:#163A28;color:#7FE0A8}
+.badge{display:inline-block;font:500 13px Figtree,sans-serif;color:var(--mut);vertical-align:3px;margin-left:8px}
+.badge.pub{color:var(--mut)}
 .busca{display:flex;gap:8px}.busca input{flex:1}
-.gres{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #222931}.gres:last-child{border-bottom:0}
-.gres .gic{width:40px;height:40px;border-radius:12px;background:var(--s3);display:flex;align-items:center;justify-content:center;font:800 17px Sora,sans-serif;flex:none}
+.gres{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(237,237,237,.08)}.gres:last-child{border-bottom:0}
+.gres .gic{width:40px;height:40px;border-radius:12px;background:var(--s3);display:flex;align-items:center;justify-content:center;font:600 17px Figtree,sans-serif;flex:none}
 /* ---- compu: aprovechar la pantalla ---- */
 @media (min-width:980px){
   body{padding-top:68px}
-  .nav{top:0;bottom:auto;border-top:0;border-bottom:1px solid #222931;padding:10px 28px}
+  .nav{top:0;bottom:auto;border-top:0;border-bottom:1px solid rgba(237,237,237,.08);padding:10px 28px}
   .nav>div{max-width:1240px;justify-content:flex-start;align-items:center;gap:4px}
   .navLogo{display:flex;margin-right:auto;text-decoration:none;color:var(--ink)}
   .navApr{display:inline-flex;align-items:center;color:var(--mut);text-decoration:none;font-weight:600;font-size:14px;padding:0 14px;min-height:40px}
   .nav button{flex-direction:row;gap:8px;font-size:14px;min-width:0;min-height:40px;padding:0 14px;border-radius:10px}
-  .nav button svg{width:19px;height:19px}.nav button.on{background:var(--s2)}
+  .nav button svg{width:18px;height:18px}.nav button.on{background:var(--s2);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
   .app{max-width:1240px;padding:28px 28px 60px}
   #inicio .top{display:none}
   .box{padding:20px}
@@ -200,7 +207,7 @@ input{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1px s
   #mesaSec{grid-area:mesa;max-width:none;padding:0;margin:0;width:100%}
   #youSec{grid-area:you;max-width:none;margin:-4px 0 0;width:100%}
   #juego .panels{grid-area:side;max-width:none;margin:16px 0 0;padding:0;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
-  #dock{grid-area:dock;margin-top:8px;border-radius:18px;border:1px solid #222931;position:static}
+  #dock{grid-area:dock;margin-top:8px;border-radius:18px;border:1px solid rgba(237,237,237,.08);position:static}
   .tablebox{max-height:none;aspect-ratio:auto;height:clamp(380px,calc(100vh - 330px),640px)}
   .board .card,.board .slot{width:46px;height:64px;border-radius:7px}.board .card b{font-size:23px}.board .card span{font-size:19px}.board{gap:5px}
   .seat{transform:translate(-50%,-50%) scale(1.18)}
@@ -210,19 +217,19 @@ input{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1px s
 <style>
 /* ===== Reconstrucción: secciones planas y listas, no cajas dentro de cajas ===== */
 .box{background:none;border:0;border-radius:0;padding:0}
-.box:not([hidden])~.box{border-top:1px solid #222931;padding-top:22px}
-.stack{gap:22px}
-#cuentaBox:has(form),.pago,.raise{background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:16px}
+.box:not([hidden])~.box{border-top:1px solid var(--line);padding-top:24px}
+.stack{gap:24px}
+#cuentaBox:has(form),.pago,.raise{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:16px}
 .box>h2,.box .row>h2{font-size:17px}
-.hola{width:100%;display:flex;align-items:center;gap:12px;background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:10px 14px;min-height:68px;text-align:left;font-weight:400}
-.hola b{font:700 17px Sora,sans-serif}
+.hola{width:100%;display:flex;align-items:center;gap:12px;background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:12px 16px;min-height:68px;text-align:left;font-weight:400}
+.hola b{font:600 17px Figtree,sans-serif}
 /* tarjetas de grupo → filas */
-.gcard{background:none;border:0;border-bottom:1px solid #222931;border-radius:0;margin:0;padding:10px 0;min-height:62px}
+.gcard{background:none;border:0;border-bottom:1px solid rgba(237,237,237,.08);border-radius:0;margin:0;padding:10px 0;min-height:62px}
 .gcard:last-of-type{border-bottom:0}
 .gcard .gic{background:var(--s3);color:var(--ink);width:40px;height:40px;font-size:17px}
 /* mesas del online → lista */
 .lobby{display:flex;flex-direction:column;gap:0;margin-top:4px}
-.stake{flex-direction:row;align-items:center;gap:12px;background:none;border:0;border-bottom:1px solid #222931;border-radius:0;padding:10px 0}
+.stake{flex-direction:row;align-items:center;gap:12px;background:none;border:0;border-bottom:1px solid rgba(237,237,237,.08);border-radius:0;padding:10px 0}
 .stake:last-child{border-bottom:0}
 .stake b{font-size:19px;min-width:104px}.stake>.note{flex:1;font-size:13px}.stake.no{min-height:60px}
 .stake button{margin:0;min-width:96px}
@@ -230,7 +237,7 @@ input{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1px s
 .presets button{min-height:62px}
 @media (min-width:980px){
   #tabJugar .box,#tabGrupos .box,#tabOnline .box{border-top:0;padding-top:0}
-  #tabJugar>#gruposBox,#tabJugar>#jOnline{border-top:1px solid #222931;padding-top:18px}
+  #tabJugar>#gruposBox,#tabJugar>#jOnline{border-top:1px solid rgba(237,237,237,.08);padding-top:18px}
   .lobby{display:grid;grid-template-columns:1fr 1fr;column-gap:36px}
   .stake:nth-last-child(2){border-bottom:0}
   #tabOnline{grid-template-rows:auto 1fr}
@@ -243,7 +250,7 @@ input{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1px s
 <style>
 .mtop{display:flex;align-items:center;gap:10px;padding:12px 14px 4px;max-width:900px;margin:0 auto}
 .sheet{max-width:900px;margin:6px auto 0;padding:0 14px}
-.code{font:800 26px Sora,sans-serif;letter-spacing:.15em}
+.code{font:600 26px Figtree,sans-serif;letter-spacing:.15em}
 details.reglas{font-size:14px;color:var(--mut);margin-top:6px}details.reglas summary{cursor:pointer;min-height:36px;display:flex;align-items:center}details.reglas ul{margin:4px 0 0;padding-left:18px}
 .mesa{max-width:900px;margin:0 auto;padding:0 8px}
 .tablebox{position:relative;width:100%;aspect-ratio:1/1.25;max-height:640px;margin:22px auto 0}
@@ -255,7 +262,7 @@ details.reglas{font-size:14px;color:var(--mut);margin-top:6px}details.reglas sum
 .potbox{position:absolute;left:50%;top:58.5%;transform:translateX(-50%);width:50%;display:flex;flex-direction:column;align-items:center;gap:6px}
 .board{display:flex;gap:3px;justify-content:center;min-height:46px}
 .slot{width:32px;height:46px;border-radius:5px;border:1.5px dashed rgba(255,255,255,.28);flex:none}
-.pot{background:rgba(0,0,0,.35);border-radius:999px;padding:4px 14px;font:700 15px Sora,sans-serif}
+.pot{display:inline-flex;align-items:center;gap:8px;background:rgba(0,0,0,.35);border-radius:999px;padding:4px 14px;font:600 15px Figtree,sans-serif}
 .msg{font-size:13px;color:#E3F1E8;text-align:center;min-height:1.3em;max-width:100%}
 .card{position:relative;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:32px;height:46px;border-radius:5px;background:var(--card);color:#141414;font-style:normal;line-height:1;box-shadow:0 3px 8px rgba(0,0,0,.4);flex:none}
 .card b{font:400 17px 'DM Serif Display',serif}.card span{font-size:14px}
@@ -275,21 +282,21 @@ details.reglas{font-size:14px;color:var(--mut);margin-top:6px}details.reglas sum
 .seat.turn .av{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink)}
 .seat.win .av{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--gold);animation:winPulse 1.2s ease-in-out 2}
 @keyframes winPulse{50%{transform:scale(1.08)}}
-.seat .dealer{position:absolute;left:-7px;top:-5px;width:21px;height:21px;border-radius:50%;background:var(--ink);color:var(--bg);font:800 11px/21px Sora,sans-serif;text-align:center;z-index:3}
+.seat .dealer{position:absolute;left:-7px;top:-5px;width:21px;height:21px;border-radius:50%;background:var(--ink);color:var(--bg);font:600 11px/21px Figtree,sans-serif;text-align:center;z-index:3}
 .seat .hc{position:absolute;left:30px;top:8px;display:flex;z-index:1}
 .seat .hc .card{width:24px;height:34px;border-radius:4px}.seat .hc .card+.card{margin-left:-10px;transform:rotate(8deg)}
 .seat .hc .card b{font-size:13px}.seat .hc .card span{font-size:11px}.seat .hc .card.back{border-width:2px}
 .seat.r .hc{left:auto;right:30px}.seat.r .hc .card+.card{transform:rotate(-8deg)}.seat.r .hc.show{left:auto;right:22px}
 .seat .hc.show .card{width:30px;height:42px}.seat .hc.show .card b{font-size:16px}.seat .hc.show .card span{font-size:13px}.seat .hc.show{left:22px;top:-2px}
-.plate{margin-top:4px;background:rgba(16,20,24,.88);border-radius:9px;padding:2px 7px;text-align:center;max-width:84px;position:relative}
+.plate{margin-top:4px;background:rgba(15,15,16,.88);border-radius:9px;padding:2px 7px;text-align:center;max-width:84px;position:relative}
 .plate b{display:block;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.plate .num{font:700 11px Sora,sans-serif;color:#C9D1D9}
+.plate .num{font:600 11px Figtree,sans-serif;color:var(--sec)}
 .ult{font-size:11px;color:#DCE7DF;margin-top:1px;white-space:nowrap;max-width:96px;overflow:hidden;text-overflow:ellipsis}
 .seat.fold{opacity:.45}.seat.out{opacity:.35}
 .seat.off .plate b::after{content:" · sin señal";font-weight:400;color:var(--mut)}
 .timer{position:absolute;left:5px;right:5px;bottom:1px;height:3px;border-radius:2px;background:#ffffff22;overflow:hidden}.timer i{display:block;height:100%;background:var(--ink);transition:width .5s linear}.timer.low i{background:var(--acc)}
 /* la apuesta va pegada a cada jugador, del lado que mira al centro */
-.bet{position:absolute;display:flex;align-items:center;gap:4px;font:700 12px Sora,sans-serif;z-index:4;white-space:nowrap;background:rgba(16,20,24,.7);border-radius:999px;padding:2px 7px 2px 3px}
+.bet{position:absolute;display:flex;align-items:center;gap:4px;font:600 12px Figtree,sans-serif;z-index:4;white-space:nowrap;background:rgba(15,15,16,.72);border-radius:999px;padding:2px 7px 2px 3px}
 .bet.l{left:calc(100% - 6px);top:54px}.bet.r{right:calc(100% - 6px);top:54px}
 .bet.t{top:calc(100% + 2px);left:50%;transform:translateX(-50%)}.bet.b{bottom:calc(100% + 4px);left:50%;transform:translateX(-50%)}
 .bet i{width:15px;height:15px;border-radius:50%;background:var(--acc);border:3px dashed #fff;flex:none}
@@ -297,19 +304,19 @@ details.reglas{font-size:14px;color:var(--mut);margin-top:6px}details.reglas sum
 .you{display:flex;align-items:center;gap:14px;max-width:560px;margin:-4px auto 0;padding:0 16px}
 .mine{display:flex;flex:none}.mine .card{width:64px;height:90px;border-radius:9px;box-shadow:0 8px 18px rgba(0,0,0,.5)}.mine .card b{font-size:32px}.mine .card span{font-size:25px}
 .mine .card:first-child{transform:rotate(-6deg)}.mine .card+.card{transform:rotate(5deg) translate(-12px,4px)}
-.jugada{display:inline-block;margin-top:4px;background:var(--ok);color:#fff;border-radius:8px;padding:2px 8px;font-size:13px;font-weight:700}
+.jugada{display:inline-block;margin-top:4px;color:var(--pos);font-size:14px;font-weight:500}
 .panels{max-width:560px;margin:14px auto 0;padding:0 14px;display:flex;flex-direction:column;gap:12px}
 .panels h2{font-size:17px;margin-bottom:8px}
-table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 4px;border-bottom:1px solid #222931;text-align:left}th{color:var(--mut);font-weight:600;font-size:12px}td.r,th.r{text-align:right}
-.log{max-height:240px;overflow:auto;font-size:13px;color:#C9D1D9;padding:0;list-style:none;margin:0}.log li{padding:5px 0;border-bottom:1px solid #1E252C}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 4px;border-bottom:1px solid rgba(237,237,237,.08);text-align:left}th{color:var(--mut);font-weight:600;font-size:12px}td.r,th.r{text-align:right}
+.log{max-height:240px;overflow:auto;font-size:13px;color:var(--sec);padding:0;list-style:none;margin:0}.log li{padding:5px 0;border-bottom:1px solid rgba(237,237,237,.06)}
 .pagos{list-style:none;padding:0;margin:8px 0 0}.pagos li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;padding:9px 12px;margin-bottom:6px;background:var(--s2);border-radius:12px;font-size:14px}
-.pagos .monto{margin-left:auto;font:700 15px Sora,sans-serif}
-.dock{position:sticky;bottom:0;z-index:30;margin-top:14px;background:rgba(16,20,24,.97);backdrop-filter:blur(8px);border-top:1px solid #222931;padding:10px 12px calc(12px + env(safe-area-inset-bottom))}
+.pagos .monto{margin-left:auto;font:600 15px Figtree,sans-serif}
+.dock{position:sticky;bottom:0;z-index:30;margin-top:14px;background:rgba(20,20,21,.97);backdrop-filter:blur(8px);border-top:1px solid rgba(237,237,237,.08);padding:10px 12px calc(12px + env(safe-area-inset-bottom))}
 .dock>div{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
 .status{font-size:14px;margin:0}
 .acts3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.acts3 button{min-height:60px;border-radius:16px;font:700 16px Sora,sans-serif;flex-direction:column;gap:0;line-height:1.1}
-.acts3 small{font:600 13px Inter,sans-serif}
+.acts3 button{min-height:56px;border-radius:12px;font:600 16px Figtree,sans-serif;flex-direction:column;gap:0;line-height:1.1}
+.acts3 small{font:600 13px Figtree,sans-serif}
 .raise{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:12px}
 .raise input[type=range]{width:100%;accent-color:var(--acc);min-height:32px;padding:0;border:0;background:none}
 .raise .pre{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
@@ -321,8 +328,8 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 4px;b
 </style>
 <div id="juego" hidden>
   <header class="mtop">
-    <a href="./" class="btn back" aria-label="Volver al inicio"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" stroke="#F4F1EA" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-    <div style="flex:1"><div id="tTitle" style="font:700 16px Sora,sans-serif">Mesa</div><div id="tSub" class="note">Conectando…</div><span class="eqPill" id="tEq" hidden></span></div>
+    <a href="./" class="btn back" aria-label="Volver al inicio"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" stroke="#ededed" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    <div style="flex:1"><div id="tTitle" style="font:600 16px Figtree,sans-serif">Mesa</div><div id="tSub" class="note">Conectando…</div><span class="eqPill" id="tEq" hidden></span></div>
     <button id="bInvitar" class="small">Invitar</button>
     <button id="bLider" class="small" hidden>Líder</button>
   </header>
@@ -332,7 +339,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 4px;b
     <div class="tablebox" id="table">
       <div class="rail"><div class="felt"></div></div>
       <div class="center"><div class="board" id="board"></div></div>
-      <div class="potbox"><div class="pot num" id="pot">Pozo 0</div><div class="msg" id="msg"></div></div>
+      <div class="potbox"><div class="pot num ficha" id="pot">Pozo 0</div><div class="msg" id="msg"></div></div>
       <div id="seats"></div>
     </div>
   </section>
@@ -479,7 +486,7 @@ function renderReglas(){
   const seg=(k,ops)=>`<div class="seg" role="group" style="grid-template-columns:repeat(${ops.length},minmax(0,1fr))">${ops.map(([v,l])=>`<button type="button" data-seg="${k}" data-v="${v}" class="${String(c[k])===String(v)?'on':''}">${l}</button>`).join('')}</div>`;
   const tg=(k,label,on)=>`<button type="button" class="tg" role="switch" aria-checked="${on}" data-tg="${k}"><span>${label}</span><i></i></button>`;
   const sub=c.subida==='tiempo'?`suben solas cada ${c.cadaMin} min`:c.subida==='cajas'?`suben cada ${c.cadaCajas} cajas`:'las sube el líder';
-  $('#cfgView').innerHTML=`<div class="hdr"><button class="back" id="bCfgVolver" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" stroke="#F4F1EA" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h1 style="font-size:22px">Nueva mesa${c.grupoId?` · ${esc(c.grupoNombre||'')}`:''}</h1></div>
+  $('#cfgView').innerHTML=`<div class="hdr"><button class="back" id="bCfgVolver" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" stroke="#ededed" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h1 style="font-size:22px">Nueva mesa${c.grupoId?` · ${esc(c.grupoNombre||'')}`:''}</h1></div>
   <div class="stack">
     <div><div class="note" style="margin-bottom:8px">Arrancá de una base</div><div class="presets">
       <button type="button" data-base="siempre" class="${cfgBase==='siempre'?'on':''}"><b>Como siempre</b><span>100/200</span></button>
@@ -536,10 +543,10 @@ function renderReglas(){
 /* ---------- cuenta ---------- */
 function renderCuenta(){
   const b=$('#cuentaBox');if(!b)return;
-  $('#bYo').innerHTML=cuenta?av(cuenta.foto,cuenta.nombre,42):'<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" fill="none" stroke="#F4F1EA" stroke-width="2"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0" fill="none" stroke="#F4F1EA" stroke-width="2" stroke-linecap="round"/></svg>';
+  $('#bYo').innerHTML=cuenta?av(cuenta.foto,cuenta.nombre,42):'<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" fill="none" stroke="#ededed" stroke-width="2"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0" fill="none" stroke="#ededed" stroke-width="2" stroke-linecap="round"/></svg>';
   if(!cuentaCargada){b.innerHTML='<p class="note">Cargando tu cuenta…</p>';return}
   if(cuenta){
-    if(eligiendoNombre){const f=formNombre('¡Bienvenido! Elegí tu nombre','Lo armamos con tu cuenta de Google, pero podés cambiarlo. Así te van a ver tus amigos.',{ok:()=>{eligiendoNombre=false;renderCuenta()}});b.innerHTML=f.html;f.bind();renderAdmin();return}
+    if(eligiendoNombre){const f=formNombre('Elegí tu nombre','Lo armamos con tu cuenta de Google, pero podés cambiarlo. Así te van a ver tus amigos.',{ok:()=>{eligiendoNombre=false;renderCuenta()}});b.innerHTML=f.html;f.bind();renderAdmin();return}
     if(cambiandoPin){b.innerHTML=`<h2 style="font-size:18px;margin-bottom:10px">Cambiar contraseña</h2><form id="fPin"><label class="campo">Contraseña o PIN actual<input type="password" id="pAct" maxlength="64" autocomplete="current-password"></label>
       <label class="campo">Nueva (6 o más caracteres)<input type="password" id="pNue" maxlength="64" autocomplete="new-password"></label>
       <div class="row"><button class="b-main">Guardar</button><button type="button" id="bCanc">Cancelar</button></div><div class="err" id="eCta"></div></form>`;
@@ -547,11 +554,11 @@ function renderCuenta(){
       $('#fPin').onsubmit=e=>{e.preventDefault();socket.emit('cambiarPin',{sesion,actual:$('#pAct').value,nuevo:$('#pNue').value},r=>{if(r.error){$('#eCta').textContent=r.error;return}guardarSesion(r.sesion);cambiandoPin=false;renderCuenta()})};
       renderAdmin();return}
     const r=miResumen,t=r&&r.noches?r.total:0;
-    b.innerHTML=`<button class="hola" id="bMiPerfil">${av(cuenta.foto,cuenta.nombre,44)}<span style="flex:1;text-align:left"><span class="note" style="display:block">Hola,</span><b>${esc(cuenta.nombre)}</b></span>
+    b.innerHTML=`<button class="hola" id="bMiPerfil">${av(cuenta.foto,cuenta.nombre,44)}<span style="flex:1;text-align:left"><b style="display:block">${esc(cuenta.nombre)}</b><span class="note">@${esc(cuenta.usuario)}</span></span>
       <svg id="miniCurva" width="84" height="36" aria-hidden="true"></svg>
       <span style="text-align:right"><span class="note" style="display:block">Balance</span><b class="num ${clase(t)}">${r&&r.noches?signo(t):'$0'}</b></span></button>`;
     const np=(r&&r.noches_||[]).filter(n=>esPesos(n.unidad));
-    if(np.length>1){let acc=0;const pts=[0,...np.map(n=>acc+=n.neto)],mn=Math.min(0,...pts),mx=Math.max(0,...pts),rg=(mx-mn)||1,col=acc>=0?'#5BD08A':'#FF8A82';
+    if(np.length>1){let acc=0;const pts=[0,...np.map(n=>acc+=n.neto)],mn=Math.min(0,...pts),mx=Math.max(0,...pts),rg=(mx-mn)||1,col=acc>=0?'#4cc38a':'#ef6b6f';
       $('#miniCurva').innerHTML=`<path d="${pts.map((v,i)=>`${i?'L':'M'}${(3+78*i/(pts.length-1)).toFixed(1)},${(4+28*(1-(v-mn)/rg)).toFixed(1)}`).join('')}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`}
     if(!miResumen&&!renderCuenta.pidiendo){renderCuenta.pidiendo=true;socket.emit('perfil',{sesion},r=>{renderCuenta.pidiendo=false;if(!r.error){miResumen=r;renderCuenta()}})}
     $('#bMiPerfil').onclick=()=>abrirPerfil();
@@ -589,7 +596,7 @@ function renderJugarPc(){
 function renderRanking(){renderJugarPc();
   const vacio='<p class="note">Todavía no hay noches cerradas. Cuando el líder cierre una mesa, acá aparece quién va ganando.</p>';
   if(!rankData)return;
-  $('#rankBox').innerHTML=`<h2>Ranking general <span class="note" style="font:500 14px Inter,sans-serif">en pesos</span></h2>${rankData.length?rankLista(rankData):vacio}`;
+  $('#rankBox').innerHTML=`<h2>Ranking general <span class="note" style="font:500 14px Figtree,sans-serif">en pesos</span></h2>${rankData.length?rankLista(rankData):vacio}`;
   $$('[data-perfil]').forEach(x=>x.onclick=()=>abrirPerfil(x.dataset.perfil));
 }
 
@@ -601,7 +608,7 @@ function abrirPerfil(usuario){
 function cerrarPerfil(){perfilAbierto=null;vista();cargarRanking();renderCuenta()}
 function renderPerfil(){
   const v=$('#perfilView'),p=perfilAbierto;if(!p)return;vista();
-  const volver='<button class="back" id="bVolver" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" stroke="#F4F1EA" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
+  const volver='<button class="back" id="bVolver" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" stroke="#ededed" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
   if(p.cargando){v.innerHTML=`<div class="hdr">${volver}</div><p class="note">Cargando…</p>`;$('#bVolver').onclick=cerrarPerfil;return}
   if(p.error){v.innerHTML=`<div class="hdr">${volver}</div><p class="err">${esc(p.error)}</p>`;$('#bVolver').onclick=cerrarPerfil;return}
   const ahora=new Date(),todas=p.noches_||[];
@@ -613,7 +620,7 @@ function renderPerfil(){
   v.innerHTML=`<div class="hdr">${volver}</div>
   <section class="row" style="flex-wrap:nowrap;gap:16px;margin-bottom:14px">
     <div style="position:relative;flex:none">${av(p.foto,p.nombre,84,'box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--acc);font-size:32px')}
-      ${p.propio?`<button class="camBtn" id="bCam" aria-label="Cambiar foto"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="#101418" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="#101418" stroke-width="2.2"/></svg></button>`:''}</div>
+      ${p.propio?`<button class="camBtn" id="bCam" aria-label="Cambiar foto"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="#141415" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="#141415" stroke-width="2.2"/></svg></button>`:''}</div>
     <div style="flex:1"><h1 style="font-size:26px">${esc(p.nombre)}</h1><div class="note">@${esc(p.usuario)}</div>
       ${p.propio?`<div class="row" style="margin-top:8px" id="fotoOps"><button class="small" id="bFotoMenu">${p.foto?'Cambiar foto':'Poner foto'}</button><button class="small" id="bEditNom">Cambiar nombre</button><button class="small" id="bEditPin">Contraseña</button></div>`:''}</div>
   </section>
@@ -623,7 +630,7 @@ function renderPerfil(){
   <section class="box">
     <div class="row" style="justify-content:space-between"><span class="note">Balance ${perfilPeriodo==='mes'?'de este mes':'total'}</span>
       <div class="seg" role="group" style="grid-template-columns:1fr 1fr;padding:3px"><button data-per="todo" class="small ${perfilPeriodo==='todo'?'on':''}" style="min-height:30px">Todo</button><button data-per="mes" class="small ${perfilPeriodo==='mes'?'on':''}" style="min-height:30px">Este mes</button></div></div>
-    <div class="num ${clase(total)}" style="font:800 44px Sora,sans-serif;letter-spacing:-.8px;margin-top:4px">${signo(total)}</div>
+    <div class="num ${clase(total)}" style="font:600 44px Figtree,sans-serif;letter-spacing:-.8px;margin-top:4px">${signo(total)}</div>
     <div class="note">${ns.length?`${ns.length} ${ns.length===1?'noche cerrada':'noches cerradas'}`:(perfilPeriodo==='mes'?'Este mes todavía no jugó ninguna noche cerrada.':'Todavía no jugó ninguna noche que se haya cerrado.')}</div>
     ${ns.length>1?'<div class="curva"><svg id="curva" role="img" aria-label="Balance acumulado noche a noche"></svg></div>':''}
   </section>
@@ -631,7 +638,7 @@ function renderPerfil(){
     <div class="stat"><span>Ganó</span><b class="num">${gan} de ${ns.length}</b></div><div class="stat"><span>Cajas compradas</span><b class="num">${cajas}</b></div>
     <div class="stat"><span>Mejor noche</span><b class="num ${clase(mejor)}">${signo(mejor)}</b></div><div class="stat"><span>Peor noche</span><b class="num ${clase(peor)}">${signo(peor)}</b></div></div>`:''}
   ${nsT.length?`<h2 style="font-size:18px;margin:16px 0 8px">Noche por noche</h2>
-  <div class="box" style="padding:4px 14px">${nsT.slice().reverse().map(n=>{const eq={u:n.unidad||'pesos'};return`<div class="noche"><div class="row" style="flex-wrap:nowrap"><div style="flex:1"><div style="font-weight:600;text-transform:capitalize">${esc(fecha(n.fecha))}</div><div class="note">Mesa ${esc(n.codigo)} · ${n.cajas} ${n.cajas===1?'caja':'cajas'}${esPesos(eq.u)?'':' · no suma al balance'}</div></div><b class="num ${clase(n.neto)}" style="font:700 16px Sora,sans-serif">${signoU(n.neto,eq)}</b></div>
+  <div class="box" style="padding:4px 14px">${nsT.slice().reverse().map(n=>{const eq={u:n.unidad||'pesos'};return`<div class="noche"><div class="row" style="flex-wrap:nowrap"><div style="flex:1"><div style="font-weight:600;text-transform:capitalize">${esc(fecha(n.fecha))}</div><div class="note">Mesa ${esc(n.codigo)} · ${n.cajas} ${n.cajas===1?'caja':'cajas'}${esPesos(eq.u)?'':' · no suma al balance'}</div></div><b class="num ${clase(n.neto)}" style="font:600 16px Figtree,sans-serif">${signoU(n.neto,eq)}</b></div>
     ${n.pagos.length?`<ul>${n.pagos.map(x=>`<li>${x.monto<0?`${p.propio?'Le pagaste':'Le pagó'} ${enU(-x.monto,eq)} a ${esc(x.a)}`:`${esc(x.a)} ${p.propio?'te pagó':'le pagó'} ${enU(x.monto,eq)}`}</li>`).join('')}</ul>`:''}</div>`}).join('')}</div>`:''}`;
   $('#bVolver').onclick=cerrarPerfil;
   if(p.propio){v.insertAdjacentHTML('beforeend','<button class="b-fold" id="bLogout" style="width:100%;margin:18px 0 10px">Cerrar sesión</button>');$('#bLogout').onclick=cerrarSesion;
@@ -653,8 +660,8 @@ function dibujarCurva(svg,noches){
   let acc=0;const pts=[0,...noches.map(n=>acc+=n.neto)];
   const mn=Math.min(0,...pts),mx=Math.max(0,...pts),pad=14,L=6,R=10,rg=(mx-mn)||1;
   const x=i=>L+(W-L-R)*i/(pts.length-1),y=v=>pad+(H-2*pad)*(1-(v-mn)/rg);
-  const linea=pts.map((v,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(''),col=pts[pts.length-1]>=0?'#5BD08A':'#FF8A82';
-  svg.innerHTML=`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="#3A434E" stroke-dasharray="4 4"/>
+  const linea=pts.map((v,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(''),col=pts[pts.length-1]>=0?'#4cc38a':'#ef6b6f';
+  svg.innerHTML=`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="rgba(237,237,237,.16)" stroke-dasharray="4 4"/>
     <path d="${linea} L${x(pts.length-1)},${y(0)} L${x(0)},${y(0)} Z" fill="${col}" opacity=".12"/>
     <path d="${linea}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
     ${pts.map((v,i)=>i?`<circle cx="${x(i)}" cy="${y(v)}" r="${i===pts.length-1?5:3.5}" fill="${col}"/>`:'').join('')}`;
@@ -798,23 +805,23 @@ function grupoCmd(cmd,extra={}){socket.emit('grupoAdmin',{sesion,id:grupoAbierto
   if(cmd==='salir'){cerrarGrupo();return}grupoAbierto={id:grupoAbierto.id,...r,edit:null};confirmG='';renderGrupo()})}
 function renderGrupo(){
   const v=$('#grupoView'),G=grupoAbierto;if(!G)return;
-  const volver=`<button class="back" id="bGVolver" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" stroke="#F4F1EA" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+  const volver=`<button class="back" id="bGVolver" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" stroke="#ededed" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
   if(G.cargando||G.error){v.innerHTML=`<div class="hdr">${volver}</div>${G.error?`<p class="err">${esc(G.error)}</p>`:'<p class="note">Cargando el grupo…</p>'}`;$('#bGVolver').onclick=cerrarGrupo;return}
   const g=G.grupo,eq=eqDeG(g),admin=G.rol==='admin',link=location.origin+location.pathname+'?g='+g.codigo;
   const txt=`Sumate a nuestro grupo de póker "${g.nombre}": ${link}`;
   const fecha=t=>new Date(t).toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'});
   v.innerHTML=`<div class="hdr">${volver}<div style="flex:1"><h1 style="font-size:24px">${esc(g.nombre)}<span class="badge${g.publico?' pub':''}">${g.publico?'Público':'Privado'}</span></h1><span class="eqPill">${esc(eqTxt(eq))}</span></div></div>
   <div class="gcols"><div>
-    <button class="big-cta" id="bGMesa"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></span><span style="flex:1"><span style="display:block;font:700 19px Sora,sans-serif">Crear mesa del grupo</span><span style="font-size:13px;opacity:.9">Solo se sientan los del grupo</span></span></button>
+    <button class="big-cta" id="bGMesa"><span><b>Crear mesa del grupo</b><small>Solo se sientan los del grupo</small></span><span class="fichas" aria-hidden="true"><i></i><i></i><i></i></span></button>
     ${G.mesas.length?`<section class="box"><h2 style="font-size:17px">Jugándose ahora</h2>${G.mesas.map(m=>`<div class="row" style="padding:8px 0;flex-wrap:nowrap"><span style="flex:1"><b>Mesa ${esc(m.sala)}</b><span class="note" style="display:block">${m.jugadores.length?esc(m.jugadores.join(', ')):'Todavía no se sentó nadie'}</span></span><button class="small b-main" data-sala="${esc(m.sala)}">Entrar</button></div>`).join('')}</section>`:''}
     <section class="box"><h2 style="font-size:17px">Invitar al grupo</h2><div style="height:8px"></div>
       <div class="row"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Pasar por WhatsApp</a><button class="small" id="bGCopy">Copiar link</button>${admin?'<button class="small b-ghost" id="bGCod">Cambiar link</button>':''}</div>
       <p class="note" style="margin:8px 0 0">Código: <b class="num">${esc(g.codigo)}</b></p></section>
     <section class="box"><h2 style="font-size:17px">Miembros (${G.miembros.length})</h2><div class="err" id="eGrp"></div>
-      ${G.miembros.map(m=>{const yo=cuenta&&m.usuario===cuenta.usuario;return`<div class="row" style="padding:8px 0;border-bottom:1px solid #222931;flex-wrap:nowrap">${av(m.foto,m.nombre,34)}<span style="flex:1;font-weight:600">${esc(m.nombre)}${yo?' <span class="note">(vos)</span>':''}${m.rol==='admin'?' <span class="lid">Admin</span>':''}</span>
+      ${G.miembros.map(m=>{const yo=cuenta&&m.usuario===cuenta.usuario;return`<div class="row" style="padding:8px 0;border-bottom:1px solid rgba(237,237,237,.08);flex-wrap:nowrap">${av(m.foto,m.nombre,34)}<span style="flex:1;font-weight:600">${esc(m.nombre)}${yo?' <span class="note">(vos)</span>':''}${m.rol==='admin'?' <span class="lid">Admin</span>':''}</span>
         ${admin&&!yo?`<button class="small" data-rol="${Number(m.id)}" data-r="${m.rol==='admin'?'miembro':'admin'}">${m.rol==='admin'?'Quitar admin':'Hacer admin'}</button><button class="small b-fold" data-sacar="${Number(m.id)}">${confirmG==='s'+m.id?'¿Seguro?':'Sacar'}</button>`:''}</div>`}).join('')}</section>
   </div><div>
-    <section class="box"><h2 style="font-size:17px">Ranking${eq.v?` <span class="note" style="font:500 14px Inter,sans-serif">en ${esc(eq.u)}</span>`:''}</h2>
+    <section class="box"><h2 style="font-size:17px">Ranking${eq.v?` <span class="note" style="font:500 14px Figtree,sans-serif">en ${esc(eq.u)}</span>`:''}</h2>
       ${G.ranking.length?`<ul class="rank">${G.ranking.map((u,i)=>`<li><span class="puesto">${i+1}</span><button class="who" data-perfil="${esc(u.usuario)}">${av(u.foto,u.nombre,34)}<span style="text-align:left;font-weight:600">${esc(u.nombre)}<span class="sub">${u.noches} ${u.noches===1?'noche':'noches'} · ganó ${u.ganadas}</span></span></button><span class="tot num ${clase(u.total)}">${eq.v?signoU(u.total,eq):'—'}</span></li>`).join('')}</ul>`:'<p class="note">Todavía no se cerró ninguna mesa del grupo.</p>'}</section>
     ${G.noches.length?`<section class="box"><h2 style="font-size:17px">Últimas noches</h2>${G.noches.map(n=>{const e=eqDe(n.eqF?n:{});const top=(n.filas||[]).slice().sort((a,b)=>(b.netoF??b.neto)-(a.netoF??a.neto))[0];const pend=n.pagos.filter(x=>!x.pagado).length;
       return`<div class="noche"><div class="row" style="flex-wrap:nowrap"><div style="flex:1"><div style="font-weight:600;text-transform:capitalize">${esc(fecha(n.fecha))}</div><div class="note">Mesa ${esc(n.codigo)}${top?` · ganó ${esc(top.nombre)} ${e.v?signoU(top.neto,e):''}`:''}</div></div><span class="note">${n.pagos.length?(pend?`${pend} sin pagar`:'✓ todo pago'):''}</span></div></div>`}).join('')}</section>`:''}
@@ -831,7 +838,7 @@ function renderGrupo(){
     cfgEdit={...r,eqF:g.eqF,eqV:g.eqV,unidad:g.unidad,grupoId:g.id,grupoNombre:g.nombre,grupoReglas:g.reglas||null};enReglas=true;vista();renderReglas();scrollTo(0,0)};
   v.querySelectorAll('[data-sala]').forEach(b=>b.onclick=()=>irSala(b.dataset.sala));
   v.querySelectorAll('[data-perfil]').forEach(x=>x.onclick=()=>abrirPerfil(x.dataset.perfil));
-  $('#bGCopy').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('#bGCopy').textContent='¡Copiado!'}catch(e){$('#bGCopy').textContent=link}};
+  $('#bGCopy').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('#bGCopy').textContent='Copiado'}catch(e){$('#bGCopy').textContent=link}};
   const bc=$('#bGCod');if(bc)bc.onclick=()=>{if(confirmG!=='cod'){confirmG='cod';bc.textContent='¿Seguro? El link viejo deja de andar';return}grupoCmd('codigo')};
   v.querySelectorAll('[data-rol]').forEach(b=>b.onclick=()=>grupoCmd('rol',{uid:+b.dataset.rol,rol:b.dataset.r}));
   v.querySelectorAll('[data-sacar]').forEach(b=>b.onclick=()=>{const k='s'+b.dataset.sacar;if(confirmG!==k){confirmG=k;renderGrupo();return}grupoCmd('sacar',{uid:+b.dataset.sacar})});
@@ -854,7 +861,7 @@ function renderOnline(){
   if(!cuenta)ob.innerHTML=`<h2 style="font-size:18px">Jugá online con cualquiera</h2><p class="note" style="margin:4px 0 12px">Con fichas de juego, que no valen plata.</p><button class="b-main" id="bOnCta">Entrar o crear cuenta</button>`;
   else{const s=saldoInfo;ob.innerHTML=`<div class="row" style="justify-content:space-between;align-items:flex-end">
       <div><div class="note">Tus fichas</div><div class="saldo num">${s?fmt(s.fichas):'…'}</div></div>
-      <div style="text-align:right"><div class="note">Rating</div><div class="num" style="font:800 26px Sora,sans-serif">${s&&s.rating!=null?fmt(s.rating):'…'}</div></div></div>
+      <div style="text-align:right"><div class="note">Rating</div><div class="num" style="font:600 26px Figtree,sans-serif">${s&&s.rating!=null?fmt(s.rating):'…'}</div></div></div>
     <button class="small" style="margin-top:12px;width:100%" disabled>Más fichas mirando un anuncio · muy pronto</button>`}
   const bo=$('#bOnCta');if(bo)bo.onclick=()=>{tab='jugar';vista();scrollTo(0,0)};
   const f=saldoInfo?saldoInfo.fichas:0;
@@ -950,7 +957,7 @@ function render(){
   let m='';
   if(s.fase==='espera')m=n<2?'Esperando que se sienten al menos dos.':s.pausa?'Mesa en pausa.':'Arranca en unos segundos…';
   else if(s.fase==='fin')m=(s.resultado||[]).map(r=>`${nom(r.id)} gana ${fmt(r.monto)}${r.mano?' con '+r.mano:''}`).join(' · ')+(s.pausa?' · Pausa':'');
-  else if(s.turno)m=me&&s.turno===me.pid?'¡Te toca!':`Le toca a ${nom(s.turno)}`;
+  else if(s.turno)m=me&&s.turno===me.pid?'Te toca':`Le toca a ${nom(s.turno)}`;
   $('#msg').textContent=m;
   renderShare();renderDock();renderSeatPanel();if(!abierta)renderCuentas();renderLog();renderManos();renderHost();
 }
@@ -964,7 +971,7 @@ function renderShare(){
     <div class="row"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Pasar por WhatsApp</a><button class="small" id="bCopy">Copiar link</button></div></div>
     <details class="reglas"><summary>Reglas de esta mesa</summary><ul>${reglas.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></details>`;
   const dd=$('#share details');dd.open=!!renderShare.abierto;dd.ontoggle=()=>{renderShare.abierto=dd.open};
-  $('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('#bCopy').textContent='¡Copiado!'}catch(e){$('#bCopy').textContent=link}};
+  $('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('#bCopy').textContent='Copiado'}catch(e){$('#bCopy').textContent=link}};
   if(S&&S.cfg&&S.cfg.abierta){$('#sheet').hidden=true;return}
   if(S&&S.asientos.length<2&&!renderShare.auto&&S.fase!=='cerrada'){renderShare.auto=true;$('#sheet').hidden=false}
 }
@@ -980,7 +987,7 @@ function relojHtml(s){ // anillo de tiempo + botón para pararlo
   if(!cfgDe().tiempo||s.fase!=='apuestas'||!s.turno)return'';
   if(s.relojParado)return`<div class="reloj"><span class="note" style="flex:1">Tiempo parado.</span></div>`;
   const yo=s.turno===me.pid,puede=yo||soyLider();
-  return`<div class="reloj"><span style="position:relative;width:34px;height:34px;flex:none"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="#2B333C" stroke-width="4"/><circle class="ring" cx="18" cy="18" r="15" fill="none" stroke="#F4F1EA" stroke-width="4" stroke-dasharray="94.2" stroke-dashoffset="0" stroke-linecap="round" transform="rotate(-90 18 18)"/></svg><b class="secs num" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 11px Sora,sans-serif">${cfgDe().tiempo}</b></span>
+  return`<div class="reloj"><span style="position:relative;width:34px;height:34px;flex:none"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(237,237,237,.1)" stroke-width="4"/><circle class="ring" cx="18" cy="18" r="15" fill="none" stroke="#ededed" stroke-width="4" stroke-dasharray="94.2" stroke-dashoffset="0" stroke-linecap="round" transform="rotate(-90 18 18)"/></svg><b class="secs num" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 11px Figtree,sans-serif">${cfgDe().tiempo}</b></span>
     <span style="flex:1;font-size:14px">${yo?'Te quedan unos segundos':'Le toca a '+esc(nom(s.turno))}</span>${puede?`<button class="small" data-parar="1">${yo?'Parar tiempo':'Parar su tiempo'}</button>`:''}</div>`;
 }
 const bindParar=root=>root.querySelectorAll('[data-parar]').forEach(b=>b.onclick=()=>{b.disabled=true;socket.emit('parar')});
@@ -992,7 +999,7 @@ function renderDock(){
   else mine.innerHTML=a?card(null)+card(null):'';
   mine.style.opacity=has&&a.estado!=='fold'?1:.45;
   const jg=has&&a.estado!=='fold'?miJuego():-1;
-  info.innerHTML=a?`<div class="note">${esc(nom(me.pid))} · vos</div><div class="num" style="font:800 22px Sora,sans-serif">${fmt(a.fichas)}</div>${jg>=0?`<span class="jugada">Tenés ${NOMBRES[jg].toLowerCase()}</span>`:''}`:'';
+  info.innerHTML=a?`<div class="note">${esc(nom(me.pid))} · vos</div><div class="num" style="font:600 22px Figtree,sans-serif">${fmt(a.fichas)}</div>${jg>=0?`<span class="jugada">Tenés ${NOMBRES[jg].toLowerCase()}</span>`:''}`:'';
   if(!s){acts.innerHTML='<p class="status">Conectando…</p>';return}
   if(!a){acts.innerHTML='<p class="status">Sentate en la mesa para jugar: más abajo, en “Tu lugar”.</p>';return}
   if(s.fase!=='apuestas'||s.turno!==me.pid){
@@ -1008,8 +1015,8 @@ function renderDock(){
   const half=Math.min(tope,Math.max(minT,s.max+r100((pot+toCall)/2))),full=Math.min(tope,Math.max(minT,s.max+r100(pot+toCall)));
   if(!montoSubir||montoSubir<minT||montoSubir>tope)montoSubir=minT;
   const etiqueta=v=>v>=tope?'All-in':(s.max?'Subir a ':'Apostar ')+fmt(v);
-  acts.innerHTML=`<p class="status"><b>¡Te toca!</b>${toCall?` Para seguir pagás <b class="num">${fmt(Math.min(toCall,a.fichas))}</b>.`:''}</p>${relojHtml(s)}
-  ${canR&&subiendo?`<div class="raise"><div class="row" style="justify-content:space-between;align-items:baseline"><span class="note">${s.max?'Subir a':'Apostar'}</span><b class="num" id="rv" style="font:800 24px Sora,sans-serif">${montoSubir>=tope?'All-in '+fmt(tope):fmt(montoSubir)}</b></div>
+  acts.innerHTML=`<p class="status"><b>Te toca</b>${toCall?` · para seguir pagás <b class="num">${fmt(Math.min(toCall,a.fichas))}</b>`:''}</p>${relojHtml(s)}
+  ${canR&&subiendo?`<div class="raise"><div class="row" style="justify-content:space-between;align-items:baseline"><span class="note">${s.max?'Subir a':'Apostar'}</span><b class="num" id="rv" style="font:600 24px Figtree,sans-serif">${montoSubir>=tope?'All-in '+fmt(tope):fmt(montoSubir)}</b></div>
     <input type="range" id="rg" min="${minT}" max="${tope}" step="${s.sb}" value="${montoSubir}" aria-label="Monto">
     <div class="pre">${[['Mín',minT],['½ pozo',half],['Pozo',full],['All-in',tope]].map(([l,v])=>`<button class="small" data-p="${v}">${l}</button>`).join('')}</div></div>`:''}
   <div class="acts3"><button class="b-fold" data-a="fold" ${wait?'disabled':''}>Al mazo</button>
@@ -1083,16 +1090,16 @@ function renderCierre(){
   const top=c.filas[0],lider=soyLider(),pend=c.pagos.filter(x=>!x.pagado).length;
   $('#cierreSec').innerHTML=`<div><div class="note" style="text-transform:capitalize">${esc(fecha)}</div><h1 style="font-size:30px;margin-top:4px">Mesa cerrada</h1>
     <div class="eqTxt" style="margin-top:10px"><b>${esc(eqTxt(eq))}</b>${eq.v?`<span class="note"> · las cuentas van en ${esc(eq.u)}</span>`:''}</div></div>
-  ${top&&nf(top)>0?`<div class="ganador"><div style="font-size:13px;color:#DDF3E6">El que más ganó</div><div style="font:800 24px Sora,sans-serif">${esc(top.nombre)}</div><div class="num" style="font:800 34px Sora,sans-serif">${eq.v?signoU(top.neto,eq):fx(nf(top))}</div><div style="font-size:13px;color:#DDF3E6">${eq.v?`Ganó ${fichasTxt(nf(top))} · `:''}${top.cajas} ${top.cajas===1?'caja':'cajas'} · terminó con ${fmt(top.fichas)} fichas</div></div>`:''}
-  <div><h2 style="font-size:18px">Quién le paga a quién</h2><p class="note" style="margin:2px 0 10px">${!eq.v?'Se jugó sin valor: nadie le debe nada a nadie.':c.pagos.length?(pend?`${c.pagos.length} ${c.pagos.length===1?'pago':'pagos'} y quedan todos a mano.`:'¡Ya pagaron todos!'):'Nadie le debe nada a nadie.'}</p>
-  <div class="stack" style="gap:10px">${c.pagos.map((x,i)=>{const mio=me&&(me.pid===x.deId||me.pid===x.aId);return`<div class="pago${x.pagado?' hecho':''}"><div class="row" style="flex-wrap:nowrap">${av(fotoDe(x.deId),x.de,38)}<svg width="24" height="14" viewBox="0 0 28 16" aria-hidden="true"><path d="M2 8h22M18 2l6 6-6 6" stroke="#A3ADB7" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>${av(fotoDe(x.aId),x.a,38)}<span style="flex:1;font-size:14px"><b>${esc(x.de)}</b> le debe a <b>${esc(x.a)}</b></span><span style="text-align:right"><b class="num" style="display:block;font:800 18px Sora,sans-serif">${enU(x.monto,eq)}</b>${x.fichas?`<span class="note num">${fichasTxt(x.fichas)}</span>`:''}</span></div>
+  ${top&&nf(top)>0?`<div class="ganador"><div style="font-size:13px;color:#DDF3E6">El que más ganó</div><div style="font:600 24px Figtree,sans-serif">${esc(top.nombre)}</div><div class="num" style="font:600 34px Figtree,sans-serif">${eq.v?signoU(top.neto,eq):fx(nf(top))}</div><div style="font-size:13px;color:#DDF3E6">${eq.v?`Ganó ${fichasTxt(nf(top))} · `:''}${top.cajas} ${top.cajas===1?'caja':'cajas'} · terminó con ${fmt(top.fichas)} fichas</div></div>`:''}
+  <div><h2 style="font-size:18px">Quién le paga a quién</h2><p class="note" style="margin:2px 0 10px">${!eq.v?'Se jugó sin valor: nadie le debe nada a nadie.':c.pagos.length?(pend?`${c.pagos.length} ${c.pagos.length===1?'pago':'pagos'} y quedan todos a mano.`:'Ya pagaron todos'):'Nadie le debe nada a nadie.'}</p>
+  <div class="stack" style="gap:10px">${c.pagos.map((x,i)=>{const mio=me&&(me.pid===x.deId||me.pid===x.aId);return`<div class="pago${x.pagado?' hecho':''}"><div class="row" style="flex-wrap:nowrap">${av(fotoDe(x.deId),x.de,38)}<svg width="24" height="14" viewBox="0 0 28 16" aria-hidden="true"><path d="M2 8h22M18 2l6 6-6 6" stroke="#a1a1a6" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>${av(fotoDe(x.aId),x.a,38)}<span style="flex:1;font-size:14px"><b>${esc(x.de)}</b> le debe a <b>${esc(x.a)}</b></span><span style="text-align:right"><b class="num" style="display:block;font:600 18px Figtree,sans-serif">${enU(x.monto,eq)}</b>${x.fichas?`<span class="note num">${fichasTxt(x.fichas)}</span>`:''}</span></div>
     <div class="row" style="margin-top:10px;flex-wrap:nowrap"><button class="small" style="flex:1" data-copiar="${esc(fmtD(x.monto))}">Copiar monto</button>${mio||lider?`<button class="small ${x.pagado?'b-ok':''}" style="flex:1" data-pagado="${i}">${x.pagado?'✓ Pagado':'Marcar pagado'}</button>`:`<span class="note" style="flex:1;text-align:center">${x.pagado?'✓ Pagado':'Sin pagar'}</span>`}</div></div>`}).join('')}</div></div>
-  <div><h2 style="font-size:18px;margin-bottom:8px">Cómo terminó cada uno</h2><div class="box" style="padding:4px 14px">${c.filas.map(x=>`<div class="row" style="flex-wrap:nowrap;padding:10px 0;border-bottom:1px solid #222931">${av(x.usuarioId?fotoDe(x.id):null,x.nombre,30)}<span style="flex:1;font-weight:600">${esc(x.nombre)}${x.usuarioId?'':' <span class="note">invitado</span>'}<span class="note" style="display:block;font-weight:400">${x.cajas} ${x.cajas===1?'caja':'cajas'} · ${fx(nf(x))}</span></span><b class="num ${clase(nf(x))}" style="text-align:right;font:700 15px Sora,sans-serif">${eq.v?signoU(x.neto,eq):fx(nf(x))}</b></div>`).join('')}</div>
+  <div><h2 style="font-size:18px;margin-bottom:8px">Cómo terminó cada uno</h2><div class="box" style="padding:4px 14px">${c.filas.map(x=>`<div class="row" style="flex-wrap:nowrap;padding:10px 0;border-bottom:1px solid rgba(237,237,237,.08)">${av(x.usuarioId?fotoDe(x.id):null,x.nombre,30)}<span style="flex:1;font-weight:600">${esc(x.nombre)}${x.usuarioId?'':' <span class="note">invitado</span>'}<span class="note" style="display:block;font-weight:400">${x.cajas} ${x.cajas===1?'caja':'cajas'} · ${fx(nf(x))}</span></span><b class="num ${clase(nf(x))}" style="text-align:right;font:600 15px Figtree,sans-serif">${eq.v?signoU(x.neto,eq):fx(nf(x))}</b></div>`).join('')}</div>
   <p class="note" style="margin:8px 0 0">${c.error?'No se pudo guardar en el balance. Avisale al admin.':!c.guardado?'Guardando…':c.grupoId?`Quedó en el ranking del grupo ${esc(c.grupoNombre||'')}${eq.v&&esPesos(eq.u)?' y en el balance de cada uno':''}.`:!eq.v||!esPesos(eq.u)?'Quedó guardada en el historial. No suma al balance ni al ranking general, que van en pesos.':'Quedó guardado en el balance de cada uno. Los invitados no tienen balance.'}</p></div>
   <div class="stack" style="gap:8px;padding-bottom:30px"><a class="btn wa b-big" href="https://wa.me/?text=${encodeURIComponent(resumen)}" target="_blank" rel="noopener">Pasar el resumen por WhatsApp</a>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${cuenta?`<a class="btn" href="./?ver=perfil">Ver mi balance</a>`:'<button id="bCopyRes">Copiar resumen</button>'}<a class="btn" href="${c.grupoId?`./?grupo=${Number(c.grupoId)}`:'./'}">${c.grupoId?'Volver al grupo':'Volver al inicio'}</a></div></div>`;
-  const cr=$('#bCopyRes');if(cr)cr.onclick=async()=>{try{await navigator.clipboard.writeText(resumen);cr.textContent='¡Copiado!'}catch(e){cr.textContent='No se pudo copiar'}};
-  $$('[data-copiar]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copiar);b.textContent='¡Copiado!'}catch(e){b.textContent=b.dataset.copiar}});
+  const cr=$('#bCopyRes');if(cr)cr.onclick=async()=>{try{await navigator.clipboard.writeText(resumen);cr.textContent='Copiado'}catch(e){cr.textContent='No se pudo copiar'}};
+  $$('[data-copiar]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copiar);b.textContent='Copiado'}catch(e){b.textContent=b.dataset.copiar}});
   $$('[data-pagado]').forEach(b=>b.onclick=()=>{b.disabled=true;socket.emit('pagado',{idx:+b.dataset.pagado})});
 }
 function renderCuentas(){
@@ -1123,7 +1130,7 @@ function renderHost(){
   <p class="note" style="margin:14px 0 6px">Ciegas: ${fmt(s.sb)}/${fmt(s.bb)}${s.prox?` · desde la próxima mano ${fmt(s.prox.sb)}/${fmt(s.prox.bb)}`:''}. ${auto}</p>
   <div class="row"><button id="hUp">Subir a ${fmt(sube.sb)}/${fmt(sube.bb)}</button>${baja?`<button id="hDown">Bajar a ${fmt(baja.sb)}/${fmt(baja.bb)}</button>`:''}</div>
   <div class="row" style="margin-top:8px"><button id="hDeal" ${s.fase==='apuestas'||s.asientos.length<2?'disabled':''}>Repartir ya</button><button id="hPause">${s.pausa?'Reanudar':'Pausar al terminar la mano'}</button></div>
-  ${otros.length?`<p class="note" style="margin:14px 0 4px">Jugadores</p>${otros.map(id=>`<div class="row" style="padding:8px 0;border-bottom:1px solid #222931">${av(fotoDe(id),nom(id),30)}<span style="flex:1 1 120px;font-weight:600">${esc(nom(id))}${(s.colideres||[]).includes(id)?' <span class="lid">Co-líder</span>':''}${id===s.lider?' <span class="lid">Líder</span>':''}</span>
+  ${otros.length?`<p class="note" style="margin:14px 0 4px">Jugadores</p>${otros.map(id=>`<div class="row" style="padding:8px 0;border-bottom:1px solid rgba(237,237,237,.08)">${av(fotoDe(id),nom(id),30)}<span style="flex:1 1 120px;font-weight:600">${esc(nom(id))}${(s.colideres||[]).includes(id)?' <span class="lid">Co-líder</span>':''}${id===s.lider?' <span class="lid">Líder</span>':''}</span>
     ${id!==s.lider?`<button class="small" data-kick="${esc(id)}">Sacar</button>`:''}
     ${jefe?`<button class="small" data-co="${esc(id)}">${(s.colideres||[]).includes(id)?'Sacar co-líder':'Co-líder'}</button><button class="small" data-boss="${esc(id)}">Darle el mando</button>`:''}</div>`).join('')}`:''}
   ${(()=>{const cc=s.cuentas||{},con=Object.keys(cc).filter(id=>(cc[id].cajas||0)+(cc[id].pend||0)>1);return con.length?`<p class="note" style="margin:14px 0 6px">¿Alguien compró cajas de más sin querer? Sacale de a una (tiene que tener las fichas sin usar).</p><div class="row">${con.map(id=>`<button class="small" data-quitar="${esc(id)}">Quitar caja a ${esc(nom(id))} (tiene ${(cc[id].cajas||0)+(cc[id].pend||0)})</button>`).join('')}</div>`:''})()}
