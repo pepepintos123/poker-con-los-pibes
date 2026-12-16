@@ -91,7 +91,7 @@ body.invitando #bCrear,body.invitando #fEntrar,body.invitando .hero{display:none
   <div id="tabJugar" class="stack">
     <div class="box" id="invitBox" hidden></div>
     <div class="box" id="cuentaBox"><p class="note">Cargando tu cuenta…</p></div>
-    <button class="big-cta" id="bCrear"><span><b>Crear mesa</b><small>Elegís las reglas y pasás el link</small></span><span class="fichas" aria-hidden="true"><i></i><i></i><i></i></span></button>
+    <button class="big-cta" id="bCrear"><span><b>Crear mesa</b><small>Con tu grupo: elegís las reglas y pasás el link</small></span><span class="fichas" aria-hidden="true"><i></i><i></i><i></i></span></button>
     <form class="box" id="fEntrar"><label for="cod" style="display:flex;align-items:center;gap:10px;font:600 16px Figtree,sans-serif;margin-bottom:10px"><img class="ic3" src="/i/entrar.webp" width="40" height="40" alt="">Entrar con código</label>
       <div class="row" style="flex-wrap:nowrap"><input id="cod" class="cod" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters"><button class="b-main" style="height:58px;padding:0 20px;font:600 16px Figtree,sans-serif">Unirme</button></div>
       <div class="err" id="err"></div></form>
@@ -510,7 +510,15 @@ const BASES={siempre:{nombre:'Como siempre',sub:'100/200 · sin tiempo',r:REGLAS
 let cfgEdit=null,cfgBase='siempre';
 function ultimas(){try{const r=JSON.parse(localStorage.getItem('pokerReglas')||'null');if(!r)return null;
   if(r.eqF===undefined&&r.valor!==undefined){r.eqF=r.caja||5000;r.eqV=r.valor;r.unidad='pesos'}return{...REGLAS_DEF,...r}}catch(e){return null}}
-$('#bCrear').onclick=()=>{const u=ultimas();cfgBase=u?'ultima':'siempre';cfgEdit={...(u||REGLAS_DEF)};enReglas=true;vista();renderReglas();scrollTo(0,0)};
+// las mesas se arman siempre desde un grupo
+$('#bCrear').onclick=()=>{
+  if(!cuenta){const b=$('#cuentaBox');b.scrollIntoView({behavior:'smooth',block:'center'});avisoCrear('Para armar una mesa, entrá a tu cuenta y sumate a un grupo.');return}
+  const gs=grupos||[];
+  if(gs.length===1)return abrirGrupo(gs[0].id);
+  tab='grupos';grupoAbierto=null;perfilAbierto=null;vista();scrollTo(0,0);
+  avisoCrear(gs.length?'Elegí el grupo con el que vas a jugar y tocá "Crear mesa del grupo".':'Las mesas se arman desde un grupo. Creá el tuyo o buscá uno para sumarte.')};
+function avisoCrear(t){let a=$('#avisoCrear');if(!a){a=document.createElement('p');a.id='avisoCrear';a.className='aviso';a.setAttribute('role','status')}
+  const dest=tab==='grupos'?$('#tabGrupos'):$('#tabJugar');dest.prepend(a);a.textContent=t;clearTimeout(avisoCrear.t);avisoCrear.t=setTimeout(()=>a.remove(),9000)}
 function ajustarCaja(c){
   if(c.bb>c.caja){const L=LISTAS.ciegas.filter(p=>p[1]<=c.caja),p=L.length?L[L.length-1]:[Math.max(1,Math.floor(c.caja/4)),Math.max(2,Math.floor(c.caja/2))];c.sb=p[0];c.bb=p[1]}
   if(c.umbral>c.caja)c.umbral=Math.max(0,...LISTAS.umbral.filter(x=>x<=c.caja))}

@@ -695,7 +695,8 @@ io.on('connection', so => {
   so.on('crear', async (d, cb) => {
     const { tok, user } = await ident(d); if ((!user && tok.length < 16) || typeof cb !== 'function') return;
     let reglas = { ...(d && d.reglas || {}) }, extra = null;
-    if (d && d.grupoId) {
+    if (!(d && d.grupoId)) return cb({ error: 'Las mesas se arman desde un grupo. Creá uno o sumate a uno en "Grupos".' });
+    {
       const g = user && await db.grupoPor('id', Number(d.grupoId));
       if (!g || !(await db.rolEn(g.id, user.id))) return cb({ error: 'No sos parte de ese grupo.' });
       reglas = { ...reglas, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad };
