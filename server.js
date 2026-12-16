@@ -137,7 +137,7 @@ function nuevaMesa(reglas) {
   const cfg = limpiarReglas(reglas);
   return { v: 0, fase: 'espera', mano: 0, sb: cfg.sb, bb: cfg.bb, prox: null, caja: cfg.caja, boton: -1, botonId: null,
     asientos: [], comunidad: [], calle: '', turno: null, max: 0, minR: cfg.bb, resultado: null,
-    cuentas: {}, log: [], pausa: false, finAt: 0, esperaDesde: 0, lider: null,
+    cuentas: {}, log: [], pausa: false, iniciada: false, finAt: 0, esperaDesde: 0, lider: null,
     cfg, nivel: 0, nivelProx: 0, nivelDesde: Date.now(), recompras: 0, paso: 0,
     turnoHasta: 0, relojParado: false, colideres: [], solic: { compras: {}, entradas: {} } };
 }
@@ -163,6 +163,7 @@ function crearSala(code, guardado, reglas, extra) {
   const ausentes = {};                                                    // pid -> timer (no se guarda)
   let tNext = null, tEmit = null, tTurno = null, turnoKey = '', tCorrida = null;
   const esLider = pid => pid === s.lider || s.colideres.includes(pid);
+  const arrancada = () => s.cfg.abierta || s.iniciada !== false; // mesas de antes (sin el dato) siguen como venían
   const nivelCiegas = n => ({ sb: s.cfg.sb * 2 ** n, bb: s.cfg.bb * 2 ** n });
   const avisar = (pid, texto) => { for (const so of sockets[pid] || []) so.emit('aviso', texto); };
 
@@ -342,7 +343,7 @@ function crearSala(code, guardado, reglas, extra) {
         log(`${nom(p.pid)} se sienta`);
       }
       for (const a of s.asientos) { const c = s.cuentas[a.id]; if (c && c.pend > 0) { a.fichas += c.pend * s.caja; c.cajas += c.pend; s.recompras += c.pend; c.pend = 0; } }
-      if (!s.pausa && s.asientos.filter(a => a.fichas > 0).length >= 2) {
+      if (!s.pausa && arrancada() && s.asientos.filter(a => a.fichas > 0).length >= 2) {
         if (s.fase === 'espera' && !s.esperaDesde) s.esperaDesde = Date.now();
         const left = s.fase === 'espera' ? 4000 - (Date.now() - s.esperaDesde) : s.finAt + PAUSA - Date.now();
         if (left <= 0) { s.esperaDesde = 0; startHand(); }
@@ -483,6 +484,12 @@ function crearSala(code, guardado, reglas, extra) {
     },
     parar(pid) { pararReloj(pid); },
     darCarta(pid) { darCarta(pid); },
+    empezar(pid) { // la primera mano la arranca el líder (o cualquiera sentado si el líder no está)
+      if (arrancada() || s.fase === 'cerrada') return;
+      const p = players[pid]; if (!esLider(pid) && !(p && p.sentado && !online(s.lider))) return;
+      if (s.asientos.filter(a => a.fichas > 0).length < 2) return avisar(pid, 'Hacen falta al menos dos sentados para empezar.');
+      s.iniciada = true; s.pausa = false; s.esperaDesde = 1; log(`${nom(pid)} arrancó la partida`); tick();
+    },
     revelar(pid, i) { revelar(pid, i); },
     orejaMov(pid, d) { orejaMov(pid, d); },
     actualizarFoto(uid, url) { let hay = false; for (const p of Object.values(players)) if (p.usuarioId === uid) { p.foto = url; hay = true; } if (hay) { s.v++; emitir(); guardar(); } },
@@ -538,7 +545,7 @@ function crearSala(code, guardado, reglas, extra) {
         if (s.colideres.includes(id)) { s.colideres = s.colideres.filter(x => x !== id); log(`${nom(id)} ya no es co-líder`); }
         else { s.colideres = [...s.colideres, id]; log(`${nom(id)} ahora es co-líder`); }
       }
-      else if (d.cmd === 'repartir') { s.pausa = false; if (s.fase !== 'apuestas') { s.finAt = 0; s.esperaDesde = 1; } }
+      else if (d.cmd === 'repartir') { s.pausa = false; s.iniciada = true; if (s.fase !== 'apuestas') { s.finAt = 0; s.esperaDesde = 1; } }
       else if (d.cmd === 'quitarCaja') { // corregir una caja comprada por error
         const id = String(d.pid), c = s.cuentas[id], a = s.asientos[sIdx(id)];
         const libre = !a || s.fase !== 'apuestas' || a.estado === 'afuera' || a.estado === 'fold';
@@ -827,6 +834,7 @@ io.on('connection', so => {
   so.on('recompra', () => { const sa = sala(); if (sa) sa.recompra(so.data.pid); });
   so.on('parar', () => { const sa = sala(); if (sa) sa.parar(so.data.pid); });
   so.on('darCarta', () => { const sa = sala(); if (sa) sa.darCarta(so.data.pid); });
+  so.on('empezar', () => { const sa = sala(); if (sa) sa.empezar(so.data.pid); });
   so.on('revelar', d => { const sa = sala(); if (sa && d) sa.revelar(so.data.pid, d.i); });
   so.on('orejaMov', d => { const sa = sala(); if (sa) sa.orejaMov(so.data.pid, d); });
   so.on('pagado', d => { const sa = sala(); if (sa && d) sa.pagado(so.data.pid, d.idx); });

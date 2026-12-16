@@ -339,7 +339,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 4px;b
 .acts3 [data-a=fold]{background:var(--no);border-color:var(--no);color:#fff}
 .acts3 [data-a=call],.acts3 [data-a=check]{background:var(--ok);border-color:var(--ok);color:#fff}
 .dock:has(.acts3 button:not(:disabled)) .status b:first-child,.dock:has(#bDar) .status b:first-child{color:var(--acc)}
-.dock:has(.acts3 button:not(:disabled)),.dock:has(#bDar){border-top:2px solid var(--acc);background:linear-gradient(rgba(232,163,61,.10),rgba(20,20,21,.97) 60%)}
+.dock:has(.acts3 button:not(:disabled)),.dock:has(#bDar),.dock:has(#bEmpezar:not(:disabled)){border-top:2px solid var(--acc);background:linear-gradient(rgba(232,163,61,.10),rgba(20,20,21,.97) 60%)}
 .raise{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:12px}
 .raise input[type=range]{width:100%;accent-color:var(--acc);min-height:32px;padding:0;border:0;background:none}
 .raise .pre{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
@@ -985,7 +985,7 @@ function render(){
   $('#pot').textContent='Pozo '+fmt(potOf());
   if(suspenso){$('#msg').textContent='Se dan vuelta las cartas…';renderShare();renderDock();renderSeatPanel();renderHost();return}
   let m='';
-  if(s.fase==='espera')m=n<2?'Esperando que se sienten al menos dos.':s.pausa?'Mesa en pausa.':'Arranca en unos segundos…';
+  if(s.fase==='espera')m=n<2?'Esperando que se sienten al menos dos.':!(s.cfg.abierta||s.iniciada!==false)?'Esperando que el líder empiece la partida.':s.pausa?'Mesa en pausa.':'Arranca en unos segundos…';
   else if(s.fase==='fin')m=(s.resultado||[]).map(r=>`${nom(r.id)} gana ${fmt(r.monto)}${r.mano?' con '+r.mano:''}`).join(' · ')+(s.pausa?' · Pausa':'');
   else if(s.corrida&&s.fase==='apuestas')m=me&&s.corrida.quien===me.pid?'All-in · das vos las cartas':`All-in · ${nom(s.corrida.quien)} da las cartas`;
   else if(s.turno)m=me&&s.turno===me.pid?'Te toca':`Le toca a ${nom(s.turno)}`;
@@ -1048,6 +1048,15 @@ function renderDock(){
   const jg=has&&a.estado!=='fold'?miJuego():-1;
   info.innerHTML=a?`<div class="note">${esc(nom(me.pid))} · vos</div><div class="num" style="font:600 22px Figtree,sans-serif">${fmt(a.fichas)}</div>${jg>=0?`<span class="jugada">Tenés ${NOMBRES[jg].toLowerCase()}</span>`:''}`:'';
   if(!s){acts.innerHTML='<p class="status">Conectando…</p>';return}
+  if(s.fase==='espera'&&!(s.cfg.abierta||s.iniciada!==false)){
+    subiendo=false;
+    const n2=s.asientos.filter(x=>x.fichas>0).length,jl=(s.jugadores||{})[s.lider],puedo=soyLider()||(a&&!(jl&&jl.online));
+    acts.innerHTML=puedo?`<p class="status"><b>${n2<2?'Esperando jugadores':'¿Arrancamos?'}</b> · ${n2} sentado${n2===1?'':'s'}</p>
+      <button class="b-acc b-big" id="bEmpezar" style="min-height:56px;font:600 17px Figtree,sans-serif"${n2<2?' disabled':''}>Empezar la partida</button>
+      <p class="note" style="margin:0">${n2<2?'Hacen falta al menos dos sentados.':'Cuando estén todos sentados, tocá y se reparte la primera mano. Después sigue sola.'}</p>`
+      :`<p class="status">Esperando que <b>${esc(nom(s.lider))}</b> empiece la partida · ${n2} sentado${n2===1?'':'s'}</p>`+(a?'':'<p class="note" style="margin:0">Sentate más abajo, en “Tu lugar”.</p>');
+    if($('#bEmpezar'))$('#bEmpezar').onclick=e=>{e.currentTarget.disabled=true;socket.emit('empezar')};
+    return}
   if(!a){acts.innerHTML='<p class="status">Sentate en la mesa para jugar: más abajo, en “Tu lugar”.</p>';return}
   if(s.corrida&&s.fase==='apuestas'){
     subiendo=false;
