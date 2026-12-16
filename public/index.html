@@ -10,7 +10,7 @@
 <meta name="description" content="Póker con tu grupo de siempre: la página reparte, lleva las fichas y al final dice quién le paga a quién.">
 <meta property="og:title" content="Pokerhood">
 <meta property="og:description" content="Póker con tu grupo de siempre: la página reparte, lleva las fichas y al final dice quién le paga a quién.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=DM+Serif+Display&display=swap" rel="stylesheet">
 <style>
 /* Noche de mesa: fondo carbón, paño verde, ficha roja como acento. Botones grandes abajo, al alcance del pulgar. */
@@ -31,6 +31,11 @@ input{font:16px Figtree,sans-serif;min-height:44px;border-radius:10px;border:1px
 .b-main{background:var(--ink);color:var(--bg);border-color:var(--ink)}.b-acc{background:var(--acc);border-color:var(--acc);color:var(--accInk)}.b-ok{background:var(--ok);border-color:var(--ok);color:#fff}
 .b-fold{background:rgba(239,107,111,.10);border-color:rgba(239,107,111,.35);color:#ff9fa2}.b-ghost{background:transparent}.b-big{min-height:48px;font:500 16px Figtree,sans-serif;border-radius:10px;width:100%}
 .small{min-height:36px;font-size:14px;padding:0 12px;border-radius:8px}
+@media (pointer:coarse){.small{min-height:44px}}
+.hero{padding:4px 2px 2px}.hero h1{font:600 28px/1.15 Figtree,sans-serif;letter-spacing:-.01em;margin:0 0 8px}.hero>p{color:var(--sec);margin:0 0 14px;font-size:16px;line-height:1.45}
+.pros{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:10px}.pros li{display:flex;align-items:center;gap:12px;font-size:15px;color:var(--sec)}.pros b{color:var(--ink);font-weight:600}
+body.invitando #bCrear,body.invitando #fEntrar,body.invitando .hero{display:none}
+.tablebox.vacia #board,.tablebox.vacia #pot,.tablebox.vacia #msg{visibility:hidden}
 .err{color:var(--neg);font-size:14px;min-height:1.4em;margin-top:8px}
 .aviso{background:var(--s2);border:1px solid var(--line2);border-left:3px solid var(--acc);border-radius:12px;padding:12px 16px;font-size:15px}
 .wa{background:#25D366;border-color:#25D366;color:#08250F;font-weight:600}
@@ -88,7 +93,7 @@ input{font:16px Figtree,sans-serif;min-height:44px;border-radius:10px;border:1px
     <div class="box" id="cuentaBox"><p class="note">Cargando tu cuenta…</p></div>
     <button class="big-cta" id="bCrear"><span><b>Crear mesa</b><small>Elegís las reglas y pasás el link</small></span><span class="fichas" aria-hidden="true"><i></i><i></i><i></i></span></button>
     <form class="box" id="fEntrar"><label for="cod" style="display:flex;align-items:center;gap:10px;font:600 16px Figtree,sans-serif;margin-bottom:10px"><img class="ic3" src="/i/entrar.webp" width="40" height="40" alt="">Entrar con código</label>
-      <div class="row" style="flex-wrap:nowrap"><input id="cod" class="cod" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters"><button class="b-main" style="height:58px;padding:0 20px;font:600 16px Figtree,sans-serif">Entrar</button></div>
+      <div class="row" style="flex-wrap:nowrap"><input id="cod" class="cod" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters"><button class="b-main" style="height:58px;padding:0 20px;font:600 16px Figtree,sans-serif">Unirme</button></div>
       <div class="err" id="err"></div></form>
     <div class="box" id="gruposBox" hidden></div>
     <div class="box soloPc" id="jOnline"></div>
@@ -193,6 +198,7 @@ input{font:16px Figtree,sans-serif;min-height:44px;border-radius:10px;border:1px
   #inicio .top{display:none}
   .box{padding:20px}
   #tabJugar{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,.9fr);grid-template-rows:auto auto auto 1fr;grid-template-areas:"inv inv inv" "cuenta cta rank" "grupos cod rank" "grupos onl rank";gap:18px;align-items:start}
+  body.sinCuenta #tabJugar{grid-template-areas:"inv inv inv" "cuenta cta rank" "cuenta cod rank" "cuenta onl rank"}
   #invitBox{grid-area:inv}#cuentaBox{grid-area:cuenta}#gruposBox{grid-area:grupos}#bCrear{grid-area:cta;min-height:110px}#fEntrar{grid-area:cod}#jOnline{grid-area:onl}#jRank{grid-area:rank}
   .soloPc:not([hidden]){display:block}
   #tabGrupos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
@@ -453,8 +459,8 @@ let sala=(new URLSearchParams(location.search).get('sala')||'').toUpperCase().re
 /* identidad: un código guardado en el teléfono para recuperar el lugar si se corta */
 let token='';try{token=localStorage.getItem('pokerToken')||''}catch(e){}
 let sesion='';try{sesion=localStorage.getItem('pokerSesion')||''}catch(e){}
-let cuenta=null,cuentaCargada=false,tabCuenta='entrar',cambiandoPin=false,adminLista=null,adminMsg='';
-const guardarSesion=t=>{sesion=t||'';try{t?localStorage.setItem('pokerSesion',t):localStorage.removeItem('pokerSesion')}catch(e){}};
+let cuenta=null,cuentaCargada=false,tabCuenta=(()=>{try{return /[?&]g=/.test(location.search)||!(localStorage.getItem('yaEntro')||localStorage.getItem('pokerSesion'))?'crear':'entrar'}catch(e){return 'entrar'}})(),cambiandoPin=false,adminLista=null,adminMsg='';
+const guardarSesion=t=>{sesion=t||'';try{if(t){localStorage.setItem('pokerSesion',t);localStorage.setItem('yaEntro','1')}else localStorage.removeItem('pokerSesion')}catch(e){}};
 if(token.length<16){const a=new Uint8Array(16);crypto.getRandomValues(a);token=[...a].map(b=>b.toString(16).padStart(2,'0')).join('');try{localStorage.setItem('pokerToken',token)}catch(e){}}
 
 function eval5(cs){
@@ -477,7 +483,7 @@ function vista(){
   const admin=!!(cuenta&&cuenta.admin);if(tab==='admin'&&!admin)tab='jugar';
   $('#tabJugar').hidden=tab!=='jugar';$('#tabGrupos').hidden=tab!=='grupos';$('#tabOnline').hidden=tab!=='online';$('#tabRanking').hidden=tab!=='ranking';$('#tabAdmin').hidden=tab!=='admin';
   $('#nav [data-tab="admin"]').hidden=!admin;
-  $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===(perfilAbierto?'balance':enGrupo?'grupos':tab)));
+  $$('#nav button').forEach(b=>{const on=b.dataset.tab===(perfilAbierto?'balance':enGrupo?'grupos':tab);b.classList.toggle('on',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
 }
 $$('#nav button').forEach(b=>b.onclick=()=>{const t=b.dataset.tab;
   if(t==='balance'){if(cuenta){grupoAbierto=null;abrirPerfil()}else{tab='jugar';perfilAbierto=null;grupoAbierto=null;vista();$('#cuentaBox').scrollIntoView({behavior:'smooth'});const u=$('#cUsr');if(u)u.focus()}return}
@@ -568,6 +574,7 @@ function renderReglas(){
 /* ---------- cuenta ---------- */
 function renderCuenta(){
   const b=$('#cuentaBox');if(!b)return;
+  document.body.classList.toggle('sinCuenta',cuentaCargada&&!cuenta);
   $('#bYo').innerHTML=cuenta?av(cuenta.foto,cuenta.nombre,42):'<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" fill="none" stroke="#ededed" stroke-width="2"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0" fill="none" stroke="#ededed" stroke-width="2" stroke-linecap="round"/></svg>';
   if(!cuentaCargada){b.innerHTML='<p class="note">Cargando tu cuenta…</p>';return}
   if(cuenta){
@@ -588,7 +595,12 @@ function renderCuenta(){
     if(!miResumen&&!renderCuenta.pidiendo){renderCuenta.pidiendo=true;socket.emit('perfil',{sesion},r=>{renderCuenta.pidiendo=false;if(!r.error){miResumen=r;renderCuenta()}})}
     $('#bMiPerfil').onclick=()=>abrirPerfil();
     renderAdmin();return}
-  b.innerHTML=`<div class="tabs"><button type="button" class="${tabCuenta==='entrar'?'on':''}" data-tab="entrar">Entrar</button><button type="button" class="${tabCuenta==='crear'?'on':''}" data-tab="crear">Crear cuenta</button></div>
+  b.innerHTML=`<div class="hero"><h1>Póker con tus amigos, cada uno desde su celu</h1>
+    <p>La página reparte, lleva las fichas y al final de la noche te dice quién le paga a quién.</p>
+    <ul class="pros"><li>${ic('invitar',36)}<span><b>Armás la mesa</b> y pasás el link por WhatsApp</span></li>
+      <li>${ic('caja',36)}<span><b>Ustedes deciden</b> cuánto vale cada ficha</span></li>
+      <li>${ic('pagos',36)}<span><b>Las cuentas salen solas</b> al cerrar la mesa</span></li></ul></div>
+    <div class="tabs"><button type="button" class="${tabCuenta==='entrar'?'on':''}" data-tab="entrar">Entrar</button><button type="button" class="${tabCuenta==='crear'?'on':''}" data-tab="crear">Crear cuenta</button></div>
     ${tabCuenta==='crear'?`<label class="chk"><input type="checkbox" id="cMayor"><span>Soy mayor de 18 y acepto los <a href="terminos.html" target="_blank" rel="noopener">términos</a>. Acá se juega por diversión: la página no maneja plata.</span></label>`:''}
     ${CONFIG.google?`<button type="button" id="gBtn" class="gBtn"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Continuar con Google</span></button><div class="sep"><span>o con usuario y contraseña</span></div>`:''}
     <form id="fCta"><label class="campo">Usuario<input id="cUsr" maxlength="16" autocomplete="username" autocapitalize="none" placeholder="Ej: nacho"></label>
@@ -810,7 +822,7 @@ function verInvitacion(cod){
   socket.emit('verGrupo',{codigo:cod,sesion},r=>{invit={codigo:cod,...r};if(r.soyMiembro){invit=null;history.replaceState(null,'',location.pathname);abrirGrupo(r.id);return}renderInvit()});
 }
 function renderInvit(){
-  const b=$('#invitBox');if(!invit){b.hidden=true;return}
+  const b=$('#invitBox');document.body.classList.toggle('invitando',!!(invit&&!invit.error&&!cuenta));if(!invit){b.hidden=true;return}
   tab='jugar';vista();b.hidden=false;
   if(invit.error){b.innerHTML=`<h2 style="font-size:18px">Invitación</h2><p class="err">${esc(invit.error)}</p><button class="small" id="bInvX">Cerrar</button>`;$('#bInvX').onclick=()=>{invit=null;history.replaceState(null,'',location.pathname);renderInvit()};return}
   b.innerHTML=`<div class="note">Te invitaron a un grupo</div><h2 style="font-size:24px;margin:2px 0 6px">${esc(invit.nombre)}</h2>
@@ -974,7 +986,7 @@ function render(){
       <div class="ult">${esc(!suspenso&&s.fase==='fin'&&a.gano?'+'+fmt(a.gano):a.ult||'')}</div>${a.apuesta>0?`<div class="bet num ${P.lado}"><i></i>${fmt(a.apuesta)}</div>`:''}</div>`;
   }
   if(!n)html=`<div class="empty"><div>${ic('jugar',64)}<br>Mesa vacía. Sentate abajo y pasales el link con “Invitar”.</div></div>`;
-  $('#seats').innerHTML=html;
+  $('#seats').innerHTML=html;$('#table').classList.toggle('vacia',!n);
   const com=(s.comunidad||[]).filter(okCard);
   const cr=s.fase==='apuestas'&&s.corrida&&s.corrida.prox?s.corrida:null,bd=$('#board');
   bd.classList.toggle('corr',!!cr);
@@ -1004,7 +1016,7 @@ function renderShare(){
   const dd=$('#share details');dd.open=!!renderShare.abierto;dd.ontoggle=()=>{renderShare.abierto=dd.open};
   $('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('#bCopy').textContent='Copiado'}catch(e){$('#bCopy').textContent=link}};
   if(S&&S.cfg&&S.cfg.abierta){$('#sheet').hidden=true;return}
-  if(S&&S.asientos.length<2&&!renderShare.auto&&S.fase!=='cerrada'){renderShare.auto=true;$('#sheet').hidden=false}
+  if(S&&S.asientos.length<2&&!renderShare.auto&&S.fase!=='cerrada'&&soyLider()){renderShare.auto=true;$('#sheet').hidden=false}
 }
 
 function updTimer(){
@@ -1054,10 +1066,12 @@ function renderDock(){
     acts.innerHTML=puedo?`<p class="status"><b>${n2<2?'Esperando jugadores':'¿Arrancamos?'}</b> · ${n2} sentado${n2===1?'':'s'}</p>
       <button class="b-acc b-big" id="bEmpezar" style="min-height:56px;font:600 17px Figtree,sans-serif"${n2<2?' disabled':''}>Empezar la partida</button>
       <p class="note" style="margin:0">${n2<2?'Hacen falta al menos dos sentados.':'Cuando estén todos sentados, tocá y se reparte la primera mano. Después sigue sola.'}</p>`
-      :`<p class="status">Esperando que <b>${esc(nom(s.lider))}</b> empiece la partida · ${n2} sentado${n2===1?'':'s'}</p>`+(a?'':'<p class="note" style="margin:0">Sentate más abajo, en “Tu lugar”.</p>');
+      :`<p class="status">Esperando que <b>${esc(nom(s.lider))}</b> empiece la partida · ${n2} sentado${n2===1?'':'s'}</p>`+(a?'':'<button class="b-main b-big" id="bIrSentar">Sentarme en la mesa</button>');
+    if($('#bIrSentar'))$('#bIrSentar').onclick=()=>{const sp=$('#seatPanel');sp.scrollIntoView({behavior:'smooth',block:'center'});const f=sp.querySelector('input,button');if(f)setTimeout(()=>f.focus({preventScroll:true}),350)};
     if($('#bEmpezar'))$('#bEmpezar').onclick=e=>{e.currentTarget.disabled=true;socket.emit('empezar')};
     return}
-  if(!a){acts.innerHTML='<p class="status">Sentate en la mesa para jugar: más abajo, en “Tu lugar”.</p>';return}
+  if(!a){acts.innerHTML='<p class="status">Todavía no estás sentado.</p><button class="b-main b-big" id="bIrSentar">Sentarme en la mesa</button>';
+    $('#bIrSentar').onclick=()=>{const sp=$('#seatPanel');sp.scrollIntoView({behavior:'smooth',block:'center'});const f=sp.querySelector('input,button');if(f)setTimeout(()=>f.focus({preventScroll:true}),350)};return}
   if(s.corrida&&s.fase==='apuestas'){
     subiendo=false;
     const cl=s.calle==='preflop'?'el flop':s.calle==='flop'?'el turn':'el river',yo=s.corrida.quien===me.pid,lid=soyLider(),fl=s.calle==='preflop';
