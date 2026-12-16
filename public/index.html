@@ -128,6 +128,7 @@ body.invitando #bCrear,body.invitando #fEntrar,body.invitando .hero{display:none
 .st .ctl{display:flex;align-items:center;gap:6px;flex:none}
 .st .ctl button{width:44px;height:44px;padding:0;border:0;background:var(--s3);font-size:20px}
 .st .ctl b{min-width:78px;text-align:center;font:600 17px Figtree,sans-serif}
+.st .ctl input.stIn{width:104px;height:44px;padding:0 6px;text-align:center;font:600 17px Figtree,sans-serif;font-variant-numeric:tabular-nums;background:var(--s1);border:1px solid var(--line2);border-radius:10px;color:var(--ink)}
 .seg{display:grid;gap:4px;background:var(--s0);border-radius:12px;padding:4px}
 .seg button{border:0;background:transparent;color:var(--sec);min-height:40px;padding:0 8px;border-radius:8px}.seg button.on{background:var(--ink);color:var(--bg)}
 .tg{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;width:100%;border:0;background:none;padding:0;text-align:left;font:500 15px Figtree,sans-serif}
@@ -510,6 +511,9 @@ let cfgEdit=null,cfgBase='siempre';
 function ultimas(){try{const r=JSON.parse(localStorage.getItem('pokerReglas')||'null');if(!r)return null;
   if(r.eqF===undefined&&r.valor!==undefined){r.eqF=r.caja||5000;r.eqV=r.valor;r.unidad='pesos'}return{...REGLAS_DEF,...r}}catch(e){return null}}
 $('#bCrear').onclick=()=>{const u=ultimas();cfgBase=u?'ultima':'siempre';cfgEdit={...(u||REGLAS_DEF)};enReglas=true;vista();renderReglas();scrollTo(0,0)};
+function ajustarCaja(c){
+  if(c.bb>c.caja){const L=LISTAS.ciegas.filter(p=>p[1]<=c.caja),p=L.length?L[L.length-1]:[Math.max(1,Math.floor(c.caja/4)),Math.max(2,Math.floor(c.caja/2))];c.sb=p[0];c.bb=p[1]}
+  if(c.umbral>c.caja)c.umbral=Math.max(0,...LISTAS.umbral.filter(x=>x<=c.caja))}
 function idxCerca(list,v){let b=0;list.forEach((x,i)=>{if(Math.abs(x-v)<Math.abs(list[b]-v))b=i});return b}
 function renderReglas(){
   const c=cfgEdit,u=ultimas();
@@ -523,7 +527,8 @@ function renderReglas(){
       <button type="button" data-base="siempre" class="${cfgBase==='siempre'?'on':''}"><b>Como siempre</b><span>100/200</span></button>
       <button type="button" data-base="rapida" class="${cfgBase==='rapida'?'on':''}"><b>Rápida</b><span>suben c/20 min</span></button>
       <button type="button" data-base="ultima" class="${cfgBase==='ultima'?'on':''}" ${u?'':'disabled'}><b>La última</b><span>${u?'la anterior':'—'}</span></button></div></div>
-    <section class="box sec"><h2 style="font-size:16px">Caja</h2>${st('caja','Fichas por caja',fmt(c.caja))}</section>
+    <section class="box sec"><h2 style="font-size:16px">Caja</h2><div class="st"><label for="inCaja" style="font-size:15px">Fichas por caja</label><div class="ctl"><button type="button" data-st="caja" data-d="-1" aria-label="Menos">–</button><input id="inCaja" class="stIn" inputmode="numeric" autocomplete="off" value="${fmt(c.caja)}"><button type="button" data-st="caja" data-d="1" aria-label="Más">+</button></div></div>
+      <p class="note" style="margin:6px 0 0">Tocá el número para poner la cantidad que quieras (entre 500 y 1.000.000).</p></section>
     ${c.grupoId?`<section class="box sec"><h2 style="font-size:16px">Valor de la ficha</h2><p class="eqTxt" style="margin:0"><b>${esc(eqTxt(eqDe(c)))}</b><br><span class="note">Lo define el grupo. Lo puede cambiar un admin desde la página del grupo. Solo se pueden sentar los del grupo.</span></p></section>`:''}
     <section class="box sec" id="eqBox" ${c.grupoId?'hidden':''}><h2 style="font-size:16px">¿Cuánto vale una ficha?</h2>
       <p class="note" style="margin:-6px 0 0">Lo decide el grupo. Con esto, al cerrar la mesa sale clarito quién le debe cuánto a quién.</p>
@@ -563,8 +568,13 @@ function renderReglas(){
     cfgEdit={...(cfgBase==='ultima'?ultimas():cfgBase==='siempre'&&c.grupoReglas?{...REGLAS_DEF,...c.grupoReglas}:BASES[cfgBase].r),...g,grupoReglas:c.grupoReglas};renderReglas()});
   v.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{const k=b.dataset.st,d=+b.dataset.d;cfgBase='';
     if(k==='ciegas'){const L=LISTAS.ciegas,i=Math.max(0,Math.min(L.length-1,L.findIndex(p=>p[1]>=c.bb)+d));const p=L[i<0?2:i];c.sb=p[0];c.bb=p[1];if(c.bb>c.caja)c.bb=L[Math.max(0,i-1)][1];}
+    else if(k==='caja'){const L=LISTAS.caja;c.caja=d>0?(L.find(x=>x>c.caja)??Math.min(1000000,c.caja*2)):([...L].reverse().find(x=>x<c.caja)??Math.max(500,Math.floor(c.caja/2)));ajustarCaja(c)}
     else{const L=k==='umbral'?LISTAS.umbral.filter(x=>x<=c.caja):LISTAS[k],i=Math.max(0,Math.min(L.length-1,idxCerca(L,c[k])+d));c[k]=L[i]}
     if(c.umbral>c.caja)c.umbral=Math.max(...LISTAS.umbral.filter(x=>x<=c.caja));renderReglas()});
+  const ic2=$('#inCaja');if(ic2){
+    const fijar=()=>{const n=parseInt(ic2.value.replace(/\D/g,''),10);if(!n){ic2.value=fmt(c.caja);return}
+      const v2=Math.max(500,Math.min(1000000,n));if(v2!==c.caja){c.caja=v2;cfgBase='';ajustarCaja(c)}renderReglas()};
+    ic2.onfocus=()=>{ic2.value=String(c.caja);ic2.select()};ic2.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ic2.blur()}};ic2.onblur=fijar}
   v.querySelectorAll('[data-seg]').forEach(b=>b.onclick=()=>{const k=b.dataset.seg;c[k]=typeof REGLAS_DEF[k]==='number'?+b.dataset.v:b.dataset.v;cfgBase='';renderReglas()});
   v.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{const k=b.dataset.tg;if(k==='entrada')c.entrada=c.entrada==='aprobacion'?'libre':'aprobacion';else c[k]=!c[k];cfgBase='';renderReglas()});
   $('#bCrearMesa').onclick=()=>{const {grupoId,grupoNombre,grupoReglas,...reglas}=c;if(!grupoId)try{localStorage.setItem('pokerReglas',JSON.stringify(reglas))}catch(e){}
