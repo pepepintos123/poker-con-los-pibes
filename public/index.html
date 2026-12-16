@@ -34,7 +34,8 @@ input{font:16px Figtree,sans-serif;min-height:44px;border-radius:10px;border:1px
 @media (pointer:coarse){.small{min-height:44px}}
 .hero{padding:4px 2px 2px}.hero h1{font:600 28px/1.15 Figtree,sans-serif;letter-spacing:-.01em;margin:0 0 8px}.hero>p{color:var(--sec);margin:0 0 14px;font-size:16px;line-height:1.45}
 .pros{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:10px}.pros li{display:flex;align-items:center;gap:12px;font-size:15px;color:var(--sec)}.pros b{color:var(--ink);font-weight:600}
-body.invitando #bCrear,body.invitando #fEntrar,body.invitando .hero{display:none}
+#bCrear{display:none!important}
+body.invitando #fEntrar,body.invitando .hero,body.invitando #gruposBox{display:none}
 .tablebox.vacia #board,.tablebox.vacia #pot,.tablebox.vacia #msg{visibility:hidden}
 .err{color:var(--neg);font-size:14px;min-height:1.4em;margin-top:8px}
 .aviso{background:var(--s2);border:1px solid var(--line2);border-left:3px solid var(--acc);border-radius:12px;padding:12px 16px;font-size:15px}
@@ -91,11 +92,12 @@ body.invitando #bCrear,body.invitando #fEntrar,body.invitando .hero{display:none
   <div id="tabJugar" class="stack">
     <div class="box" id="invitBox" hidden></div>
     <div class="box" id="cuentaBox"><p class="note">Cargando tu cuenta…</p></div>
-    <button class="big-cta" id="bCrear"><span><b>Crear mesa</b><small>Con tu grupo: elegís las reglas y pasás el link</small></span><span class="fichas" aria-hidden="true"><i></i><i></i><i></i></span></button>
-    <form class="box" id="fEntrar"><label for="cod" style="display:flex;align-items:center;gap:10px;font:600 16px Figtree,sans-serif;margin-bottom:10px"><img class="ic3" src="/i/entrar.webp" width="40" height="40" alt="">Entrar con código</label>
-      <div class="row" style="flex-wrap:nowrap"><input id="cod" class="cod" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters"><button class="b-main" style="height:58px;padding:0 20px;font:600 16px Figtree,sans-serif">Unirme</button></div>
-      <div class="err" id="err"></div></form>
     <div class="box" id="gruposBox" hidden></div>
+    <button class="big-cta" id="bCrear"><span><b>Crear mesa</b><small>Con tu grupo: elegís las reglas y pasás el link</small></span><span class="fichas" aria-hidden="true"><i></i><i></i><i></i></span></button>
+    <form class="box" id="fEntrar"><label for="cod" style="display:flex;align-items:center;gap:10px;font:600 16px Figtree,sans-serif;margin-bottom:10px"><img class="ic3" src="/i/entrar.webp" width="40" height="40" alt="">¿Te pasaron un link o un código?</label>
+      <div class="row" style="flex-wrap:nowrap"><input id="cod" class="codL" placeholder="Pegalo acá" autocomplete="off" autocapitalize="characters" enterkeyhint="go"><button class="b-main" style="height:52px;padding:0 20px;font:600 16px Figtree,sans-serif">Unirme</button></div>
+      <p class="note" style="margin:8px 0 0">Sirve el link de WhatsApp, el código de la mesa (4 letras) o el del grupo (6).</p>
+      <div class="err" id="err"></div></form>
     <div class="box soloPc" id="jOnline"></div>
     <div class="box soloPc" id="jRank"></div>
   </div>
@@ -106,11 +108,9 @@ body.invitando #bCrear,body.invitando #fEntrar,body.invitando .hero{display:none
 </main>
 <nav class="nav" id="nav" hidden aria-label="Secciones"><div>
   <a href="./" class="navLogo logo"><img class="chipLogo" src="/ficha.png" width="32" height="32" alt="">Pokerhood</a>
-  <button data-tab="jugar" class="on"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></svg>Jugar</button>
-  <button data-tab="grupos"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3.2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="17" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 19a6 6 0 0 1 12 0M14.5 19a4.5 4.5 0 0 1 7-3.7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Grupos</button>
+  <button data-tab="jugar" class="on"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5V20h-5v-5.5H9V20H4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Inicio</button>
   <button data-tab="online"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Online</button>
-  <button data-tab="ranking"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V11M12 20V5M18 20v-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Ranking</button>
-  <button data-tab="balance"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Mi balance</button>
+  <button data-tab="balance"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Yo</button>
   <a href="aprender.html" class="navApr">Aprender</a>
   <button data-tab="admin" hidden><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Admin</button>
 </div></nav>
@@ -164,6 +164,16 @@ body.invitando #bCrear,body.invitando #fEntrar,body.invitando .hero{display:none
 .gcard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;justify-content:flex-start;min-height:64px;padding:10px 12px;border-radius:16px;background:var(--s2);border:1px solid var(--line2);margin-top:8px}
 .gcard .gic{width:42px;height:42px;border-radius:12px;background:var(--acc);display:flex;align-items:center;justify-content:center;font:600 18px Figtree,sans-serif;color:#fff;flex:none}
 .gcard b{display:block;font:600 16px Figtree,sans-serif}.gcard span.note{display:block;font-weight:400}
+.codL{flex:1;min-width:0;height:52px;font:600 17px Figtree,sans-serif;letter-spacing:.04em}
+.resR{list-style:none;margin:0;padding:0;display:grid;gap:8px}.resR li{display:flex;justify-content:space-between;gap:12px;font-size:15px}.resR span{color:var(--mut)}.resR b{font-weight:600;text-align:right}
+#masReglas>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:1px solid var(--line2);border-radius:12px;font:600 15px Figtree,sans-serif;color:var(--sec)}
+#masReglas>summary::-webkit-details-marker{display:none}#masReglas>summary::after{content:'';width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px)}
+#masReglas[open]>summary::after{transform:rotate(-135deg) translateY(-2px)}
+.gfila{display:flex;align-items:center;gap:10px;border-bottom:1px solid rgba(237,237,237,.08)}.gfila:last-child{border-bottom:0}
+.gfila .gcard{flex:1;min-width:0;border:0;margin:0;background:none;padding:12px 0}.gfila .gcard b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bJugar{flex:none;min-height:44px;padding:0 18px;border-radius:12px;font:600 15px Figtree,sans-serif}
+.bJugar.ir{background:radial-gradient(120% 140% at 30% 20%,var(--felt1,#2f7a4f),var(--felt2,#1b4d33));border-color:#3b2418;color:#fff}
+.vacioG{display:grid;gap:10px;margin-top:12px}
 .vivo{display:inline-flex;align-items:center;gap:6px;color:var(--pos);font-size:12px;font-weight:500;margin-left:8px;vertical-align:1px}.vivo::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--pos)}
 .nivel{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(237,237,237,.08)}.nivel:last-child{border-bottom:0}
 .nivel .cb{font:600 15px Figtree,sans-serif;background:var(--s0);border-radius:10px;padding:8px 10px;min-width:84px;text-align:center}
@@ -198,9 +208,9 @@ body.invitando #bCrear,body.invitando #fEntrar,body.invitando .hero{display:none
   .app{max-width:1240px;padding:28px 28px 60px}
   #inicio .top{display:none}
   .box{padding:20px}
-  #tabJugar{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,.9fr);grid-template-rows:auto auto auto 1fr;grid-template-areas:"inv inv inv" "cuenta cta rank" "grupos cod rank" "grupos onl rank";gap:18px;align-items:start}
-  body.sinCuenta #tabJugar{grid-template-areas:"inv inv inv" "cuenta cta rank" "cuenta cod rank" "cuenta onl rank"}
-  #invitBox{grid-area:inv}#cuentaBox{grid-area:cuenta}#gruposBox{grid-area:grupos}#bCrear{grid-area:cta;min-height:110px}#fEntrar{grid-area:cod}#jOnline{grid-area:onl}#jRank{grid-area:rank}
+  #tabJugar{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,.9fr);grid-template-rows:auto auto auto 1fr;grid-template-areas:"inv inv rank" "cuenta cuenta rank" "grupos grupos rank" "cod onl rank";gap:18px;align-items:start}
+  body.sinCuenta #tabJugar{grid-template-areas:"inv inv inv" "cuenta cod rank" "cuenta onl rank" "cuenta . rank"}
+  #invitBox{grid-area:inv}#cuentaBox{grid-area:cuenta}#gruposBox{grid-area:grupos}#bCrear{display:none}#fEntrar{grid-area:cod}#jOnline{grid-area:onl}#jRank{grid-area:rank}
   .soloPc:not([hidden]){display:block}
   #tabGrupos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
   #tabOnline{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto 1fr;grid-template-areas:"saldo rank" "lobby rank";gap:18px;align-items:start}
@@ -252,7 +262,7 @@ body.invitando #bCrear,body.invitando #fEntrar,body.invitando .hero{display:none
 .presets button{min-height:62px}
 @media (min-width:980px){
   #tabJugar .box,#tabGrupos .box,#tabOnline .box{border-top:0;padding-top:0}
-  #tabJugar>#gruposBox,#tabJugar>#jOnline{border-top:1px solid rgba(237,237,237,.08);padding-top:18px}
+  #tabJugar>#jOnline{border-top:1px solid rgba(237,237,237,.08);padding-top:18px}
   .lobby{display:grid;grid-template-columns:1fr 1fr;column-gap:36px}
   .stake:nth-last-child(2){border-bottom:0}
   #tabOnline{grid-template-rows:auto 1fr}
@@ -484,7 +494,7 @@ function vista(){
   const admin=!!(cuenta&&cuenta.admin);if(tab==='admin'&&!admin)tab='jugar';
   $('#tabJugar').hidden=tab!=='jugar';$('#tabGrupos').hidden=tab!=='grupos';$('#tabOnline').hidden=tab!=='online';$('#tabRanking').hidden=tab!=='ranking';$('#tabAdmin').hidden=tab!=='admin';
   $('#nav [data-tab="admin"]').hidden=!admin;
-  $$('#nav button').forEach(b=>{const on=b.dataset.tab===(perfilAbierto?'balance':enGrupo?'grupos':tab);b.classList.toggle('on',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
+  $$('#nav button').forEach(b=>{const on=b.dataset.tab===(perfilAbierto||tab==='ranking'?'balance':enGrupo||tab==='grupos'?'jugar':tab);b.classList.toggle('on',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
 }
 $$('#nav button').forEach(b=>b.onclick=()=>{const t=b.dataset.tab;
   if(t==='balance'){if(cuenta){grupoAbierto=null;abrirPerfil()}else{tab='jugar';perfilAbierto=null;grupoAbierto=null;vista();$('#cuentaBox').scrollIntoView({behavior:'smooth'});const u=$('#cUsr');if(u)u.focus()}return}
@@ -499,7 +509,13 @@ socket.on('connect',()=>{$('#conn').style.display='none';
       else if(q.get('ver')==='perfil'&&c){history.replaceState(null,'',location.pathname);abrirPerfil()}
       if(tab==='online')cargarOnline()}})});
 socket.on('noSala',d=>{sala='';history.replaceState(null,'',location.pathname);vista();$('#err').textContent='Esa sala no existe o ya se cerró. Revisá el código o creá una nueva.'});
-$('#fEntrar').onsubmit=e=>{e.preventDefault();const c=$('#cod').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==4){$('#err').textContent='El código tiene 4 letras o números.';return}$('#err').textContent='';irSala(c)};
+$('#fEntrar').onsubmit=e=>{e.preventDefault();const t=$('#cod').value.trim(),er=$('#err');er.textContent='';
+  const ms=t.match(/[?&]sala=([a-z0-9]{4})/i),mg=t.match(/[?&]g=([a-z0-9]+)/i);
+  if(ms)return irSala(ms[1].toUpperCase());
+  const c=(mg?mg[1]:t).toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!mg&&c.length===4)return irSala(c);
+  if(c.length===6){history.replaceState(null,'','?g='+c);return verInvitacion(c)}
+  er.textContent=t?'No reconozco ese código. La mesa tiene 4 letras y el grupo 6; también podés pegar el link entero.':'Pegá el link o escribí el código.'};
 $('#bYo').onclick=()=>{if(cuenta)abrirPerfil();else{$('#cuentaBox').scrollIntoView({behavior:'smooth'});const u=$('#cUsr');if(u)u.focus()}};
 
 /* ---------- crear mesa: reglas con botones grandes ---------- */
@@ -507,7 +523,7 @@ const LISTAS={caja:[1000,2000,2500,3000,5000,10000,20000,50000],valor:[0,1000,20
   ciegas:[[25,50],[50,100],[100,200],[200,400],[250,500],[500,1000],[1000,2000]],cadaMin:[10,15,20,30,45,60],cadaCajas:[1,2,3,4,5,6,8,10],
   umbral:[0,500,1000,1500,2000,2500,3000,5000],maxJug:[2,3,4,5,6,7,8,9]};
 const BASES={siempre:{nombre:'Como siempre',sub:'100/200 · sin tiempo',r:REGLAS_DEF},rapida:{nombre:'Rápida',sub:'suben cada 20 min',r:{...REGLAS_DEF,subida:'tiempo',cadaMin:20,tiempo:30}}};
-let cfgEdit=null,cfgBase='siempre';
+let cfgEdit=null,cfgBase='siempre',reglasAbiertas=false;
 function ultimas(){try{const r=JSON.parse(localStorage.getItem('pokerReglas')||'null');if(!r)return null;
   if(r.eqF===undefined&&r.valor!==undefined){r.eqF=r.caja||5000;r.eqV=r.valor;r.unidad='pesos'}return{...REGLAS_DEF,...r}}catch(e){return null}}
 // las mesas se arman siempre desde un grupo
@@ -535,6 +551,10 @@ function renderReglas(){
       <button type="button" data-base="siempre" class="${cfgBase==='siempre'?'on':''}"><b>Como siempre</b><span>100/200</span></button>
       <button type="button" data-base="rapida" class="${cfgBase==='rapida'?'on':''}"><b>Rápida</b><span>suben c/20 min</span></button>
       <button type="button" data-base="ultima" class="${cfgBase==='ultima'?'on':''}" ${u?'':'disabled'}><b>La última</b><span>${u?'la anterior':'—'}</span></button></div></div>
+    <section class="box sec" id="resumenR"><h2 style="font-size:16px">${c.grupoNombre?`Mesa de ${esc(c.grupoNombre)}`:'Tu mesa'}</h2>
+      <ul class="resR"><li><span>Caja</span><b>${fmt(c.caja)} fichas</b></li><li><span>Cada ficha</span><b>${esc(eqTxt(eqDe(c)))}</b></li>
+        <li><span>Ciegas</span><b>${fmt(c.sb)}/${fmt(c.bb)}, ${sub}</b></li><li><span>Tiempo por jugada</span><b>${c.tiempo?c.tiempo+' segundos':'Sin límite'}</b></li></ul></section>
+    <details id="masReglas" ${reglasAbiertas?'open':''}><summary>Cambiar reglas</summary><div class="stack" style="margin-top:14px">
     <section class="box sec"><h2 style="font-size:16px">Caja</h2><div class="st"><label for="inCaja" style="font-size:15px">Fichas por caja</label><div class="ctl"><button type="button" data-st="caja" data-d="-1" aria-label="Menos">–</button><input id="inCaja" class="stIn" inputmode="numeric" autocomplete="off" value="${fmt(c.caja)}"><button type="button" data-st="caja" data-d="1" aria-label="Más">+</button></div></div>
       <p class="note" style="margin:6px 0 0">Tocá el número para poner la cantidad que quieras (entre 500 y 1.000.000).</p></section>
     ${c.grupoId?`<section class="box sec"><h2 style="font-size:16px">Valor de la ficha</h2><p class="eqTxt" style="margin:0"><b>${esc(eqTxt(eqDe(c)))}</b><br><span class="note">Lo define el grupo. Lo puede cambiar un admin desde la página del grupo. Solo se pueden sentar los del grupo.</span></p></section>`:''}
@@ -548,18 +568,20 @@ function renderReglas(){
       <div><div style="font-size:15px;margin-bottom:8px">¿Cómo suben? (se duplican)</div>${seg('subida',[['manual','A mano'],['tiempo','Por tiempo'],['cajas','Por cajas']])}</div>
       ${c.subida==='tiempo'?st('cadaMin','Cada cuántos minutos',c.cadaMin+' min'):''}${c.subida==='cajas'?st('cadaCajas','Cada cuántas cajas compradas',c.cadaCajas):''}
       ${c.subida==='manual'?`<p class="note" style="margin:0">El líder las duplica con un botón: ${fmt(c.sb)}/${fmt(c.bb)} → ${fmt(c.sb*2)}/${fmt(c.bb*2)}.</p>`:''}</section>
-    <section class="box sec"><h2 style="font-size:16px">Comprar cajas</h2>${st('umbral','Se puede con estas fichas o menos',fmt(c.umbral))}
+    <section class="box sec"><h2 style="font-size:16px">Recomprar</h2>${st('umbral','Recomprar cuando te quedan',fmt(c.umbral)+' o menos')}
       <div><div style="font-size:15px;margin-bottom:8px">Máximo por jugador</div>${seg('maxCajas',[[0,'Sin límite'],[2,'2'],[3,'3'],[5,'5']])}</div>
       ${tg('aprobarCompras','El líder aprueba cada compra',!!c.aprobarCompras)}</section>
     <section class="box sec"><h2 style="font-size:16px">Jugadores y tiempo</h2>${tg('entrada','El líder acepta a cada uno que entra',c.entrada==='aprobacion')}
       ${st('maxJug','Máximo en la mesa',c.maxJug)}
       <div><div style="font-size:15px;margin-bottom:8px">Tiempo por jugada</div>${seg('tiempo',[[0,'Sin tiempo'],[30,'30 s'],[60,'60 s']])}
       <p class="note" style="margin:8px 0 0">Con tiempo, el que juega puede tocar “Parar tiempo”.</p></div></section>
+  </div></details>
   </div>
-  <div class="foot"><p class="note" style="margin:0 0 10px"><span id="eqFoot"></span> · ciegas ${fmt(c.sb)}/${fmt(c.bb)}, ${sub} · compra con ${fmt(c.umbral)} o menos${c.tiempo?` · ${c.tiempo} s por jugada`:''}</p>
+  <div class="foot"><p class="note" id="footRes" style="margin:0 0 10px"${reglasAbiertas?'':' hidden'}><span id="eqFoot"></span> · ciegas ${fmt(c.sb)}/${fmt(c.bb)}, ${sub} · compra con ${fmt(c.umbral)} o menos${c.tiempo?` · ${c.tiempo} s por jugada`:''}</p>
     <button class="b-acc b-big" id="bCrearMesa">Crear mesa</button><div class="err" id="eCfg"></div></div>`;
   const v=$('#cfgView');
   $('#bCfgVolver').onclick=()=>{enReglas=false;vista()};
+  $('#masReglas').ontoggle=e=>{reglasAbiertas=e.target.open;$('#footRes').hidden=!reglasAbiertas};
   const eqUpd=()=>{const eq=eqDe(c),caja=eq.v?enU(c.caja*eq.v/eq.f,eq):'';
     $('#eqTxt').innerHTML=`<b>${esc(eqTxt(eq))}</b>${eq.v?`<br><span class="note">Una caja de ${fmt(c.caja)} fichas vale ${esc(caja)}.${esPesos(eq.u)?'':' El balance y el ranking suman solo las noches en pesos.'}</span>`:''}`;
     $('#eqFoot').textContent=eq.v?`Caja ${caja}`:'Sin valor'};
@@ -660,6 +682,13 @@ function abrirPerfil(usuario){
   perfilAbierto={cargando:true};perfilPeriodo='todo';vista();renderPerfil();scrollTo(0,0);
   socket.emit('perfil',{sesion,usuario},r=>{perfilAbierto=r;renderPerfil()});
 }
+// en "Yo" también están el ranking general y para aprender (salieron de la barra de abajo)
+const _renderPerfil=renderPerfil;
+renderPerfil=function(){_renderPerfil();const p=perfilAbierto,v=$('#perfilView');if(!p||p.cargando||p.error||!p.propio)return;
+  v.insertAdjacentHTML('beforeend',`<section class="box" style="margin-top:18px;padding:4px 14px">
+    <button class="gcard" id="bYoRank">${ic('ranking',36)}<span style="flex:1"><b>Ranking general</b><span class="note">Quién va ganando entre todos</span></span></button>
+    <a class="gcard" href="aprender.html" style="text-decoration:none;color:inherit">${ic('aprender',36)}<span style="flex:1"><b>Aprender a jugar</b><span class="note">Qué mano gana, en 2 minutos</span></span></a></section>`);
+  $('#bYoRank').onclick=()=>{perfilAbierto=null;tab='ranking';vista();cargarRanking();scrollTo(0,0)}};
 function cerrarPerfil(){perfilAbierto=null;vista();cargarRanking();renderCuenta()}
 function renderPerfil(){
   const v=$('#perfilView'),p=perfilAbierto;if(!p)return;vista();
@@ -792,12 +821,26 @@ function bindEq(root,o,pref,rerender){
   if(f)f.oninput=()=>{o.eqF=Math.max(1,Math.round(n(f.value,1)))||1;upd()};if(v)v.oninput=()=>{o.eqV=Math.round(n(v.value,0)*100)/100;upd()};if(u)u.oninput=()=>{o.unidad=u.value.trim()||'pesos';upd()};
 }
 const tarjetaG=g=>`<button class="gcard" data-g="${Number(g.id)}"><span class="gic">${esc(g.nombre.trim().charAt(0).toUpperCase())}</span><span style="flex:1"><b>${esc(g.nombre)}${g.mesas?'<span class="vivo">jugando</span>':''}</b><span class="note">${g.miembros} ${g.miembros===1?'miembro':'miembros'} · ${esc(eqTxt(eqDeG(g)))}</span></span></button>`;
+function jugarGrupo(g,btn){if(!g)return;
+  if((g.abiertas||[]).length)return irSala(g.abiertas[0]);
+  if(btn)btn.disabled=true;
+  socket.emit('grupo',{sesion,id:g.id},r=>{if(btn)btn.disabled=false;if(!r||r.error)return abrirGrupo(g.id);
+    if(r.mesas&&r.mesas.length)return irSala(r.mesas[0].sala);
+    const G=r.grupo,base=G.reglas?{...REGLAS_DEF,...G.reglas}:{...REGLAS_DEF};cfgBase='siempre';reglasAbiertas=false;
+    cfgEdit={...base,eqF:G.eqF,eqV:G.eqV,unidad:G.unidad,grupoId:G.id,grupoNombre:G.nombre,grupoReglas:G.reglas||null};enReglas=true;vista();renderReglas();scrollTo(0,0)})}
 function renderGrupos(){
   // Jugar: tus grupos, a mano
   const mini=$('#gruposBox');
   if(mini){mini.hidden=!cuenta;if(cuenta){const gs=grupos||[];
-    mini.innerHTML=`<div class="row" style="justify-content:space-between"><div class="ihd">${ic('grupos')}<h2 style="font-size:18px">Tus grupos</h2></div><button class="small" data-ir="grupos">${gs.length?'Ver todos':'Buscar o crear'}</button></div>${gs.length?gs.slice(0,4).map(tarjetaG).join(''):'<p class="note" style="margin:6px 0 0">Todavía no estás en ningún grupo.</p>'}`;
-    mini.querySelectorAll('[data-g]').forEach(x=>x.onclick=()=>abrirGrupo(+x.dataset.g));mini.querySelector('[data-ir]').onclick=()=>{tab='grupos';vista();cargarGrupos();buscarGrupos();scrollTo(0,0)}}}
+    mini.innerHTML=`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div class="ihd">${ic('grupos')}<h2 style="font-size:20px">Tus grupos</h2></div>${gs.length?'<button class="small" data-ir="grupos">Crear o buscar</button>':''}</div>`+
+      (grupos===null?'<p class="note" style="margin:10px 0 0">Cargando…</p>':gs.length?gs.map(g=>`<div class="gfila">${tarjetaG(g)}<button class="bJugar${(g.abiertas||[]).length?' ir':' b-acc'}" data-jg="${Number(g.id)}">${(g.abiertas||[]).length?'Ir a la mesa':'Jugar'}</button></div>`).join('')
+      :`<p class="note" style="margin:8px 0 0">Para jugar, primero tenés que estar en un grupo: ahí se arman las mesas y se lleva la cuenta de cada noche.</p>
+        <div class="vacioG"><button class="b-acc b-big" data-ir="crearG">Armar mi grupo</button><button class="b-big" data-ir="link">Me pasaron un link o un código</button><button class="small" data-ir="grupos" style="justify-self:start">Buscar grupos públicos</button></div>`);
+    mini.querySelectorAll('[data-g]').forEach(x=>x.onclick=()=>abrirGrupo(+x.dataset.g));
+    mini.querySelectorAll('[data-jg]').forEach(x=>x.onclick=()=>jugarGrupo(gs.find(g=>g.id===+x.dataset.jg),x));
+    mini.querySelectorAll('[data-ir]').forEach(x=>x.onclick=()=>{const k=x.dataset.ir;
+      if(k==='link'){const c=$('#cod');c.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>c.focus({preventScroll:true}),300);return}
+      if(k==='crearG')creandoGrupo=true;tab='grupos';vista();renderGrupos();cargarGrupos();buscarGrupos();scrollTo(0,0)})}}
   // Grupos: los tuyos, crear y unirse con código
   const b=$('#misGruposBox');if(!b)return;
   if(!cuenta){b.innerHTML=`<h2 style="font-size:18px">Tus grupos</h2><p class="note" style="margin:6px 0 12px">Entrá a tu cuenta para armar o sumarte a un grupo.</p><button class="b-main" data-ir="jugar">Entrar o crear cuenta</button>`;
@@ -840,7 +883,7 @@ function verInvitacion(cod){
   socket.emit('verGrupo',{codigo:cod,sesion},r=>{invit={codigo:cod,...r};if(r.soyMiembro){invit=null;history.replaceState(null,'',location.pathname);abrirGrupo(r.id);return}renderInvit()});
 }
 function renderInvit(){
-  const b=$('#invitBox');document.body.classList.toggle('invitando',!!(invit&&!invit.error&&!cuenta));if(!invit){b.hidden=true;return}
+  const b=$('#invitBox');document.body.classList.toggle('invitando',!!(invit&&!invit.error));if(!invit){b.hidden=true;return}
   tab='jugar';vista();b.hidden=false;
   if(invit.error){b.innerHTML=`<h2 style="font-size:18px">Invitación</h2><p class="err">${esc(invit.error)}</p><button class="small" id="bInvX">Cerrar</button>`;$('#bInvX').onclick=()=>{invit=null;history.replaceState(null,'',location.pathname);renderInvit()};return}
   b.innerHTML=`<div class="note">Te invitaron a un grupo</div><h2 style="font-size:24px;margin:2px 0 6px">${esc(invit.nombre)}</h2>

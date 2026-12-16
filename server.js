@@ -707,7 +707,7 @@ io.on('connection', so => {
   });
   /* grupos */
   so.on('grupos', async (d, cb) => { cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ grupos: [] });
-    try { cb({ grupos: (await db.misGrupos(user.id)).map(g => ({ id: g.id, nombre: g.nombre, rol: g.rol, miembros: g.miembros, publico: g.publico, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, mesas: mesasDeGrupo(g.id).length })) }); }
+    try { cb({ grupos: (await db.misGrupos(user.id)).map(g => ({ id: g.id, nombre: g.nombre, rol: g.rol, miembros: g.miembros, publico: g.publico, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, mesas: mesasDeGrupo(g.id).length, abiertas: mesasDeGrupo(g.id).map(m => m.sala) })) }); }
     catch (e) { cb({ error: 'No se pudieron cargar los grupos.' }); } });
   so.on('crearGrupo', async (d, cb) => {
     cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta para crear un grupo.' });
