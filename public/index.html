@@ -183,6 +183,40 @@ function miJuego(){const cs=[...myCards,...(S.comunidad||[]).filter(okCard)];if(
 const socket=io({transports:['websocket','polling']});
 if(resetTok)socket.emit('verReset',{token:resetTok},r=>{if(!r.ok){resetMal=true;if(!cuenta)renderCuenta()}});
 let enReglas=false;
+/* ===== Movimiento de la interfaz =====
+   Pantallas: la nueva entra desde el lado hacia donde vas (más adentro: desde la derecha; volver: desde la izquierda).
+   Barra de abajo: una pastilla se desliza hasta la pestaña elegida. Errores: un temblor corto.
+   Todo transform/opacity, 220-300 ms, curva ease-out fuerte; con reducir movimiento no se mueve nada. */
+const mov={
+  quieto:()=>matchMedia('(prefers-reduced-motion: reduce)').matches,
+  EOUT:'cubic-bezier(.23,1,.32,1)',
+  hondo:{inicio:0,grupoView:1,perfilView:1,cfgView:2,juego:3},
+  orden:['jugar','grupos','online','ranking','admin'],
+  ultima:null,ultTab:null,
+  pantalla(id){
+    const ant=this.ultima,antTab=this.ultTab;this.ultima=id;this.ultTab=tab;
+    if(ant===null||this.quieto())return;
+    let el,dx=0;
+    if(id!==ant){el=$('#'+id);dx=this.hondo[id]>=this.hondo[ant]?28:-28}
+    else if(id==='inicio'&&tab!==antTab){el=$('#tab'+tab[0].toUpperCase()+tab.slice(1));dx=this.orden.indexOf(tab)>this.orden.indexOf(antTab)?20:-20}
+    if(!el||el.hidden)return;
+    el.animate([{transform:`translateX(${dx}px)`,opacity:0},{transform:'none',opacity:1}],{duration:280,easing:this.EOUT});
+  },
+  pastilla(){
+    const fila=$('#nav>div');if(!fila)return;
+    let p=fila.querySelector('.navPill');if(!p){p=document.createElement('i');p.className='navPill';p.setAttribute('aria-hidden','true');fila.prepend(p)}
+    const on=fila.querySelector('button.on');if(!on||$('#nav').hidden||!on.offsetWidth){p.style.opacity=0;return}
+    const r=on.getBoundingClientRect(),f=fila.getBoundingClientRect(),primera=!p.dataset.lista;
+    if(primera)p.style.transition='none';
+    p.style.width=r.width+'px';p.style.height=r.height+'px';p.style.top=(r.top-f.top)+'px';p.style.transform=`translateX(${r.left-f.left}px)`;p.style.opacity=1;
+    if(primera){p.dataset.lista=1;p.offsetWidth;p.style.transition=''}
+  }
+};
+addEventListener('resize',()=>{const p=$('.navPill');if(p){p.style.transition='none';mov.pastilla();p.offsetWidth;p.style.transition=''}});
+// error nuevo en un formulario: temblor corto para que se vea que algo falló
+new MutationObserver(ms=>{if(mov.quieto())return;const vistos=new Set();ms.forEach(m=>{const e=(m.target.nodeType===1?m.target:m.target.parentElement);const err=e&&e.closest&&e.closest('.err');
+  if(err&&!vistos.has(err)&&err.textContent.trim()){vistos.add(err);err.animate([{transform:'translateX(0)'},{transform:'translateX(-5px)'},{transform:'translateX(4px)'},{transform:'translateX(-2px)'},{transform:'none'}],{duration:300,easing:'ease-out'})}})})
+  .observe(document.body,{subtree:true,childList:true,characterData:true});
 function vista(){
   const enMesa=!!sala,enGrupo=!enMesa&&!enReglas&&!perfilAbierto&&!!grupoAbierto;
   $('#juego').hidden=!enMesa;$('#cfgView').hidden=enMesa||!enReglas;$('#perfilView').hidden=enMesa||enReglas||!perfilAbierto;
@@ -192,6 +226,7 @@ function vista(){
   $('#tabJugar').hidden=tab!=='jugar';$('#tabGrupos').hidden=tab!=='grupos';$('#tabOnline').hidden=tab!=='online';$('#tabRanking').hidden=tab!=='ranking';$('#tabAdmin').hidden=tab!=='admin';
   $('#nav [data-tab="admin"]').hidden=!admin;
   $$('#nav button').forEach(b=>{const on=b.dataset.tab===(perfilAbierto||tab==='ranking'?'balance':enGrupo||tab==='grupos'?'jugar':tab);b.classList.toggle('on',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
+  mov.pantalla(enMesa?'juego':enReglas?'cfgView':perfilAbierto?'perfilView':enGrupo?'grupoView':'inicio');mov.pastilla();
 }
 $$('#nav button').forEach(b=>b.onclick=()=>{const t=b.dataset.tab;
   if(t==='balance'){if(cuenta){grupoAbierto=null;abrirPerfil()}else{tab='jugar';perfilAbierto=null;grupoAbierto=null;vista();$('#cuentaBox').scrollIntoView({behavior:'smooth'});const u=$('#cUsr');if(u)u.focus()}return}

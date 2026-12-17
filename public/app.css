@@ -490,3 +490,31 @@ th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:left}th{col
 /* el botón de la mesa del grupo: las fichas se acomodan al apretar */
 .big-cta:active .fichas{transform:translateY(2px) scale(.97)}
 @media (prefers-reduced-motion:reduce){.fichaVuela{display:none}}
+
+/* ===== Movimiento de la interfaz ===== */
+/* barra de abajo: la pastilla se desliza; el botón activo ya no pinta su propio fondo */
+.nav>div{position:relative}
+.navPill{position:absolute;left:0;top:0;z-index:0;border-radius:var(--r2);background:rgba(239,168,62,.12);pointer-events:none;transition:transform .26s var(--ease),width .26s var(--ease),opacity .15s ease}
+.nav button{position:relative;z-index:1}
+.nav button.on{background:none!important}
+.nav button.on svg{animation:icoOn .3s var(--ease)}
+@keyframes icoOn{40%{transform:translateY(-2px) scale(1.08)}}
+/* desplegables que se abren suave (Chrome/Edge; en los demás abren al instante) */
+@supports (interpolate-size:allow-keywords){
+  :root{interpolate-size:allow-keywords}
+  details::details-content{block-size:0;overflow:clip;transition:block-size .28s var(--ease),content-visibility .28s allow-discrete}
+  details[open]::details-content{block-size:auto}
+}
+/* resultados de búsqueda que llegan: cascada corta */
+#bRes>.gres{animation:entra .26s var(--ease) both}
+#bRes>.gres:nth-child(2){animation-delay:.03s}#bRes>.gres:nth-child(3){animation-delay:.055s}#bRes>.gres:nth-child(4){animation-delay:.075s}#bRes>.gres:nth-child(n+5){animation-delay:.09s}
+/* avisos que aparecen */
+.aviso{animation:entra .26s var(--ease) both}
+/* compu: lo que se toca se levanta apenas */
+@media (hover:hover) and (pointer:fine){
+  .gcard,.gres,.stake,.rank .who{transition:background-color .2s ease,transform .2s var(--ease)}
+  .big-cta{transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
+  .big-cta:hover{transform:translateY(-2px);box-shadow:inset 0 0 0 5px var(--rail1),inset 0 0 0 6px rgba(0,0,0,.35),inset 0 18px 32px rgba(0,0,0,.25),0 22px 36px -14px rgba(0,0,0,.75)}
+  .b-acc:not(:disabled):hover,.b-main:not(:disabled):hover,.b-ok:not(:disabled):hover,.wa:hover{transform:translateY(-1px)}
+}
+@media (prefers-reduced-motion:reduce){.navPill{transition:none}details::details-content{transition:none}}
