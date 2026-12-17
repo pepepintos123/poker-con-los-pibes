@@ -158,8 +158,8 @@ input::placeholder{color:#82928a}
 .vacioG{display:grid;gap:10px;margin-top:14px}
 .aviso{background:rgba(239,168,62,.07);border:1px solid rgba(239,168,62,.32);border-radius:var(--r2);padding:12px 16px;font-size:15px}
 /* tarjeta de verdad (solo donde agrupa algo que se toca) */
-#cuentaBox:has(form),.pago,.raise,.hola{background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0) 110px),var(--s1);border:1px solid var(--line2);border-radius:var(--r3)}
-#cuentaBox:has(form),.pago,.raise{padding:16px}
+.pago,.raise,.hola{background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0) 110px),var(--s1);border:1px solid var(--line2);border-radius:var(--r3)}
+.pago,.raise{padding:16px}
 .hola{width:100%;display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:70px;text-align:left;font-weight:400;color:var(--ink)}
 .hola b{font:600 17px var(--head)}
 .sinMail{margin-top:12px;padding:12px 14px;border:1px solid rgba(239,168,62,.32);border-radius:var(--r2);background:rgba(239,168,62,.07)}
