@@ -11,7 +11,7 @@
 <meta property="og:title" content="Pokerhood">
 <meta property="og:description" content="Póker con tu grupo de siempre: la página reparte, lleva las fichas y al final dice quién le paga a quién.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=DM+Serif+Display&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
 <style>
 /* Noche de mesa: fondo carbón, paño verde, ficha roja como acento. Botones grandes abajo, al alcance del pulgar. */
 :root{color-scheme:dark;--bg:#141415;--s0:#0f0f10;--s1:#19191b;--s2:#1e1e20;--s3:#232325;--line:rgba(237,237,237,.08);--line2:rgba(237,237,237,.12);--ink:#ededed;--sec:#c4c4c8;--mut:#a1a1a6;--acc:#E8A33D;--accInk:#1c1307;--ok:#237a4b;--no:#b8403a;--pos:#4cc38a;--neg:#ef6b6f;--gold:#E8A33D;--card:#FBF8F1;--felt1:#23935C;--felt2:#16714A;--felt3:#0E5236;--ease:cubic-bezier(.22,1,.36,1)}
@@ -82,7 +82,7 @@ body.sinCuenta #cuentaBox{background:none;border:0;border-radius:0;padding:0}
 .fl svg{position:absolute;left:16px;top:50%;transform:translateY(-50%);pointer-events:none}
 .fl input{width:100%;height:56px;padding:20px 14px 6px 46px;border-radius:12px;background:var(--s2);border:1px solid var(--line2);color:var(--ink);font:500 16px Figtree,sans-serif}
 .fl input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(232,163,61,.18)}
-.fl span{position:absolute;left:46px;top:50%;transform:translateY(-50%);font-size:16px;color:var(--mut);pointer-events:none;transition:all .15s var(--ease)}
+.fl span{position:absolute;left:46px;top:50%;transform:translateY(-50%);font-size:16px;color:var(--mut);pointer-events:none;transition:top .18s var(--ease),font-size .18s var(--ease),color .18s var(--ease)}
 .fl input:focus+span,.fl input:not(:placeholder-shown)+span{top:16px;font-size:12px;color:var(--sec)}
 .pFila{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:4px}
 .pFila a,.pAlt a{color:var(--acc);font-size:14px}
@@ -98,6 +98,8 @@ body.sinCuenta #cuentaBox{background:none;border:0;border-radius:0;padding:0}
 .pFoot p{max-width:620px;margin:0 auto 10px;line-height:1.5}
 .mas18{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;border:2px solid var(--neg);color:var(--neg);font:700 11px Figtree,sans-serif;margin-right:8px;vertical-align:middle}
 </style>
+
+
 </head>
 <body class="sinCuenta">
 <div id="conn" style="display:none;position:sticky;top:0;z-index:50;background:var(--acc);color:var(--accInk);text-align:center;padding:8px;font-weight:600"><img src="/i/reconectando.webp" width="22" height="22" alt="" style="vertical-align:-6px;margin-right:6px">Reconectando con la mesa…</div>
@@ -1398,5 +1400,72 @@ addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(re
 render();
 }
 </script>
+<style id="rediseno">
+/* ===== Rediseño Pokerhood: noche de paño ===== */
+:root{
+  --bg:#0b110e;--s0:#070b09;--s1:#101915;--s2:#15211b;--s3:#1b2a22;
+  --line:rgba(214,240,226,.08);--line2:rgba(214,240,226,.13);
+  --ink:#eef4f0;--sec:#c4d0c9;--mut:#9aaaa1;
+  --acc:#EFA83E;--accInk:#1f1405;--accDeep:#9a6416;
+  --ok:#1f8a52;--okDeep:#0f5a33;--no:#c8392f;--noDeep:#7d1f19;
+  --paper:#fbf7ee;--paperDeep:#b9b09d;--red:#d1312b;
+  --ease:cubic-bezier(.23,1,.32,1);--ease-io:cubic-bezier(.77,0,.175,1);
+  --r:16px;--sh:0 1px 0 rgba(255,255,255,.04) inset,0 10px 30px -12px rgba(0,0,0,.6)
+}
+body{background:radial-gradient(1100px 520px at 50% -180px,rgba(35,147,92,.20),transparent 70%),var(--bg);background-repeat:no-repeat;background-color:var(--bg)}
+h1,h2,h3,.big-cta b,.stake b{font-family:Poppins,Figtree,system-ui,sans-serif;font-weight:600;letter-spacing:-.015em}
+h1{font-weight:700}
+::selection{background:rgba(239,168,62,.35)}
+
+/* superficies */
+#cuentaBox:has(form),.pago,.raise,.hola,.stake{background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0) 120px),var(--s1);border-color:var(--line2);box-shadow:var(--sh)}
+.aviso{background:var(--s2);border-color:var(--line2)}
+input{background:var(--s0);border-color:var(--line2)}
+input:focus-visible{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(239,168,62,.22)}
+
+/* botones con volumen, como fichas: se hunden al apretar */
+button,.btn{border-radius:12px;background-image:linear-gradient(rgba(255,255,255,.05),rgba(255,255,255,0));box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 1px 0 rgba(0,0,0,.45);
+  transition:transform .16s var(--ease),box-shadow .16s var(--ease),background-color .15s ease,border-color .15s ease,color .15s ease,filter .15s ease}
+button:active:not(:disabled),.btn:active{transform:scale(.97)}
+button:focus-visible,a:focus-visible,.btn:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.b-acc,.b-main,.b-ok,.acts3 [data-a=fold],.acts3 [data-a=call],.acts3 [data-a=check],.acts3 [data-a=raise]{font-weight:600}
+.b-acc{background:linear-gradient(#f6b955,#e3962c);border-color:#c98522;color:var(--accInk);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 3px 0 var(--accDeep),0 8px 18px -8px rgba(239,168,62,.55)}
+.b-main{background:linear-gradient(#fffdf8,#ebe4d4);border-color:#d8cfbb;color:#15130f;box-shadow:inset 0 1px 0 #fff,0 3px 0 var(--paperDeep)}
+.b-ok,.acts3 [data-a=call],.acts3 [data-a=check]{background:linear-gradient(#2aa565,#1b7d48)!important;border-color:#17703f!important;color:#fff!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 3px 0 var(--okDeep)}
+.acts3 [data-a=fold]{background:linear-gradient(#dc4a3f,#b3302a)!important;border-color:#a52a24!important;color:#fff!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 3px 0 var(--noDeep)}
+.b-acc:active:not(:disabled),.b-main:active:not(:disabled),.b-ok:active:not(:disabled),.acts3 button:active:not(:disabled){transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 1px 0 rgba(0,0,0,.5)}
+button:disabled,button:disabled.b-acc,button:disabled.b-main,button:disabled.b-ok,.acts3 button:disabled{background:var(--s2)!important;border-color:var(--line2)!important;color:var(--mut)!important;box-shadow:none!important;filter:none;opacity:1}
+@media (hover:hover) and (pointer:fine){
+  button:not(:disabled):hover,.btn:hover{filter:brightness(1.08)}
+  .gcard:hover,.gres:hover{background-color:rgba(255,255,255,.025)}
+}
+.small{border-radius:10px}
+
+/* navegación de abajo (celu): pestaña activa con fondo y punto */
+.nav{background:rgba(11,17,14,.92);backdrop-filter:blur(14px) saturate(1.2);border-top-color:var(--line)}
+.nav button{background:none;box-shadow:none;border-radius:14px;position:relative}
+.nav button.on{color:var(--ink);background:rgba(239,168,62,.10)}
+.nav button.on svg{color:var(--acc);stroke:var(--acc)}
+.nav button:active:not(:disabled){transform:scale(.94)}
+@media (min-width:980px){.nav{background:rgba(11,17,14,.88);border-bottom-color:var(--line)}.nav button.on{background:rgba(239,168,62,.10);box-shadow:none}}
+
+/* portada sin cuenta */
+.portal{background:transparent}
+.pTop,.pFoot{background:rgba(16,25,21,.85)}
+.pEscena{background:radial-gradient(ellipse 70% 55% at 50% 30%,rgba(35,147,92,.22),transparent 70%)}
+.pCard{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0) 160px),rgba(16,25,21,.94);border-color:var(--line2)}
+.pCard h1{font-family:Poppins,Figtree,sans-serif}
+.oDiv{color:var(--mut)}
+
+/* mesa: el dock de acciones con el mismo fondo */
+.dock{background:rgba(11,17,14,.96)}
+.dock:has(.acts3 button:not(:disabled)),.dock:has(#bDar),.dock:has(#bEmpezar:not(:disabled)){background:linear-gradient(rgba(239,168,62,.12),rgba(11,17,14,.97) 60%)}
+
+/* entrada de cada pantalla: las cajas suben un poco, en cascada corta */
+@keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.stack>.box:not([hidden]),.stack>form.box,#grupoView>section,#perfilView>section,.pCard{animation:entra .32s var(--ease) both}
+.stack>:nth-child(2){animation-delay:.04s}.stack>:nth-child(3){animation-delay:.07s}.stack>:nth-child(4){animation-delay:.09s}.stack>:nth-child(5){animation-delay:.11s}
+@media (prefers-reduced-motion:reduce){.stack>*,.pCard,#grupoView>section,#perfilView>section{animation:none!important}}
+</style>
 </body>
 </html>
