@@ -518,3 +518,38 @@ th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:left}th{col
   .b-acc:not(:disabled):hover,.b-main:not(:disabled):hover,.b-ok:not(:disabled):hover,.wa:hover{transform:translateY(-1px)}
 }
 @media (prefers-reduced-motion:reduce){.navPill{transition:none}details::details-content{transition:none}}
+
+/* ---------- grupos personalizados: foto, rangos, títulos, color de mesa ---------- */
+.gic.gfoto,.gicXL.gfoto{padding:0;overflow:hidden;background:var(--s3)}
+.gfoto img{width:100%;height:100%;object-fit:cover;display:block}
+.gicXL{width:64px;height:64px;border-radius:18px;flex:none;display:flex;align-items:center;justify-content:center;
+  background:var(--paper);color:#15130f;font:700 28px var(--head);box-shadow:0 3px 0 var(--paperDeep)}
+.gHead{align-items:center;gap:14px}
+.gHead h1{font-size:24px;line-height:1.15}
+.gDesc{margin:4px 0 8px;color:var(--mut);font-size:15px;line-height:1.45;max-width:52ch;overflow-wrap:anywhere}
+.gFotoBtn{position:relative;padding:0;margin:0;border:0;background:none;border-radius:18px;flex:none;min-height:0}
+.gFotoBtn:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.camMini{position:absolute;right:-5px;bottom:-5px;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:var(--acc);color:#1b1206;box-shadow:0 0 0 3px var(--bg)}
+.miembro{border-bottom:1px solid var(--line)}.miembro:last-child{border-bottom:0}
+.mFila{display:flex;align-items:center;gap:10px;padding:9px 0;min-height:56px}
+.mNom{flex:1;min-width:0;display:flex;flex-direction:column}
+.mNom b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mTit{font-size:13px;color:var(--acc);font-style:italic;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rango{flex:none;font:600 11px var(--font);letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:999px;
+  color:var(--mut);border:1px solid var(--line2)}
+.rango.dueno{color:#1b1206;background:var(--acc);border-color:var(--acc)}
+.mFila .small{margin:0;flex:none}
+.mGest{display:flex;flex-direction:column;gap:10px;padding:2px 0 14px 48px}
+.mGest .row{gap:8px}.mGest .row .small{margin:0}
+@media (max-width:420px){.mGest{padding-left:0}}
+.colores{display:flex;flex-wrap:wrap;gap:8px}
+.col{display:inline-flex;align-items:center;gap:8px;margin:0;padding:8px 12px 8px 8px;min-height:44px;border-radius:999px;
+  background:var(--s2);border:1px solid var(--line2);color:var(--ink);font:500 14px var(--font)}
+.col i{width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--felt1),var(--felt3));box-shadow:inset 0 0 0 2px rgba(0,0,0,.25)}
+.col[aria-checked="true"]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+/* el paño toma el color del grupo (mesa, botón grande y muestras) */
+[data-color="azul"]{--felt1:#2f74c4;--felt2:#1d5596;--felt3:#0f3460}
+[data-color="bordo"]{--felt1:#a83246;--felt2:#7c1f31;--felt3:#4f0f1d}
+[data-color="negro"]{--felt1:#3a3d3c;--felt2:#262928;--felt3:#141615}
+.col.azul{--felt1:#2f74c4;--felt3:#0f3460}.col.bordo{--felt1:#a83246;--felt3:#4f0f1d}.col.negro{--felt1:#3a3d3c;--felt3:#141615}

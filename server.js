@@ -94,6 +94,24 @@ app.get('/foto/:id', async (req, res) => {
   } catch (e) { res.sendStatus(500); }
 });
 const fotoUrl = u => (u && u.avatar_v ? `/foto/${u.id}?v=${u.avatar_v}` : null);
+const cacheFotosG = new Map();
+app.get('/gfoto/:id', async (req, res) => {
+  const id = Number(req.params.id); if (!Number.isInteger(id)) return res.sendStatus(404);
+  try {
+    let f = cacheFotosG.get(id);
+    if (!f || String(f.v) !== String(req.query.v || f.v)) {
+      const r = await db.fotoGrupo(id); if (!r) return res.sendStatus(404);
+      const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(r.data); if (!m) return res.sendStatus(404);
+      f = { v: r.v, tipo: m[1], buf: Buffer.from(m[2], 'base64') }; cacheFotosG.set(id, f);
+    }
+    res.set('Content-Type', f.tipo).set('Cache-Control', 'public, max-age=31536000, immutable').send(f.buf);
+  } catch (e) { res.sendStatus(500); }
+});
+const fotoG = g => (g && g.fotoV ? `/gfoto/${g.id}?v=${g.fotoV}` : null);
+// rangos del grupo: dueño (el creador, puede todo), admin (maneja el grupo) y miembro
+const RANGO = { dueno: 2, admin: 1, miembro: 0 };
+const esAdmG = rol => rol === 'admin' || rol === 'dueno';
+const COLORES = ['verde', 'azul', 'bordo', 'negro'];
 const server = http.createServer(app);
 const io = new Server(server);
 
@@ -570,7 +588,7 @@ function crearSala(code, guardado, reglas, extra) {
         const p = players[String(d.pid)]; if (p && p.pid !== pid) { s.lider = p.pid; liderToken = p.token; s.colideres = s.colideres.filter(x => x !== p.pid); log(`${nom(p.pid)} ahora es el líder`); }
       }
       else if (d.cmd === 'reset' && jefe) {
-        const lider = s.lider, co = s.colideres, viejos = s.asientos.map(a => a.id), cfg0 = s.cfg; s = nuevaMesa(s.cfg); s.cfg = { ...s.cfg, grupoId: cfg0.grupoId, grupoNombre: cfg0.grupoNombre }; s.lider = lider; s.colideres = co; Q = { mazo: [], cartas: {}, mano: 0 };
+        const lider = s.lider, co = s.colideres, viejos = s.asientos.map(a => a.id), cfg0 = s.cfg; s = nuevaMesa(s.cfg); s.cfg = { ...s.cfg, grupoId: cfg0.grupoId, grupoNombre: cfg0.grupoNombre, grupoColor: cfg0.grupoColor }; s.lider = lider; s.colideres = co; Q = { mazo: [], cartas: {}, mano: 0 };
         viejos.forEach(id => { if (players[id]) players[id].sentado = true; }); log('Mesa reiniciada');
       }
       tick();
@@ -629,9 +647,9 @@ const nivelDe = id => NIVELES.find(n => n.id === id);
 const mesasDeGrupo = gid => Object.values(salas).filter(sa => sa.info.cfg.grupoId === gid && sa.info.fase !== 'cerrada').map(sa => ({ sala: sa.code, jugadores: sa.info.jugadores }));
 async function datosGrupo(g, user) {
   const [ms, rk, ns] = await Promise.all([db.miembros(g.id), db.rankingGrupo(g.id, g.unidad), db.nochesGrupo(g.id, 15)]);
-  return { grupo: { id: g.id, nombre: g.nombre, codigo: g.codigo, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, reglas: g.reglas, publico: g.publico },
+  return { grupo: { id: g.id, nombre: g.nombre, codigo: g.codigo, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, reglas: g.reglas, publico: g.publico, descripcion: g.descripcion, color: g.color, foto: fotoG(g) },
     rol: ms.find(m => m.id === user.id)?.rol || null,
-    miembros: ms.map(m => ({ id: m.id, usuario: m.usuario, nombre: m.nombre, rol: m.rol, foto: fotoUrl(m) })),
+    miembros: ms.map(m => ({ id: m.id, usuario: m.usuario, nombre: m.nombre, rol: m.rol, titulo: m.titulo || null, foto: fotoUrl(m) })),
     ranking: rk.map(u => ({ usuario: u.usuario, nombre: u.nombre, noches: u.noches, total: u.total, ganadas: u.ganadas, foto: fotoUrl(u) })),
     noches: ns.map(n => ({ fecha: n.fecha, codigo: n.codigo, unidad: n.datos.unidad || 'pesos', eqF: n.datos.eqF, eqV: n.datos.eqV,
       filas: (n.datos.filas || []).map(f => ({ nombre: f.nombre, neto: f.neto, netoF: f.netoF })),
@@ -764,7 +782,7 @@ io.on('connection', so => {
       const g = user && await db.grupoPor('id', Number(d.grupoId));
       if (!g || !(await db.rolEn(g.id, user.id))) return cb({ error: 'No sos parte de ese grupo.' });
       reglas = { ...reglas, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad };
-      extra = { grupoId: g.id, grupoNombre: g.nombre };
+      extra = { grupoId: g.id, grupoNombre: g.nombre, grupoColor: g.color };
       db.editarGrupo(g.id, { reglas: limpiarReglas(reglas) }).catch(() => {}); // "como siempre" del grupo
     }
     const c = codigoNuevo(); salas[c] = crearSala(c, null, reglas, extra); salas[c].setLider(tok); guardarSala(c); cb({ sala: c });
@@ -772,7 +790,7 @@ io.on('connection', so => {
   /* grupos */
   so.on('grupos', async (d, cb) => { cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ grupos: [] });
     try { const pend = new Map((await db.pedidosPendientes(user.id)).map(x => [x.grupo_id, x.n]));
-      cb({ grupos: (await db.misGrupos(user.id)).map(g => ({ id: g.id, pedidos: pend.get(g.id) || 0, nombre: g.nombre, rol: g.rol, miembros: g.miembros, publico: g.publico, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, mesas: mesasDeGrupo(g.id).length, abiertas: mesasDeGrupo(g.id).map(m => m.sala) })) }); }
+      cb({ grupos: (await db.misGrupos(user.id)).map(g => ({ id: g.id, pedidos: pend.get(g.id) || 0, nombre: g.nombre, rol: g.rol, foto: fotoG(g), color: g.color, miembros: g.miembros, publico: g.publico, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, mesas: mesasDeGrupo(g.id).length, abiertas: mesasDeGrupo(g.id).map(m => m.sala) })) }); }
     catch (e) { cb({ error: 'No se pudieron cargar los grupos.' }); } });
   so.on('crearGrupo', async (d, cb) => {
     cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta para crear un grupo.' });
@@ -783,7 +801,7 @@ io.on('connection', so => {
     cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta.' });
     try { const g = await db.grupoPor('id', Number(d && d.id)); const rol = g && await db.rolEn(g.id, user.id); if (!rol) return cb({ error: 'No sos parte de ese grupo.' });
       const r = await datosGrupo(g, user);
-      if (rol === 'admin') r.pedidos = (await db.solicitudesDe(g.id)).map(u => ({ id: u.id, usuario: u.usuario, nombre: u.nombre, foto: fotoUrl(u) }));
+      if (esAdmG(rol)) r.pedidos = (await db.solicitudesDe(g.id)).map(u => ({ id: u.id, usuario: u.usuario, nombre: u.nombre, foto: fotoUrl(u) }));
       cb(r); }
     catch (e) { console.error('grupo', e.message); cb({ error: 'No se pudo cargar el grupo.' }); }
   });
@@ -795,7 +813,7 @@ io.on('connection', so => {
     cb = ack(cb); try {
       const { user } = await ident(d), mios = user ? new Set((await db.misGrupos(user.id)).map(g => g.id)) : new Set();
       const pedidos = user ? new Set(await db.misSolicitudes(user.id)) : new Set();
-      cb({ grupos: (await db.buscarGrupos(limpio(d && d.q, 30))).map(g => ({ id: g.id, nombre: g.nombre, miembros: g.miembros, publico: !!g.publico, pedido: pedidos.has(g.id),
+      cb({ grupos: (await db.buscarGrupos(limpio(d && d.q, 30))).map(g => ({ id: g.id, nombre: g.nombre, foto: fotoG(g), descripcion: g.publico ? g.descripcion : '', miembros: g.miembros, publico: !!g.publico, pedido: pedidos.has(g.id),
         eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, soyMiembro: mios.has(g.id), mesas: g.publico ? mesasDeGrupo(g.id).length : 0 })) });
     } catch (e) { console.error('buscarGrupos', e.message); cb({ error: 'No se pudo buscar.' }); }
   });
@@ -815,7 +833,7 @@ io.on('connection', so => {
   so.on('solicitud', async (d, cb) => { // el admin acepta o rechaza un pedido
     cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta.' });
     try { const gid = Number(d && d.grupo), uid = Number(d && d.usuario);
-      if ((await db.rolEn(gid, user.id)) !== 'admin') return cb({ error: 'Solo el que creó el grupo (o un admin) acepta pedidos.' });
+      if (!esAdmG(await db.rolEn(gid, user.id))) return cb({ error: 'Solo el que creó el grupo (o un admin) acepta pedidos.' });
       if (d.aceptar) await db.unirseGrupo(gid, uid);
       await db.borrarSolicitud(gid, uid); cb({ ok: true }); }
     catch (e) { cb({ error: 'No se pudo responder el pedido.' }); }
@@ -831,16 +849,37 @@ io.on('connection', so => {
       const g = await db.grupoPor('id', Number(d.id)), rol = g && await db.rolEn(g.id, user.id);
       if (!g || !rol) return cb({ error: 'No sos parte de ese grupo.' });
       if (d.cmd === 'salir') {
-        const ms = await db.miembros(g.id), admins = ms.filter(m => m.rol === 'admin');
+        const ms = await db.miembros(g.id);
         if (ms.length === 1) { await db.borrarGrupo(g.id); return cb({ ok: true, borrado: true }); }
-        if (rol === 'admin' && admins.length === 1) return cb({ error: 'Sos el único admin. Antes de irte, hacé admin a alguien más.' });
+        if (rol === 'dueno') { // el grupo no se queda sin dueño: pasa al admin más antiguo, o al miembro más antiguo
+          const sig = ms.find(m => m.id !== user.id && m.rol === 'admin') || ms.find(m => m.id !== user.id);
+          await db.setRol(g.id, sig.id, 'dueno');
+        } else if (rol === 'admin' && !ms.some(m => m.id !== user.id && esAdmG(m.rol))) return cb({ error: 'Sos el único admin. Antes de irte, hacé admin a alguien más.' });
         await db.salirGrupo(g.id, user.id); return cb({ ok: true });
       }
-      if (rol !== 'admin') return cb({ error: 'Eso lo puede hacer solo un admin del grupo.' });
-      const uid = Number(d.uid);
-      if (d.cmd === 'rol' && uid !== user.id && await db.rolEn(g.id, uid)) await db.setRol(g.id, uid, d.rol === 'admin' ? 'admin' : 'miembro');
-      else if (d.cmd === 'sacar' && uid !== user.id) await db.salirGrupo(g.id, uid);
-      else if (d.cmd === 'editar') { const nombre = limpio(d.nombre, 30); await db.editarGrupo(g.id, { nombre: nombre.length >= 2 ? nombre : null, eq: d.eqF !== undefined ? eqLimpia(d) : null, publico: typeof d.publico === 'boolean' ? d.publico : null }); }
+      if (!esAdmG(rol)) return cb({ error: 'Eso lo puede hacer solo un admin del grupo.' });
+      const uid = Number(d.uid), suyo = uid ? await db.rolEn(g.id, uid) : null;
+      // a alguien de tu mismo rango o más alto no lo podés tocar (el dueño puede todo)
+      const puedoTocar = suyo && uid !== user.id && (rol === 'dueno' || RANGO[suyo] < RANGO[rol]);
+      if (d.cmd === 'rol') {
+        if (!puedoTocar && !(rol === 'admin' && suyo === 'miembro')) return cb({ error: 'No podés cambiarle el rango a esa persona.' });
+        if (d.rol === 'dueno') { // pasar el grupo: solo el dueño, y él queda como admin
+          if (rol !== 'dueno') return cb({ error: 'Solo el dueño puede pasar el grupo.' });
+          await db.setRol(g.id, uid, 'dueno'); await db.setRol(g.id, user.id, 'admin');
+        } else await db.setRol(g.id, uid, d.rol === 'admin' ? 'admin' : 'miembro');
+      }
+      else if (d.cmd === 'sacar') { if (!puedoTocar) return cb({ error: 'No podés sacar a esa persona del grupo.' }); await db.salirGrupo(g.id, uid); }
+      else if (d.cmd === 'titulo') {
+        if (!suyo || (uid !== user.id && !puedoTocar && !(rol === 'admin' && suyo === 'miembro'))) return cb({ error: 'No podés ponerle título a esa persona.' });
+        await db.setTitulo(g.id, uid, limpio(d.titulo, 24) || null);
+      }
+      else if (d.cmd === 'foto') {
+        const data = d.data === null ? null : String(d.data || '');
+        if (data !== null && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data) || data.length > 300000)) return cb({ error: 'Esa foto no sirve. Probá con otra.' });
+        await db.setFotoGrupo(g.id, data); cacheFotosG.delete(g.id);
+      }
+      else if (d.cmd === 'editar') { const nombre = limpio(d.nombre, 30); await db.editarGrupo(g.id, { nombre: nombre.length >= 2 ? nombre : null, eq: d.eqF !== undefined ? eqLimpia(d) : null, publico: typeof d.publico === 'boolean' ? d.publico : null,
+        descripcion: typeof d.descripcion === 'string' ? limpio(d.descripcion, 140) : null, color: COLORES.includes(d.color) ? d.color : null }); }
       else if (d.cmd === 'codigo') { for (let i = 0; i < 5; i++) { let c = ''; for (let k = 0; k < 6; k++) c += LETRAS[crypto.randomInt(LETRAS.length)]; if (!(await db.grupoPor('codigo', c))) { await db.editarGrupo(g.id, { codigo: c }); break; } } }
       cb(await datosGrupo(await db.grupoPor('id', g.id), user));
     } catch (e) { console.error('grupoAdmin', e.message); cb({ error: 'No se pudo hacer el cambio.' }); }

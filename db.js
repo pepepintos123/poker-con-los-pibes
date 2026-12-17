@@ -99,6 +99,18 @@ async function init() {
       );
       -- grupos públicos (aparecen en el buscador) o privados (solo con invitación)
       alter table grupos add column if not exists publico boolean not null default false;
+      alter table grupos add column if not exists descripcion text;
+      alter table grupos add column if not exists color text;
+      alter table grupos add column if not exists foto_v int not null default 0;
+      alter table grupo_miembros add column if not exists titulo text;
+      -- la foto del grupo va aparte: así las listas de grupos no la arrastran
+      create table if not exists grupo_fotos (
+        grupo_id int primary key references grupos(id) on delete cascade,
+        data text not null
+      );
+      -- rangos: el creador pasa a ser el dueño del grupo
+      update grupo_miembros m set rol='dueno' from grupos g where g.id=m.grupo_id and g.creador=m.usuario_id and m.rol='admin'
+        and not exists (select 1 from grupo_miembros x where x.grupo_id=m.grupo_id and x.rol='dueno');
       -- online: se arranca con 20.000 fichas de juego
       alter table usuarios alter column fichas set default 20000;
       update usuarios set fichas = 20000 where manos = 0 and fichas = 10000;`);
@@ -277,19 +289,20 @@ async function ranking() {
 /* ---------- grupos ---------- */
 const LETRAS_G = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const codigoGrupo = () => { let c = ''; for (let i = 0; i < 6; i++) c += LETRAS_G[crypto.randomInt(LETRAS_G.length)]; return c; };
-const filaG = g => g && { id: g.id, nombre: g.nombre, codigo: g.codigo, creador: g.creador, eqF: Number(g.eqf ?? g.eqF), eqV: Number(g.eqv ?? g.eqV), unidad: g.unidad, reglas: g.reglas || null, publico: !!g.publico };
+const filaG = g => g && { id: g.id, nombre: g.nombre, codigo: g.codigo, creador: g.creador, eqF: Number(g.eqf ?? g.eqF), eqV: Number(g.eqv ?? g.eqV), unidad: g.unidad, reglas: g.reglas || null, publico: !!g.publico,
+  descripcion: g.descripcion || '', color: g.color || 'verde', fotoV: g.foto_v ?? g.fotoV ?? 0 };
 async function crearGrupo(nombre, uid, eq, publico = false) {
   for (let i = 0; i < 5; i++) {
     const codigo = codigoGrupo();
     if (pool) {
       const r = await pool.query('insert into grupos (nombre, codigo, creador, eqf, eqv, unidad, publico) values ($1,$2,$3,$4,$5,$6,$7) on conflict (codigo) do nothing returning *', [nombre, codigo, uid, eq.f, eq.v, eq.u, !!publico]);
       if (!r.rows[0]) continue;
-      await pool.query("insert into grupo_miembros (grupo_id, usuario_id, rol) values ($1,$2,'admin')", [r.rows[0].id, uid]);
+      await pool.query("insert into grupo_miembros (grupo_id, usuario_id, rol) values ($1,$2,'dueno')", [r.rows[0].id, uid]);
       return filaG(r.rows[0]);
     }
     if (mem.grupos.some(g => g.codigo === codigo)) continue;
     const g = { id: mem.sigG++, nombre, codigo, creador: uid, eqF: eq.f, eqV: eq.v, unidad: eq.u, reglas: null, publico: !!publico, creado: Date.now() };
-    mem.grupos.push(g); mem.miembros.push({ grupo_id: g.id, usuario_id: uid, rol: 'admin', unido: Date.now() }); persistir(); return filaG(g);
+    mem.grupos.push(g); mem.miembros.push({ grupo_id: g.id, usuario_id: uid, rol: 'dueno', unido: Date.now() }); persistir(); return filaG(g);
   }
   throw new Error('sin código');
 }
@@ -303,8 +316,11 @@ async function misGrupos(uid) {
   return mem.miembros.filter(m => m.usuario_id === uid).map(m => { const g = mem.grupos.find(x => x.id === m.grupo_id); return g && { ...filaG(g), rol: m.rol, miembros: mem.miembros.filter(x => x.grupo_id === g.id).length }; }).filter(Boolean);
 }
 async function miembros(gid) {
-  if (pool) return (await pool.query(`select u.id, u.usuario, u.nombre, u.avatar_v, m.rol from grupo_miembros m join usuarios u on u.id=m.usuario_id where m.grupo_id=$1 order by m.rol, m.unido`, [gid])).rows;
-  return mem.miembros.filter(m => m.grupo_id === gid).map(m => { const u = mem.usuarios.find(x => x.id === m.usuario_id); return u && { id: u.id, usuario: u.usuario, nombre: u.nombre, avatar_v: u.avatar && u.avatar_v || 0, rol: m.rol }; }).filter(Boolean);
+  const orden = { dueno: 0, admin: 1, miembro: 2 };
+  if (pool) return (await pool.query(`select u.id, u.usuario, u.nombre, u.avatar_v, m.rol, m.titulo from grupo_miembros m join usuarios u on u.id=m.usuario_id where m.grupo_id=$1
+    order by case m.rol when 'dueno' then 0 when 'admin' then 1 else 2 end, m.unido`, [gid])).rows;
+  return mem.miembros.filter(m => m.grupo_id === gid).map(m => { const u = mem.usuarios.find(x => x.id === m.usuario_id); return u && { id: u.id, usuario: u.usuario, nombre: u.nombre, avatar_v: u.avatar && u.avatar_v || 0, rol: m.rol, titulo: m.titulo || null }; })
+    .filter(Boolean).sort((a, b) => (orden[a.rol] ?? 2) - (orden[b.rol] ?? 2));
 }
 async function rolEn(gid, uid) {
   if (!gid || !uid) return null;
@@ -333,8 +349,8 @@ async function misSolicitudes(uid) {
 }
 // cuántos pedidos esperan en cada grupo donde el usuario es admin
 async function pedidosPendientes(uid) {
-  if (pool) return (await pool.query(`select s.grupo_id, count(*)::int n from grupo_solicitudes s join grupo_miembros m on m.grupo_id=s.grupo_id and m.usuario_id=$1 and m.rol='admin' group by s.grupo_id`, [uid])).rows;
-  const adm = new Set(mem.miembros.filter(m => m.usuario_id === uid && m.rol === 'admin').map(m => m.grupo_id)), c = {};
+  if (pool) return (await pool.query(`select s.grupo_id, count(*)::int n from grupo_solicitudes s join grupo_miembros m on m.grupo_id=s.grupo_id and m.usuario_id=$1 and m.rol in ('admin','dueno') group by s.grupo_id`, [uid])).rows;
+  const adm = new Set(mem.miembros.filter(m => m.usuario_id === uid && (m.rol === 'admin' || m.rol === 'dueno')).map(m => m.grupo_id)), c = {};
   mem.solicitudes.forEach(x => { if (adm.has(x.grupo_id)) c[x.grupo_id] = (c[x.grupo_id] || 0) + 1; });
   return Object.entries(c).map(([g, n]) => ({ grupo_id: +g, n }));
 }
@@ -346,6 +362,23 @@ async function setRol(gid, uid, rol) {
   if (pool) { await pool.query('update grupo_miembros set rol=$3 where grupo_id=$1 and usuario_id=$2', [gid, uid, rol]); return; }
   const m = mem.miembros.find(x => x.grupo_id === gid && x.usuario_id === uid); if (m) { m.rol = rol; persistir(); }
 }
+async function setFotoGrupo(gid, data) { // devuelve la versión nueva (0 = sin foto)
+  if (pool) {
+    if (data) await pool.query('insert into grupo_fotos (grupo_id, data) values ($1,$2) on conflict (grupo_id) do update set data=$2', [gid, data]);
+    else await pool.query('delete from grupo_fotos where grupo_id=$1', [gid]);
+    return (await pool.query(`update grupos set foto_v=${data ? 'foto_v+1' : '0'} where id=$1 returning foto_v`, [gid])).rows[0]?.foto_v || 0;
+  }
+  const g = mem.grupos.find(x => x.id === gid); if (!g) return 0;
+  g.foto = data || null; g.foto_v = data ? (g.foto_v || 0) + 1 : 0; persistir(); return g.foto_v;
+}
+async function fotoGrupo(gid) {
+  if (pool) { const r = (await pool.query('select f.data, g.foto_v from grupo_fotos f join grupos g on g.id=f.grupo_id where f.grupo_id=$1', [gid])).rows[0]; return r ? { data: r.data, v: r.foto_v } : null; }
+  const g = mem.grupos.find(x => x.id === gid); return g && g.foto ? { data: g.foto, v: g.foto_v } : null;
+}
+async function setTitulo(gid, uid, titulo) {
+  if (pool) { await pool.query('update grupo_miembros set titulo=$3 where grupo_id=$1 and usuario_id=$2', [gid, uid, titulo || null]); return; }
+  const m = mem.miembros.find(x => x.grupo_id === gid && x.usuario_id === uid); if (m) { m.titulo = titulo || null; persistir(); }
+}
 async function editarGrupo(gid, c) { // c: {nombre?, eq?, reglas?, codigo?}
   if (pool) {
     if (c.nombre) await pool.query('update grupos set nombre=$2 where id=$1', [gid, c.nombre]);
@@ -353,9 +386,12 @@ async function editarGrupo(gid, c) { // c: {nombre?, eq?, reglas?, codigo?}
     if (c.reglas) await pool.query('update grupos set reglas=$2 where id=$1', [gid, c.reglas]);
     if (c.codigo) await pool.query('update grupos set codigo=$2 where id=$1', [gid, c.codigo]);
     if (c.publico !== undefined && c.publico !== null) await pool.query('update grupos set publico=$2 where id=$1', [gid, !!c.publico]);
+    if (c.descripcion !== undefined && c.descripcion !== null) await pool.query('update grupos set descripcion=$2 where id=$1', [gid, c.descripcion]);
+    if (c.color) await pool.query('update grupos set color=$2 where id=$1', [gid, c.color]);
     return;
   }
   const g = mem.grupos.find(x => x.id === gid); if (!g) return;
+  if (c.descripcion !== undefined && c.descripcion !== null) g.descripcion = c.descripcion; if (c.color) g.color = c.color;
   if (c.nombre) g.nombre = c.nombre; if (c.eq) { g.eqF = c.eq.f; g.eqV = c.eq.v; g.unidad = c.eq.u; } if (c.reglas) g.reglas = c.reglas; if (c.codigo) g.codigo = c.codigo; if (c.publico !== undefined && c.publico !== null) g.publico = !!c.publico; persistir();
 }
 // buscador de grupos públicos: los que tienen más gente, primero
@@ -463,4 +499,4 @@ async function actualizarCierre(id, datos) {
   const c = mem.cierres.find(x => x.id === id); if (c) { c.datos = datos; persistir(); }
 }
 
-module.exports = { usuarioPorEmail, setEmail, crearReset, usarReset, esPesos, crearGrupo, buscarGrupos, pedirGrupo, borrarSolicitud, solicitudesDe, misSolicitudes, pedidosPendientes, grupoPor, misGrupos, miembros, rolEn, unirseGrupo, salirGrupo, setRol, editarGrupo, borrarGrupo, rankingGrupo, nochesGrupo, moverFichas, recargar, saldo, RECARGA, sumarRating, rankingAbierto, usuarioGoogle, existeGoogle, setNombre, setEmail, setFoto, fotoDe, actualizarCierre, historial, ranking, guardarCierre, init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };
+module.exports = { setFotoGrupo, fotoGrupo, setTitulo, usuarioPorEmail, setEmail, crearReset, usarReset, esPesos, crearGrupo, buscarGrupos, pedirGrupo, borrarSolicitud, solicitudesDe, misSolicitudes, pedidosPendientes, grupoPor, misGrupos, miembros, rolEn, unirseGrupo, salirGrupo, setRol, editarGrupo, borrarGrupo, rankingGrupo, nochesGrupo, moverFichas, recargar, saldo, RECARGA, sumarRating, rankingAbierto, usuarioGoogle, existeGoogle, setNombre, setEmail, setFoto, fotoDe, actualizarCierre, historial, ranking, guardarCierre, init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };

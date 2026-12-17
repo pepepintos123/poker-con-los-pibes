@@ -523,12 +523,14 @@ function dibujarCurva(svg,noches){
 }
 function fotoLista(r){if(r.error){const e=$('#eFoto');if(e)e.textContent=r.error;return}
   if(perfilAbierto)perfilAbierto.foto=r.foto;if(cuenta)cuenta.foto=r.foto;renderPerfil();renderCuenta()}
-async function elegirFoto(file){ // la achico a 256 px cuadrada antes de mandarla
+async function achicarFoto(file){ // cuadrada de 256 px, en JPEG: liviana para subir
+  const img=await new Promise((ok,mal)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=mal;i.src=URL.createObjectURL(file)});
+  const c=document.createElement('canvas');c.width=c.height=256;const s=Math.min(img.naturalWidth,img.naturalHeight);
+  c.getContext('2d').drawImage(img,(img.naturalWidth-s)/2,(img.naturalHeight-s)/2,s,s,0,0,256,256);URL.revokeObjectURL(img.src);
+  return c.toDataURL('image/jpeg',.82)}
+async function elegirFoto(file){
   if(!file)return;const e=$('#eFoto');if(e)e.textContent='Subiendo…';
-  try{const img=await new Promise((ok,mal)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=mal;i.src=URL.createObjectURL(file)});
-    const c=document.createElement('canvas');c.width=c.height=256;const s=Math.min(img.naturalWidth,img.naturalHeight);
-    c.getContext('2d').drawImage(img,(img.naturalWidth-s)/2,(img.naturalHeight-s)/2,s,s,0,0,256,256);URL.revokeObjectURL(img.src);
-    socket.emit('subirFoto',{sesion,data:c.toDataURL('image/jpeg',.82)},r=>fotoLista(r))}catch(err){if(e)e.textContent='No pude leer esa foto. Probá con otra.'}
+  try{socket.emit('subirFoto',{sesion,data:await achicarFoto(file)},r=>fotoLista(r))}catch(err){if(e)e.textContent='No pude leer esa foto. Probá con otra.'}
 }
 $('#fotoCam').onchange=e=>{elegirFoto(e.target.files[0]);e.target.value=''};
 $('#fotoGal').onchange=e=>{elegirFoto(e.target.files[0]);e.target.value=''};
@@ -591,7 +593,11 @@ function bindEq(root,o,pref,rerender){
   const f=root.querySelector('#'+pref+'F'),v=root.querySelector('#'+pref+'V'),u=root.querySelector('#'+pref+'U');
   if(f)f.oninput=()=>{o.eqF=Math.max(1,Math.round(n(f.value,1)))||1;upd()};if(v)v.oninput=()=>{o.eqV=Math.round(n(v.value,0)*100)/100;upd()};if(u)u.oninput=()=>{o.unidad=u.value.trim()||'pesos';upd()};
 }
-const tarjetaG=g=>`<button class="gcard" data-g="${Number(g.id)}"><span class="gic">${esc(g.nombre.trim().charAt(0).toUpperCase())}</span><span style="flex:1"><b>${esc(g.nombre)}${g.mesas?'<span class="vivo">jugando</span>':''}${g.pedidos?`<span class="badge pide">${g.pedidos} ${g.pedidos===1?'pide':'piden'} entrar</span>`:''}</b><span class="note">${g.miembros} ${g.miembros===1?'miembro':'miembros'} · ${esc(eqTxt(eqDeG(g)))}</span></span></button>`;
+const gIc=(g,cls='gic')=>g.foto?`<span class="${cls} gfoto"><img src="${esc(g.foto)}" alt="" loading="lazy"></span>`:`<span class="${cls}">${esc(g.nombre.trim().charAt(0).toUpperCase())}</span>`;
+const RANGOS={dueno:'Dueño',admin:'Admin'};
+const esAdmG=r=>r==='admin'||r==='dueno';
+const COLORES_G=[['verde','Verde'],['azul','Azul'],['bordo','Bordó'],['negro','Negro']];
+const tarjetaG=g=>`<button class="gcard" data-g="${Number(g.id)}">${gIc(g)}<span style="flex:1"><b>${esc(g.nombre)}${g.mesas?'<span class="vivo">jugando</span>':''}${g.pedidos?`<span class="badge pide">${g.pedidos} ${g.pedidos===1?'pide':'piden'} entrar</span>`:''}</b><span class="note">${g.miembros} ${g.miembros===1?'miembro':'miembros'} · ${esc(eqTxt(eqDeG(g)))}</span></span></button>`;
 function alertaG(t){const e=$('#pedidosBox');if(e)e.insertAdjacentHTML('beforeend',`<p class="err">${esc(t)}</p>`)}
 function jugarGrupo(g,btn){if(!g)return;
   if((g.abiertas||[]).length)return irSala(g.abiertas[0]);
@@ -644,7 +650,7 @@ function renderBuscar(){
   if(!b.querySelector('#bQ')){b.innerHTML=`<h2 style="font-size:18px;margin-bottom:4px">Buscar grupos</h2><p class="note" style="margin:0 0 10px">Abajo, los públicos con más gente. Escribí un nombre para buscar también los privados.</p><div class="busca"><input id="bQ" maxlength="30" placeholder="Nombre del grupo" autocomplete="off"></div><div id="bRes" style="margin-top:6px"></div><div class="err" id="eB"></div>`;
     $('#bQ').value=busq.q;$('#bQ').oninput=e=>{busq.q=e.target.value;clearTimeout(busq.t);busq.t=setTimeout(buscarGrupos,300)}}
   const r=busq.res;
-  $('#bRes').innerHTML=r===null?'<p class="note">Buscando…</p>':r.length?r.map(g=>`<div class="gres"><span class="gic">${esc(g.nombre.trim().charAt(0).toUpperCase())}</span><span style="flex:1;min-width:0"><b>${esc(g.nombre)}</b>${g.publico?'':'<span class="badge">Privado</span>'}${g.mesas?'<span class="vivo">jugando</span>':''}<span class="note" style="display:block">${g.miembros} ${g.miembros===1?'miembro':'miembros'}${g.publico?' · '+esc(eqTxt(eqDeG(g))):' · el creador acepta a los que piden entrar'}</span></span>
+  $('#bRes').innerHTML=r===null?'<p class="note">Buscando…</p>':r.length?r.map(g=>`<div class="gres">${gIc(g)}<span style="flex:1;min-width:0"><b>${esc(g.nombre)}</b>${g.publico?'':'<span class="badge">Privado</span>'}${g.mesas?'<span class="vivo">jugando</span>':''}<span class="note" style="display:block">${g.miembros} ${g.miembros===1?'miembro':'miembros'}${g.publico?' · '+esc(eqTxt(eqDeG(g))):' · el creador acepta a los que piden entrar'}</span></span>
     ${g.soyMiembro?`<button class="small" data-g="${Number(g.id)}">Abrir</button>`:g.publico?`<button class="small b-main" data-unir="${Number(g.id)}">Unirme</button>`
       :g.pedido?`<button class="small" data-pedir="${Number(g.id)}" data-cancelar="1" title="Tocá para cancelar el pedido">Pedido enviado ✓</button>`:`<button class="small b-acc" data-pedir="${Number(g.id)}">Pedir entrar</button>`}</div>`).join(''):`<p class="note">${busq.q?'No hay grupos con ese nombre.':'Todavía no hay grupos públicos.'}</p>`;
   b.querySelectorAll('[data-g]').forEach(x=>x.onclick=()=>abrirGrupo(+x.dataset.g));
@@ -682,12 +688,16 @@ function renderGrupo(){
   const v=$('#grupoView'),G=grupoAbierto;if(!G)return;
   const volver=`<button class="back" id="bGVolver" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" stroke="#ededed" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
   if(G.cargando||G.error){v.innerHTML=`<div class="hdr">${volver}</div>${G.error?`<p class="err">${esc(G.error)}</p>`:'<p class="note">Cargando el grupo…</p>'}`;$('#bGVolver').onclick=cerrarGrupo;return}
-  const g=G.grupo,eq=eqDeG(g),admin=G.rol==='admin',link=location.origin+location.pathname+'?g='+g.codigo;
+  const g=G.grupo,eq=eqDeG(g),admin=esAdmG(G.rol),dueno=G.rol==='dueno',link=location.origin+location.pathname+'?g='+g.codigo;
   const txt=`Sumate a nuestro grupo de póker "${g.nombre}" en Pokerhood: ${link}`;
   const fecha=t=>new Date(t).toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'});
-  v.innerHTML=`<div class="hdr">${volver}<div style="flex:1"><h1 style="font-size:24px">${esc(g.nombre)}<span class="badge${g.publico?' pub':''}">${g.publico?'Público':'Privado'}</span></h1><span class="eqPill">${esc(eqTxt(eq))}</span></div></div>
+  const puedo=m=>admin&&(dueno||m.rol==='miembro'),yoU=cuenta&&cuenta.usuario;
+  v.innerHTML=`<div class="hdr gHead">${volver}
+    ${admin?`<button class="gFotoBtn" id="bGFoto" aria-label="${g.foto?'Cambiar la foto del grupo':'Poner foto al grupo'}">${gIc(g,'gicXL')}<span class="camMini" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button><input type="file" id="gFotoIn" accept="image/*" hidden>`:gIc(g,'gicXL')}
+    <div style="flex:1;min-width:0"><h1>${esc(g.nombre)}<span class="badge${g.publico?' pub':''}">${g.publico?'Público':'Privado'}</span></h1>
+    ${g.descripcion?`<p class="gDesc">${esc(g.descripcion)}</p>`:''}<span class="eqPill">${esc(eqTxt(eq))}</span></div></div><div class="err" id="eGFoto"></div>
   <div class="gcols"><div>
-    <button class="big-cta" id="bGMesa"><span><b>Crear mesa del grupo</b><small>Solo se sientan los del grupo</small></span><span class="fichas" aria-hidden="true"><i></i><i></i><i></i></span></button>
+    <button class="big-cta" id="bGMesa" data-color="${esc(g.color||'verde')}"><span><b>Crear mesa del grupo</b><small>Solo se sientan los del grupo</small></span><span class="fichas" aria-hidden="true"><i></i><i></i><i></i></span></button>
     ${(G.pedidos||[]).length?`<section class="box" id="pedidosBox"><div class="ihd">${ic('privado',32)}<h2 style="font-size:17px">Piden entrar (${G.pedidos.length})</h2></div>
       ${G.pedidos.map(u=>`<div class="pedido">${av(u.foto,u.nombre||u.usuario,36)}<span style="flex:1;min-width:0"><b>${esc(u.nombre||u.usuario)}</b><span class="note" style="display:block">@${esc(u.usuario)}</span></span><button class="small b-acc" data-acep="${Number(u.id)}">Aceptar</button><button class="small" data-rech="${Number(u.id)}">No</button></div>`).join('')}</section>`:''}
     ${G.mesas.length?`<section class="box"><h2 style="font-size:17px">Jugándose ahora</h2>${G.mesas.map(m=>`<div class="row" style="padding:8px 0;flex-wrap:nowrap"><span style="flex:1"><b>Mesa ${esc(m.sala)}</b><span class="note" style="display:block">${m.jugadores.length?esc(m.jugadores.join(', ')):'Todavía no se sentó nadie'}</span></span><button class="small b-main" data-sala="${esc(m.sala)}">Entrar</button></div>`).join('')}</section>`:''}
@@ -695,8 +705,17 @@ function renderGrupo(){
       <div class="row"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Pasar por WhatsApp</a><button class="small" id="bGCopy">Copiar link</button>${admin?'<button class="small b-ghost" id="bGCod">Cambiar link</button>':''}</div>
       <p class="note" style="margin:8px 0 0">Código: <b class="num">${esc(g.codigo)}</b></p></section>
     <section class="box"><h2 style="font-size:17px">Miembros (${G.miembros.length})</h2><div class="err" id="eGrp"></div>
-      ${G.miembros.map(m=>{const yo=cuenta&&m.usuario===cuenta.usuario;return`<div class="row" style="padding:8px 0;border-bottom:1px solid rgba(237,237,237,.08);flex-wrap:nowrap">${av(m.foto,m.nombre,34)}<span style="flex:1;font-weight:600">${esc(m.nombre)}${yo?' <span class="note">(vos)</span>':''}${m.rol==='admin'?' <span class="lid">Admin</span>':''}</span>
-        ${admin&&!yo?`<button class="small" data-rol="${Number(m.id)}" data-r="${m.rol==='admin'?'miembro':'admin'}">${m.rol==='admin'?'Quitar admin':'Hacer admin'}</button><button class="small b-fold" data-sacar="${Number(m.id)}">${confirmG==='s'+m.id?'¿Seguro?':'Sacar'}</button>`:''}</div>`}).join('')}</section>
+      ${G.miembros.map(m=>{const yo=m.usuario===yoU,abierto=G.gestion===m.id,toco=!yo&&puedo(m);return`<div class="miembro">
+        <div class="mFila">${av(m.foto,m.nombre,38)}<span class="mNom"><b>${esc(m.nombre)}${yo?' <span class="note">(vos)</span>':''}</b>${m.titulo?`<span class="mTit">${esc(m.titulo)}</span>`:''}</span>
+        ${RANGOS[m.rol]?`<span class="rango ${m.rol}">${RANGOS[m.rol]}</span>`:''}
+        ${toco||(admin&&yo)?`<button class="small b-ghost" data-gest="${Number(m.id)}" aria-expanded="${abierto}">${abierto?'Listo':'Gestionar'}</button>`:''}</div>
+        ${abierto?`<div class="mGest">
+          <label class="campo" style="margin:0">Título en el grupo<span class="row" style="flex-wrap:nowrap"><input id="mTit" maxlength="24" placeholder="Ej: El Tiburón" value="${esc(m.titulo||'')}" style="flex:1"><button class="small b-main" data-tit="${Number(m.id)}">Guardar</button></span></label>
+          ${toco?`<div class="row">
+            ${m.rol==='miembro'?`<button class="small" data-rol="${Number(m.id)}" data-r="admin">Hacer admin</button>`:m.rol==='admin'&&dueno?`<button class="small" data-rol="${Number(m.id)}" data-r="miembro">Quitar admin</button>`:''}
+            ${dueno?`<button class="small" data-rol="${Number(m.id)}" data-r="dueno">${confirmG==='d'+m.id?'¿Seguro? Vos pasás a admin':'Pasarle el grupo'}</button>`:''}
+            <button class="small b-fold" data-sacar="${Number(m.id)}">${confirmG==='s'+m.id?'¿Seguro?':'Sacar del grupo'}</button></div>`:''}
+        </div>`:''}</div>`}).join('')}</section>
   </div><div>
     <section class="box"><h2 style="font-size:17px">Ranking${eq.v?` <span class="note" style="font:500 14px Figtree,sans-serif">en ${esc(eq.u)}</span>`:''}</h2>
       ${G.ranking.length?`<ul class="rank">${G.ranking.map((u,i)=>`<li><span class="puesto">${i+1}</span><button class="who" data-perfil="${esc(u.usuario)}">${av(u.foto,u.nombre,34)}<span style="text-align:left;font-weight:600">${esc(u.nombre)}<span class="sub">${u.noches} ${u.noches===1?'noche':'noches'} · ganó ${u.ganadas}</span></span></button><span class="tot num ${clase(u.total)}">${eq.v?signoU(u.total,eq):'—'}</span></li>`).join('')}</ul>`:'<p class="note">Todavía no se cerró ninguna mesa del grupo.</p>'}</section>
@@ -705,7 +724,10 @@ function renderGrupo(){
     ${admin?`<button class="small" id="bGAjustes" style="align-self:flex-start">${G.verAjustes?'Cerrar ajustes':'Ajustes del grupo'}</button>`:''}
     ${admin&&G.verAjustes?`<section class="box sec" id="gEdit"><h2 style="font-size:17px">Ajustes del grupo</h2><div class="seg" role="group" style="grid-template-columns:1fr 1fr"><button type="button" data-gpub="1" class="${(G.edit?G.edit.publico:g.publico)?'on':''}">${ic('publico',26)}Público</button><button type="button" data-gpub="0" class="${(G.edit?G.edit.publico:g.publico)?'':'on'}">${ic('privado',26)}Privado</button></div>
       <label class="campo">Nombre<input id="geNom" maxlength="30" value="${esc(G.edit?G.edit.nombre:g.nombre)}"></label>
-      <div style="font-size:15px">Valor de la ficha</div>${eqEditor(G.edit||(G.edit={nombre:g.nombre,eqF:g.eqF,eqV:g.eqV,unidad:g.unidad,publico:g.publico}),'ge')}
+      <label class="campo">Descripción <span class="note">(opcional, la ven los del grupo y en el buscador si es público)</span><textarea id="geDesc" maxlength="140" rows="2" placeholder="Ej: Los jueves en lo de Juan. Caja de 5.000.">${esc(G.edit?G.edit.descripcion:g.descripcion||'')}</textarea></label>
+      <div><div style="font-size:15px;margin-bottom:8px">Color de la mesa</div><div class="colores" role="radiogroup" aria-label="Color de la mesa">${COLORES_G.map(([k,n])=>`<button type="button" role="radio" aria-checked="${(G.edit?G.edit.color:g.color||'verde')===k}" data-col="${k}" class="col ${k}"><i aria-hidden="true"></i>${n}</button>`).join('')}</div></div>
+      <div class="row"><button type="button" class="small" id="bGFoto2">${g.foto?'Cambiar la foto':'Poner foto al grupo'}</button>${g.foto?'<button type="button" class="small b-ghost" id="bGFotoDel">Sacar la foto</button>':''}</div>
+      <div style="font-size:15px">Valor de la ficha</div>${eqEditor(G.edit||(G.edit={nombre:g.nombre,eqF:g.eqF,eqV:g.eqV,unidad:g.unidad,publico:g.publico,descripcion:g.descripcion||'',color:g.color||'verde'}),'ge')}
       <p class="note" style="margin:0">Si cambiás la unidad, el ranking arranca de nuevo.</p>
       <button class="b-main" id="bGGuardar">Guardar cambios</button></section>`:''}
     <button class="b-fold" id="bGSalir" style="margin-bottom:24px">${confirmG==='salir'?'Tocá de nuevo para salir del grupo':'Salir del grupo'}</button>
@@ -719,12 +741,19 @@ function renderGrupo(){
   v.querySelectorAll('[data-perfil]').forEach(x=>x.onclick=()=>abrirPerfil(x.dataset.perfil));
   $('#bGCopy').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('#bGCopy').textContent='Copiado'}catch(e){$('#bGCopy').textContent=link}};
   const bc=$('#bGCod');if(bc)bc.onclick=()=>{if(confirmG!=='cod'){confirmG='cod';bc.textContent='¿Seguro? El link viejo deja de andar';return}grupoCmd('codigo')};
-  v.querySelectorAll('[data-rol]').forEach(b=>b.onclick=()=>grupoCmd('rol',{uid:+b.dataset.rol,rol:b.dataset.r}));
+  v.querySelectorAll('[data-rol]').forEach(b=>b.onclick=()=>{if(b.dataset.r==='dueno'&&confirmG!=='d'+b.dataset.rol){confirmG='d'+b.dataset.rol;renderGrupo();return}grupoCmd('rol',{uid:+b.dataset.rol,rol:b.dataset.r})});
   v.querySelectorAll('[data-sacar]').forEach(b=>b.onclick=()=>{const k='s'+b.dataset.sacar;if(confirmG!==k){confirmG=k;renderGrupo();return}grupoCmd('sacar',{uid:+b.dataset.sacar})});
   const ba=$('#bGAjustes');if(ba)ba.onclick=()=>{G.verAjustes=!G.verAjustes;renderGrupo()};
   if(admin&&G.verAjustes){const ed=G.edit,box=$('#gEdit');bindEq(box,ed,'ge',renderGrupo);$('#geNom').oninput=e=>ed.nombre=e.target.value;
     box.querySelectorAll('[data-gpub]').forEach(x=>x.onclick=()=>{ed.publico=x.dataset.gpub==='1';renderGrupo()});
-    $('#bGGuardar').onclick=()=>grupoCmd('editar',{nombre:ed.nombre,eqF:ed.eqF,eqV:ed.eqV,unidad:ed.unidad,publico:!!ed.publico})}
+    $('#geDesc').oninput=e=>ed.descripcion=e.target.value;
+    box.querySelectorAll('[data-col]').forEach(x=>x.onclick=()=>{ed.color=x.dataset.col;renderGrupo()});
+    const fd=$('#bGFotoDel');if(fd)fd.onclick=()=>grupoCmd('foto',{data:null});const f2=$('#bGFoto2');if(f2)f2.onclick=()=>$('#gFotoIn').click();
+    $('#bGGuardar').onclick=()=>grupoCmd('editar',{nombre:ed.nombre,eqF:ed.eqF,eqV:ed.eqV,unidad:ed.unidad,publico:!!ed.publico,descripcion:ed.descripcion||'',color:ed.color})}
+  const bf=$('#bGFoto');if(bf){bf.onclick=()=>$('#gFotoIn').click();$('#gFotoIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+    $('#eGFoto').textContent='Subiendo…';try{grupoCmd('foto',{data:await achicarFoto(f)})}catch(err){$('#eGFoto').textContent='No pude leer esa foto. Probá con otra.'}}}
+  v.querySelectorAll('[data-gest]').forEach(b=>b.onclick=()=>{const id=+b.dataset.gest;G.gestion=G.gestion===id?null:id;confirmG=null;renderGrupo()});
+  v.querySelectorAll('[data-tit]').forEach(b=>b.onclick=()=>grupoCmd('titulo',{uid:+b.dataset.tit,titulo:$('#mTit').value.trim()}));
   $('#bGSalir').onclick=()=>{if(confirmG!=='salir'){confirmG='salir';renderGrupo();return}grupoCmd('salir')};
 }
 
@@ -888,6 +917,7 @@ function render(){
       <div class="ult">${esc(!suspenso&&s.fase==='fin'&&a.gano?'+'+fmt(a.gano):a.ult||'')}</div>${a.apuesta>0?`<div class="bet num ${P.lado}"><i></i>${fmt(a.apuesta)}</div>`:''}</div>`;
   }
   if(!n)html=`<div class="empty"><div>${ic('jugar',64)}<br>Mesa vacía. Sentate abajo y pasales el link con “Invitar”.</div></div>`;
+  $('#table').dataset.color=(S&&S.cfg&&S.cfg.grupoColor)||'verde';
   const _antes=anima.snap();
   $('#seats').innerHTML=html;$('#table').classList.toggle('vacia',!n);
   anima.despues(s,_antes,suspenso);
