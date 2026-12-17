@@ -67,6 +67,7 @@
   </header>
   <div class="sheet" id="sheet" hidden><div class="box" id="share"></div></div>
   <section class="cierreBox" id="cierreSec" hidden></section>
+  <div class="tBar" id="torneoBar" hidden></div>
   <section class="mesa" id="mesaSec">
     <div class="tablebox" id="table">
       <div class="rail"><div class="felt"></div></div>
@@ -271,7 +272,90 @@ function ajustarCaja(c){
   if(c.bb>c.caja){const L=LISTAS.ciegas.filter(p=>p[1]<=c.caja),p=L.length?L[L.length-1]:[Math.max(1,Math.floor(c.caja/4)),Math.max(2,Math.floor(c.caja/2))];c.sb=p[0];c.bb=p[1]}
   if(c.umbral>c.caja)c.umbral=Math.max(0,...LISTAS.umbral.filter(x=>x<=c.caja))}
 function idxCerca(list,v){let b=0;list.forEach((x,i)=>{if(Math.abs(x-v)<Math.abs(list[b]-v))b=i});return b}
+/* ---------- torneos ---------- */
+const TORNEO_DEF={modo:'torneo',precio:0,caja:10000,sb:50,bb:100,cadaMin:15,estructura:'normal',anteDesde:0,maxRecompras:1,hastaNivel:4,umbral:0,
+  mismaRecompra:true,fichasRecompra:10000,precioRecompra:0,addon:false,fichasAddon:10000,precioAddon:0,premios:[65,35],maxJug:9,tiempo:30,entrada:'libre'};
+const PREMIOS=[[100],[65,35],[50,30,20],[45,25,18,12],[40,25,15,12,8]];
+const MULT_T=[1,1.5,2,3,4,5,6,8,10,12,15,20,25,30,40,50,60,80,100,120,150,200,250,300,400,500,600,800,1000];
+function ciegasT(c,n){const m=c.estructura!=='rapida'?(n<MULT_T.length?MULT_T[n]:MULT_T[MULT_T.length-1]*2**(n-MULT_T.length+1)):2**n;
+  const bb=Math.round(c.bb*m),sb=Math.max(1,Math.min(bb-1,Math.round(c.sb*m)));return{sb,bb,ante:c.anteDesde&&n+1>=c.anteDesde?bb:0}}
+const esTorneo=()=>!!(S&&S.cfg&&S.cfg.modo==='torneo');
+const plataT=(n,c)=>enU(n,{f:1,v:1,u:(c&&c.unidad)||'pesos'});
+const ciegaTxt=l=>`${fmt(l.sb)}/${fmt(l.bb)}${l.ante?` · ante ${fmt(l.ante)}`:''}`;
+const premiosTxt=L=>L.map((x,i)=>`${i+1}° ${String(x).replace('.',',')}%`).join(' · ');
+function reglasTorneoTxt(c){
+  const rec=c.maxRecompras?`${c.maxRecompras>=99?'Recompras sin límite':c.maxRecompras===1?'1 recompra':c.maxRecompras+' recompras'} por jugador${c.umbral?`, con ${fmt(c.umbral)} fichas o menos`:', cuando te quedás sin fichas'}: ${fmt(c.fichasRecompra)} fichas${c.precioRecompra?' por '+plataT(c.precioRecompra,c):''}`:'Sin recompras';
+  return[`Entrada${c.precio?' de '+plataT(c.precio,c):' gratis'}: ${fmt(c.caja)} fichas`,`Ciegas ${fmt(c.sb)}/${fmt(c.bb)} al empezar; suben cada ${c.cadaMin} minutos${c.estructura==='rapida'?' (se duplican)':''}`,
+    c.anteDesde?`Ante desde el nivel ${c.anteDesde} (lo pone la ciega grande)`:'Sin ante',rec,
+    c.addon?`Add-on una vez: ${fmt(c.fichasAddon)} fichas${c.precioAddon?' por '+plataT(c.precioAddon,c):''}`:'Sin add-on',
+    `Recompras, add-on y entrada tardía hasta el nivel ${c.hastaNivel}`,`Premios: ${premiosTxt(c.premios)}`,`Hasta ${c.maxJug} jugadores`,c.tiempo?`${c.tiempo} segundos por jugada`:'Sin tiempo por jugada']}
+function abrirTorneo(g){let prev={};try{prev=JSON.parse(localStorage.getItem('pokerTorneo')||'{}')}catch(e){}
+  const eqv=+g.eqV||0;cfgEdit={...TORNEO_DEF,precio:eqv&&String(g.unidad).toLowerCase()==='pesos'?5000:0,...prev,modo:'torneo',eqF:g.eqF,eqV:g.eqV,unidad:g.unidad,grupoId:g.id,grupoNombre:g.nombre};
+  enReglas=true;reglasAbiertas=false;vista();renderReglas();scrollTo(0,0)}
+function renderTorneo(){
+  const c=cfgEdit;if(c.mismaRecompra){c.fichasRecompra=c.caja;c.precioRecompra=c.precio}
+  const st=(k,label,txt,id)=>`<div class="st"><span style="font-size:15px">${label}</span><div class="ctl"><button type="button" data-ts="${k}" data-d="-1" aria-label="Menos">–</button>${id?`<input id="${id}" class="stIn" inputmode="numeric" autocomplete="off" value="${txt}">`:`<b class="num">${txt}</b>`}<button type="button" data-ts="${k}" data-d="1" aria-label="Más">+</button></div></div>`;
+  const seg=(k,ops)=>`<div class="seg" role="group" style="grid-template-columns:repeat(${ops.length},minmax(0,1fr))">${ops.map(([v,l])=>`<button type="button" data-tseg="${k}" data-v="${v}" class="${String(c[k])===String(v)?'on':''}">${l}</button>`).join('')}</div>`;
+  const tg=(k,label,on)=>`<button type="button" class="tg" role="switch" aria-checked="${on}" data-ttg="${k}"><span>${label}</span><i></i></button>`;
+  const money=(k,label)=>`<label class="campo tMoney">${label}<span class="row" style="flex-wrap:nowrap"><input type="number" inputmode="decimal" min="0" step="any" data-money="${k}" value="${c[k]}"><span class="note">${esc(c.unidad||'pesos')}</span></span></label>`;
+  const fichas=(k,label)=>`<label class="campo tMoney">${label}<span class="row" style="flex-wrap:nowrap"><input type="number" inputmode="numeric" min="100" step="100" data-fich="${k}" value="${c[k]}"><span class="note">fichas</span></span></label>`;
+  const niv=Array.from({length:12},(_,n)=>ciegasT(c,n));
+  const prem=PREMIOS.findIndex(L=>L.join('/')===c.premios.join('/'));
+  $('#cfgView').innerHTML=`<div class="hdr"><button class="back" id="bCfgVolver" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" stroke="#ededed" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h1 style="font-size:22px">Nuevo torneo · ${esc(c.grupoNombre||'')}</h1></div>
+  <div class="stack">
+    <section class="box sec"><h2 style="font-size:16px">Entrada</h2>${money('precio','Cuánto cuesta entrar')}
+      ${st('caja','Fichas al empezar',fmt(c.caja),'tCaja')}
+      <p class="note" style="margin:0">Todo lo que se paga (entradas, recompras y add-ons) arma el pozo de premios.</p></section>
+    <section class="box sec"><h2 style="font-size:16px">Ciegas</h2>${st('ciegas','Al empezar',`${fmt(c.sb)}/${fmt(c.bb)}`)}
+      ${st('cadaMin','Suben cada',c.cadaMin+' min')}
+      <div><div style="font-size:15px;margin-bottom:8px">¿Cuánto suben?</div>${seg('estructura',[['normal','Normal'],['rapida','Se duplican']])}</div>
+      ${st('anteDesde','Ante',c.anteDesde?'desde nivel '+c.anteDesde:'sin ante')}
+      <details class="niveles"><summary>Ver los niveles</summary><ol>${niv.map((l,i)=>`<li><span>Nivel ${i+1}</span><b class="num">${ciegaTxt(l)}</b><span class="note">min ${i*c.cadaMin}</span></li>`).join('')}</ol></details></section>
+    <section class="box sec"><h2 style="font-size:16px">Recompras y add-on</h2>
+      <div><div style="font-size:15px;margin-bottom:8px">Recompras por jugador</div>${seg('maxRecompras',[[0,'No hay'],[1,'1'],[2,'2'],[3,'3'],[99,'Sin límite']])}</div>
+      ${c.maxRecompras?`${st('umbral','Se recompra con',c.umbral?fmt(c.umbral)+' o menos':'0 fichas')}
+        ${tg('mismaRecompra','Cuesta y da lo mismo que la entrada',!!c.mismaRecompra)}
+        ${c.mismaRecompra?'':`<div class="tPar">${money('precioRecompra','Precio de la recompra')}${fichas('fichasRecompra','Fichas que da')}</div>`}`:''}
+      ${tg('addon','Add-on (una sola vez por jugador)',!!c.addon)}
+      ${c.addon?`<div class="tPar">${money('precioAddon','Precio del add-on')}${fichas('fichasAddon','Fichas que da')}</div>`:''}
+      ${st('hastaNivel',c.maxRecompras||c.addon?'Recompras, add-on y entrada tardía hasta':'Se puede entrar tarde hasta','el nivel '+c.hastaNivel)}</section>
+    <section class="box sec"><h2 style="font-size:16px">Premios</h2>
+      <div class="presets tPrem">${PREMIOS.map((L,i)=>`<button type="button" data-prem="${i}" class="${prem===i?'on':''}"><b>${L.length===1?'Todo al 1°':L.length+' premios'}</b><span>${L.join(' / ')}</span></button>`).join('')}</div>
+      <label class="campo">Otro reparto, en % <span class="note">(por ejemplo 60/25/15)</span><input id="tPremIn" inputmode="decimal" value="${prem<0?esc(c.premios.join('/')):''}" placeholder="60/25/15"></label>
+      <p class="note" style="margin:0">${esc(premiosTxt(c.premios))}. Si juegan menos que los premios, se reparte entre los que haya.</p></section>
+    <section class="box sec"><h2 style="font-size:16px">Jugadores y tiempo</h2>${tg('entrada','El líder acepta a cada uno que entra',c.entrada==='aprobacion')}
+      ${st('maxJug','Máximo en la mesa',c.maxJug)}
+      <div><div style="font-size:15px;margin-bottom:8px">Tiempo por jugada</div>${seg('tiempo',[[0,'Sin tiempo'],[30,'30 s'],[60,'60 s']])}</div></section>
+  </div>
+  <div class="foot"><p class="note" style="margin:0 0 10px">${c.precio?'Entrada '+esc(plataT(c.precio,c)):'Entrada gratis'} · ${fmt(c.caja)} fichas · ciegas ${fmt(c.sb)}/${fmt(c.bb)} cada ${c.cadaMin} min · ${c.maxRecompras?(c.maxRecompras>=99?'recompras libres':c.maxRecompras+' recompra'+(c.maxRecompras>1?'s':'')):'sin recompras'}</p>
+    <button class="b-acc b-big" id="bCrearMesa">Crear torneo</button><div class="err" id="eCfg"></div></div>`;
+  const v=$('#cfgView'),re=()=>renderTorneo();
+  $('#bCfgVolver').onclick=()=>{enReglas=false;vista()};
+  v.querySelectorAll('[data-ts]').forEach(b=>b.onclick=()=>{const k=b.dataset.ts,d=+b.dataset.d;
+    const paso=(L,x)=>L[Math.max(0,Math.min(L.length-1,idxCerca(L,x)+d))];
+    if(k==='caja'){c.caja=paso([1000,2000,3000,5000,10000,15000,20000,25000,30000,50000,100000],c.caja);if(c.bb>c.caja/10){const L=LISTAS.ciegas.filter(p=>p[1]<=c.caja/10);const p=L[L.length-1]||[Math.max(1,Math.floor(c.caja/40)),Math.max(2,Math.floor(c.caja/20))];c.sb=p[0];c.bb=p[1]}}
+    else if(k==='ciegas'){const L=LISTAS.ciegas,i=Math.max(0,Math.min(L.length-1,L.findIndex(p=>p[1]>=c.bb)+d));const p=L[i<0?1:i];if(p[1]<=c.caja){c.sb=p[0];c.bb=p[1]}}
+    else if(k==='cadaMin')c.cadaMin=paso([5,8,10,12,15,20,25,30,40,45,60],c.cadaMin);
+    else if(k==='anteDesde')c.anteDesde=paso([0,2,3,4,5,6,8,10],c.anteDesde);
+    else if(k==='hastaNivel')c.hastaNivel=paso([1,2,3,4,5,6,7,8,10,12],c.hastaNivel);
+    else if(k==='umbral')c.umbral=paso([0,500,1000,2000,2500,5000].filter(x=>x<c.caja),c.umbral);
+    else if(k==='maxJug')c.maxJug=paso(LISTAS.maxJug,c.maxJug);
+    re()});
+  const tc=$('#tCaja');tc.onfocus=()=>{tc.value=String(c.caja);tc.select()};tc.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();tc.blur()}};
+  tc.onblur=()=>{const n=parseInt(tc.value.replace(/\D/g,''),10);if(n)c.caja=Math.max(500,Math.min(1000000,n));if(c.bb>c.caja){c.sb=Math.max(1,Math.floor(c.caja/40));c.bb=Math.max(2,Math.floor(c.caja/20))}re()};
+  v.querySelectorAll('[data-tseg]').forEach(b=>b.onclick=()=>{const k=b.dataset.tseg;c[k]=k==='estructura'?b.dataset.v:+b.dataset.v;re()});
+  v.querySelectorAll('[data-ttg]').forEach(b=>b.onclick=()=>{const k=b.dataset.ttg;if(k==='entrada')c.entrada=c.entrada==='aprobacion'?'libre':'aprobacion';else{c[k]=!c[k];
+    if(k==='addon'&&c.addon){c.fichasAddon=c.caja;c.precioAddon=c.precio}}re()});
+  v.querySelectorAll('[data-money]').forEach(i=>i.onchange=()=>{const n=Number(String(i.value).replace(',','.'));c[i.dataset.money]=Number.isFinite(n)&&n>=0?Math.round(n*100)/100:0;re()});
+  v.querySelectorAll('[data-fich]').forEach(i=>i.onchange=()=>{const n=Math.round(Number(i.value));c[i.dataset.fich]=Math.max(100,Math.min(1000000,n||c.caja));re()});
+  v.querySelectorAll('[data-prem]').forEach(b=>b.onclick=()=>{c.premios=[...PREMIOS[+b.dataset.prem]];re()});
+  $('#tPremIn').onchange=e=>{const L=e.target.value.split(/[\/,;\s-]+/).map(Number).filter(x=>x>0).slice(0,9);if(!L.length)return;const t=L.reduce((a,b)=>a+b,0);
+    c.premios=L.map(x=>Math.round(x/t*1000)/10).sort((a,b)=>b-a);re()};
+  $('#bCrearMesa').onclick=()=>{const {grupoId,grupoNombre,grupoReglas,...reglas}=c;try{const {eqF,eqV,unidad,...guardo}=reglas;localStorage.setItem('pokerTorneo',JSON.stringify(guardo))}catch(e){}
+    $('#bCrearMesa').disabled=true;socket.emit('crear',{token,sesion,reglas,grupoId},r=>{if(r&&r.sala)irSala(r.sala);else{$('#bCrearMesa').disabled=false;$('#eCfg').textContent=(r&&r.error)||'No se pudo crear el torneo. Probá de nuevo.'}})};
+}
 function renderReglas(){
+  if(cfgEdit&&cfgEdit.modo==='torneo')return renderTorneo();
   const c=cfgEdit,u=ultimas();
   const st=(k,label,txt)=>`<div class="st"><span style="font-size:15px">${label}</span><div class="ctl"><button type="button" data-st="${k}" data-d="-1" aria-label="Menos">–</button><b class="num">${txt}</b><button type="button" data-st="${k}" data-d="1" aria-label="Más">+</button></div></div>`;
   const seg=(k,ops)=>`<div class="seg" role="group" style="grid-template-columns:repeat(${ops.length},minmax(0,1fr))">${ops.map(([v,l])=>`<button type="button" data-seg="${k}" data-v="${v}" class="${String(c[k])===String(v)?'on':''}">${l}</button>`).join('')}</div>`;
@@ -698,9 +782,10 @@ function renderGrupo(){
     ${g.descripcion?`<p class="gDesc">${esc(g.descripcion)}</p>`:''}<span class="eqPill">${esc(eqTxt(eq))}</span></div></div><div class="err" id="eGFoto"></div>
   <div class="gcols"><div>
     <button class="big-cta" id="bGMesa" data-color="${esc(g.color||'verde')}"><span><b>Crear mesa del grupo</b><small>Solo se sientan los del grupo</small></span><span class="fichas" aria-hidden="true"><i></i><i></i><i></i></span></button>
+    <button class="bTorneo" id="bGTorneo">${ic('gana',40)}<span><b>Armar un torneo</b><small>Entrada, recompras, add-on, ciegas por tiempo y premios</small></span></button>
     ${(G.pedidos||[]).length?`<section class="box" id="pedidosBox"><div class="ihd">${ic('privado',32)}<h2 style="font-size:17px">Piden entrar (${G.pedidos.length})</h2></div>
       ${G.pedidos.map(u=>`<div class="pedido">${av(u.foto,u.nombre||u.usuario,36)}<span style="flex:1;min-width:0"><b>${esc(u.nombre||u.usuario)}</b><span class="note" style="display:block">@${esc(u.usuario)}</span></span><button class="small b-acc" data-acep="${Number(u.id)}">Aceptar</button><button class="small" data-rech="${Number(u.id)}">No</button></div>`).join('')}</section>`:''}
-    ${G.mesas.length?`<section class="box"><h2 style="font-size:17px">Jugándose ahora</h2>${G.mesas.map(m=>`<div class="row" style="padding:8px 0;flex-wrap:nowrap"><span style="flex:1"><b>Mesa ${esc(m.sala)}</b><span class="note" style="display:block">${m.jugadores.length?esc(m.jugadores.join(', ')):'Todavía no se sentó nadie'}</span></span><button class="small b-main" data-sala="${esc(m.sala)}">Entrar</button></div>`).join('')}</section>`:''}
+    ${G.mesas.length?`<section class="box"><h2 style="font-size:17px">Jugándose ahora</h2>${G.mesas.map(m=>`<div class="row" style="padding:8px 0;flex-wrap:nowrap"><span style="flex:1"><b>${m.torneo?'Torneo':'Mesa'} ${esc(m.sala)}</b><span class="note" style="display:block">${m.jugadores.length?esc(m.jugadores.join(', ')):'Todavía no se sentó nadie'}</span></span><button class="small b-main" data-sala="${esc(m.sala)}">Entrar</button></div>`).join('')}</section>`:''}
     <section class="box"><div class="ihd">${ic('invitar',36)}<h2 style="font-size:17px">Invitar al grupo</h2></div><div style="height:8px"></div>
       <div class="row"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Pasar por WhatsApp</a><button class="small" id="bGCopy">Copiar link</button>${admin?'<button class="small b-ghost" id="bGCod">Cambiar link</button>':''}</div>
       <p class="note" style="margin:8px 0 0">Código: <b class="num">${esc(g.codigo)}</b></p></section>
@@ -737,6 +822,7 @@ function renderGrupo(){
     socket.emit('solicitud',{sesion,grupo:grupoAbierto.id,usuario:uid,aceptar:acep},r=>{if(r.error){alertaG(r.error);x.disabled=false;return}cargarGrupos();abrirGrupo(grupoAbierto.id)})});
   $('#bGMesa').onclick=()=>{const r=g.reglas?{...REGLAS_DEF,...g.reglas}:{...REGLAS_DEF};cfgBase=g.reglas?'siempre':'siempre';
     cfgEdit={...r,eqF:g.eqF,eqV:g.eqV,unidad:g.unidad,grupoId:g.id,grupoNombre:g.nombre,grupoReglas:g.reglas||null};enReglas=true;vista();renderReglas();scrollTo(0,0)};
+  $('#bGTorneo').onclick=()=>abrirTorneo(g);
   v.querySelectorAll('[data-sala]').forEach(b=>b.onclick=()=>irSala(b.dataset.sala));
   v.querySelectorAll('[data-perfil]').forEach(x=>x.onclick=()=>abrirPerfil(x.dataset.perfil));
   $('#bGCopy').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('#bGCopy').textContent='Copiado'}catch(e){$('#bGCopy').textContent=link}};
@@ -886,10 +972,11 @@ function render(){
   const s=S;
   if(!s){renderDock();renderSeatPanel();return}
   const abierta=!!s.cfg.abierta;
-  $('#tTitle').textContent=abierta?`Mesa abierta · ${fmt(s.cfg.sb)}/${fmt(s.cfg.bb)}`:s.cfg.grupoId?`${s.cfg.grupoNombre||'Grupo'} · mesa ${sala}`:'Mesa '+sala;
-  $('#tEq').hidden=false;$('#tEq').textContent=abierta?'Fichas de juego · no valen nada':eqTxt(mesaEq());
+  $('#tTitle').textContent=esTorneo()?`${s.cfg.grupoNombre||'Grupo'} · torneo ${sala}`:abierta?`Mesa abierta · ${fmt(s.cfg.sb)}/${fmt(s.cfg.bb)}`:s.cfg.grupoId?`${s.cfg.grupoNombre||'Grupo'} · mesa ${sala}`:'Mesa '+sala;
+  $('#tEq').hidden=false;$('#tEq').textContent=esTorneo()?(s.cfg.precio?`Entrada ${plataT(s.cfg.precio,s.cfg)}`:'Torneo sin plata'):abierta?'Fichas de juego · no valen nada':eqTxt(mesaEq());
   $('#bInvitar').hidden=abierta;
   $('#tSub').textContent=(s.mano?`Mano ${s.mano} · `:'')+`ciegas ${fmt(s.sb)}/${fmt(s.bb)}`+(s.prox?` → ${fmt(s.prox.sb)}/${fmt(s.prox.bb)}`:'');
+  renderTorneoBar();
   $('#bLider').hidden=!soyLider()||s.fase==='cerrada';
   const cerrada=s.fase==='cerrada';
   $('#cierreSec').hidden=!cerrada;$('#mesaSec').hidden=cerrada;$('#youSec').hidden=cerrada;$('#dock').hidden=cerrada;$('#seatPanel').hidden=cerrada;$('#cuentasPanel').hidden=cerrada||abierta;
@@ -944,6 +1031,7 @@ function renderShare(){
   const eq=mesaEq(),reglas=[`Caja de ${fmt(c.caja)} fichas${eq.v?` (vale ${enU(c.caja*eq.v/eq.f,eq)})`:''}`,eqTxt(eq),`Ciegas ${fmt(c.sb)}/${fmt(c.bb)} al empezar; ${sub}`,
     `Se compra caja con ${fmt(c.umbral)} fichas o menos, de a una${c.maxCajas?`, hasta ${c.maxCajas} por jugador`:''}${c.aprobarCompras?'; el líder aprueba cada compra':''}`,
     c.entrada==='aprobacion'?'El líder acepta a cada jugador nuevo':'Se sienta cualquiera que tenga el link',`Hasta ${c.maxJug} jugadores`,c.tiempo?`${c.tiempo} segundos por jugada (se puede parar el tiempo)`:'Sin tiempo por jugada'];
+  if(esTorneo())reglas.splice(0,reglas.length,...reglasTorneoTxt(S.cfg));
   $('#share').innerHTML=`<div class="row" style="justify-content:space-between"><div class="ihd">${ic('invitar',44)}<div><div class="note">Código de la sala</div><div class="code">${esc(sala)}</div></div></div>
     <div class="row"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Pasar por WhatsApp</a><button class="small" id="bCopy">Copiar link</button></div></div>
     <details class="reglas"><summary>Reglas de esta mesa</summary><ul>${reglas.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></details>`;
@@ -998,7 +1086,7 @@ function renderDock(){
     subiendo=false;
     const n2=s.asientos.filter(x=>x.fichas>0).length,jl=(s.jugadores||{})[s.lider],puedo=soyLider()||(a&&!(jl&&jl.online));
     acts.innerHTML=puedo?`<p class="status"><b>${n2<2?'Esperando jugadores':'¿Arrancamos?'}</b> · ${n2} sentado${n2===1?'':'s'}</p>
-      <button class="b-acc b-big" id="bEmpezar" style="min-height:56px;font:600 17px Figtree,sans-serif"${n2<2?' disabled':''}>Empezar la partida</button>
+      <button class="b-acc b-big" id="bEmpezar" style="min-height:56px;font:600 17px Figtree,sans-serif"${n2<2?' disabled':''}>${esTorneo()?'Empezar el torneo':'Empezar la partida'}</button>
       <p class="note" style="margin:0">${n2<2?'Hacen falta al menos dos sentados.':'Cuando estén todos sentados, tocá y se reparte la primera mano. Después sigue sola.'}</p>`
       :`<p class="status">Esperando que <b>${esc(nom(s.lider))}</b> empiece la partida · ${n2} sentado${n2===1?'':'s'}</p>`+(a?'':'<button class="b-main b-big" id="bIrSentar">Sentarme en la mesa</button>');
     if($('#bIrSentar'))$('#bIrSentar').onclick=()=>{const sp=$('#seatPanel');sp.scrollIntoView({behavior:'smooth',block:'center'});const f=sp.querySelector('input,button');if(f)setTimeout(()=>f.focus({preventScroll:true}),350)};
@@ -1044,7 +1132,7 @@ function renderDock(){
   }
 }
 function buyBlock(a){
-  if(S.cfg&&S.cfg.abierta)return'';
+  if(S.cfg&&(S.cfg.abierta||S.cfg.modo==='torneo'))return'';
   const c=(S.cuentas||{})[me.pid]||{},pend=c.pend||0;
   const cf=cfgDe(),pide=!!((S.solic||{}).compras||{})[me.pid],tope=cf.maxCajas&&(c.cajas||0)>=cf.maxCajas;
   const puede=!pend&&!pide&&a.fichas<=cf.umbral;
@@ -1073,18 +1161,22 @@ function renderSeatPanel(){
     $('#bUp').onclick=()=>socket.emit(j.sentado===false?'sentarse':'levantarse',{});return}
   if(!a&&!j.sentado&&S.cfg.grupoId&&cuenta&&me.miembro===false){p.innerHTML=`<h2>Tu lugar</h2><p class="aviso">Esta mesa es del grupo <b>${esc(S.cfg.grupoNombre||'')}</b> y vos no estás en el grupo. Pedile a alguien el link del grupo para sumarte, y después volvé a abrir esta mesa.</p>`;return}
   if(!a&&!j.sentado&&S.cfg.grupoId&&!cuenta){p.innerHTML=`<h2>Tu lugar</h2><p class="note">Esta mesa es del grupo ${esc(S.cfg.grupoNombre||'')}. Entrá a tu cuenta para jugar.</p><a class="btn b-main" href="./">Entrar a mi cuenta</a>`;return}
+  if(esTorneo()&&!a){const c0=(S.cuentas||{})[me.pid];
+    if(c0&&c0.eliminado){p.innerHTML=`<h2>Tu lugar</h2><p class="aviso">Quedaste afuera en el puesto <b>${c0.puesto}</b>. Podés seguir mirando el torneo.</p>`;return}
+    if(S.tor&&S.tor.iniciado&&!S.tor.abierta&&!j.sentado){p.innerHTML=`<h2>Tu lugar</h2><p class="note" style="margin:0">La inscripción de este torneo ya cerró. Podés mirarlo.</p>`;return}}
   if(!a&&((S.solic||{}).entradas||{})[me.pid]){
     p.innerHTML=`<h2>Tu lugar</h2><p class="aviso">Le avisamos al líder que te querés sentar. Esperá que te acepte.</p><div class="row" style="margin-top:10px"><button id="bUp">Cancelar</button></div>`;
     $('#bUp').onclick=()=>socket.emit('levantarse');return}
   if(!a&&!j.sentado&&cuenta){
-    p.innerHTML=`<h2>Tu lugar</h2><p class="note" style="margin:0 0 10px">Arrancás con una caja de ${fmt(S.caja)}.</p><button class="b-main b-big" id="bSitC">Sentarme como ${esc(cuenta.nombre)}</button>`;
+    p.innerHTML=`<h2>Tu lugar</h2><p class="note" style="margin:0 0 10px">${entraTxt()}</p><button class="b-main b-big" id="bSitC">Sentarme como ${esc(cuenta.nombre)}</button>`;
     $('#bSitC').onclick=()=>socket.emit('sentarse',{});return}
   if(!a&&!j.sentado){
-    p.innerHTML=`<h2>Tu lugar</h2><p class="note" style="margin:0 0 10px">Escribí tu nombre y tocá <b>Sentarme</b>. Jugás como invitado: tus resultados no se guardan. Arrancás con una caja de ${fmt(S.caja)}.</p>
+    p.innerHTML=`<h2>Tu lugar</h2><p class="note" style="margin:0 0 10px">Escribí tu nombre y tocá <b>Sentarme</b>. Jugás como invitado: tus resultados no se guardan. ${entraTxt()}</p>
     <form id="fSit" class="row" style="flex-wrap:nowrap"><input id="apodo" maxlength="18" placeholder="Tu nombre" value="${esc(j.apodo||saved)}" style="flex:1" autocomplete="nickname"><button class="b-main">Sentarme</button></form>`;
     $('#fSit').onsubmit=e=>{e.preventDefault();const v=$('#apodo').value.trim();if(!v){flash('Poné tu nombre para sentarte.');return}
       try{localStorage.setItem('apodo',v)}catch(e){}socket.emit('sentarse',{apodo:v})};return}
   if(!a){p.innerHTML=`<h2>Tu lugar</h2><p>Listo, <b>${esc(nom(me.pid))}</b>. Entrás cuando termine la mano que se está jugando.</p><div class="row"><button id="bUp">Mejor no</button></div>`;$('#bUp').onclick=()=>socket.emit('levantarse');return}
+  if(esTorneo())return renderSeatTorneo(p,a,j);
   const c=(S.cuentas||{})[me.pid]||{},pend=c.pend||0,bb=buyBlock(a);
   p.innerHTML=`<h2>Tu lugar</h2><p style="margin:0 0 10px">Tenés <b class="num">${fmt(a.fichas)}</b> fichas · ${c.cajas===1?'compraste 1 caja':`compraste ${c.cajas||0} cajas`}${pend?' (+1 que entra en la próxima mano)':''}.</p>
   ${bb||''}
@@ -1093,9 +1185,80 @@ function renderSeatPanel(){
   bindBuy(p);
   $('#bUp').onclick=()=>j.sentado===false?socket.emit('sentarse',{apodo:nom(me.pid)}):socket.emit('levantarse');
 }
+/* ---------- torneo en la mesa ---------- */
+const entraTxt=()=>esTorneo()?`Entrás al torneo con ${fmt(S.cfg.caja)} fichas${S.cfg.precio?`; la entrada cuesta ${plataT(S.cfg.precio,S.cfg)}`:''}.`:`Arrancás con una caja de ${fmt(S.caja)}.`;
+function renderTorneoBar(){
+  const b=$('#torneoBar');if(!esTorneo()||S.fase==='cerrada'||!S.tor){b.hidden=true;return}
+  const t=S.tor,c=S.cfg,pend=t.nivelReloj>S.nivel,prox=pend?t.niveles[t.nivelReloj]:t.niveles[S.nivel+1];b.hidden=false;
+  b.innerHTML=`<div><span class="note">Nivel ${S.nivel+1}</span><b class="num">${ciegaTxt({sb:S.sb,bb:S.bb,ante:t.ante})}</b></div>
+    <div><span class="note">${pend?'Suben en la próxima mano':t.iniciado?'Próximo nivel en':'El reloj arranca al empezar'}</span><b class="num">${pend?ciegaTxt(prox):`<span id="tbClock">${c.cadaMin}:00</span> · ${fmt(prox.sb)}/${fmt(prox.bb)}`}</b></div>
+    <div><span class="note">Pozo · ${t.entradas} ${t.entradas===1?'entrada':'entradas'}${t.recompras?` + ${t.recompras} recompra${t.recompras>1?'s':''}`:''}${t.addons?` + ${t.addons} add-on`:''}</span><b class="num">${c.precio||t.pozo?plataT(t.pozo,c):'Sin plata'}</b></div>
+    <div><span class="note">Quedan</span><b class="num">${t.quedan} de ${t.entradas}</b></div>
+    ${t.iniciado&&t.abierta&&(c.maxRecompras||c.addon)?`<p class="note tbF">${c.maxRecompras&&c.addon?'Recompras, add-on':c.addon?'Add-on':'Recompras'} y entrada tardía hasta el nivel ${c.hastaNivel}.</p>`:''}`;
+  updTorneo();
+}
+function updTorneo(){const el=$('#tbClock');if(!el||!esTorneo()||!S.tor)return;const t=S.tor;if(!t.iniciado)return;
+  const pas=t.jugado+(S.pausa?0:Math.max(0,Date.now()+skew-S.ahora)),rem=Math.max(0,t.dur*(t.nivelReloj+1)-pas);
+  el.textContent=S.pausa?'parado':`${Math.floor(rem/60000)}:${String(Math.floor(rem%60000/1000)).padStart(2,'0')}`}
+setInterval(updTorneo,1000);
+function renderSeatTorneo(p,a,j){
+  const c=(S.cuentas||{})[me.pid]||{},cf=S.cfg,t=S.tor||{},ini=t.iniciado,rest=cf.maxRecompras-(c.recompras||0);
+  const puedeR=ini&&t.abierta&&rest>0,quedan=cf.maxRecompras>=99?'':` (${rest===1?'te queda 1':'te quedan '+rest})`,precioR=cf.precioRecompra?' por '+plataT(cf.precioRecompra,cf):'';
+  let x='';
+  if(c.retiro&&a.fichas<=0)x+=`<p class="aviso">Quedás afuera cuando termine esta mano.</p>`;
+  else if(c.pendA&&a.fichas<=0)x+='';
+  else if(c.pendR)x+=`<p class="aviso">Recompraste: ${fmt(cf.fichasRecompra)} fichas que entran en la próxima mano.</p>`;
+  else if(a.fichas<=0&&puedeR)x+=`<div class="aviso"><b>Te quedaste sin fichas.</b> Podés recomprar ${fmt(cf.fichasRecompra)} fichas${precioR}${quedan}, o quedar afuera.<div class="row" style="margin-top:10px"><button class="b-acc" id="tRe">Recomprar</button><button id="tOut">Quedar afuera</button></div></div>`;
+  else if(a.fichas<=0)x+=`<p class="aviso">Te quedaste sin fichas.</p>`;
+  else if(a.fichas<=cf.umbral&&puedeR)x+=`<div class="aviso">Te quedan ${fmt(a.fichas)} fichas: ya podés recomprar ${fmt(cf.fichasRecompra)}${precioR}${quedan}.<div class="row" style="margin-top:10px"><button class="b-acc" id="tRe">Recomprar</button></div></div>`;
+  if(c.pendA)x+=`<p class="aviso">Compraste el add-on: ${fmt(cf.fichasAddon)} fichas en la próxima mano.</p>`;
+  else if(cf.addon&&!c.addon&&ini&&t.abierta&&a.fichas>0)x+=`<div class="aviso">Add-on: ${fmt(cf.fichasAddon)} fichas${cf.precioAddon?' por '+plataT(cf.precioAddon,cf):''}, una sola vez, hasta el nivel ${cf.hastaNivel}.<div class="row" style="margin-top:10px"><button class="b-acc" id="tAdd">Comprar add-on</button></div></div>`;
+  const extra=c.recompras?` (${c.recompras} ${c.recompras===1?'recompra':'recompras'}${c.addon?' y add-on':''})`:c.addon?' (con add-on)':'';
+  p.innerHTML=`<h2>Tu lugar</h2><p style="margin:0 0 10px">Tenés <b class="num">${fmt(a.fichas)}</b> fichas${c.pagado?` · pusiste ${esc(plataT(c.pagado,cf))}`:''}${extra}.</p>${x}
+    <div class="row" style="margin-top:10px"><button id="bUp" class="small">${j.sentado===false?'Volver a la mesa':ini?'Levantarme un rato':'Bajarme del torneo'}</button></div>
+    <p class="note" style="margin:8px 0 0">${!ini?'Todavía no empezó: si te bajás, no pagás la entrada.':j.sentado===false?'Estás levantado: tus fichas siguen en la mesa y pasás o tirás solo.':'Si te levantás, tus fichas siguen en la mesa y pasás o tirás solo hasta que vuelvas.'}</p>`;
+  const r=$('#tRe');if(r)r.onclick=()=>{r.disabled=true;socket.emit('recompra')};
+  const o=$('#tOut');if(o)o.onclick=()=>{o.disabled=true;socket.emit('retirarse')};
+  const ad=$('#tAdd');if(ad)ad.onclick=()=>{ad.disabled=true;socket.emit('addon')};
+  $('#bUp').onclick=()=>j.sentado===false?socket.emit('sentarse',{apodo:nom(me.pid)}):socket.emit('levantarse');
+}
+function renderCuentasTorneo(){
+  renderCuentas.t=1;const s=S,c=s.cuentas||{},cf=s.cfg,t=s.tor||{};$('#cuentasPanel h2').textContent='Posiciones';
+  $('#cuentasPanel thead').innerHTML='<tr><th>Jugador</th><th class="r">Puso</th><th class="r">Fichas</th><th class="r">Puesto</th></tr>';
+  const ids=Object.keys(c).filter(id=>c[id].entradas);
+  if(!ids.length){$('#cuentas').innerHTML='<tr><td colspan="4" class="note">Todavía no entró nadie.</td></tr>';$('#prevPagos').innerHTML='';return}
+  const fich=id=>{const a=s.asientos[sIdx(id)];return a?a.fichas+(s.fase==='apuestas'?a.total:0):0};
+  ids.sort((x,y)=>(c[x].eliminado?1:0)-(c[y].eliminado?1:0)||(c[x].eliminado?c[x].puesto-c[y].puesto:fich(y)-fich(x)));
+  let k=0;
+  $('#cuentas').innerHTML=ids.map(id=>{const x=c[id],pos=x.eliminado?x.puesto:++k;return`<tr${x.eliminado?' class="fuera"':''}><td>${esc(nom(id))}</td><td class="r num">${cf.precio||x.pagado?esc(plataT(x.pagado,cf)):'—'}</td><td class="r num">${x.eliminado?'afuera':fmt(fich(id))}</td><td class="r num">${pos}°</td></tr>`}).join('');
+  const L=cf.premios.slice(0,ids.length),tp=L.reduce((a,b)=>a+b,0)||1;
+  $('#prevPagos').innerHTML=t.pozo?`<p class="note" style="margin:12px 0 6px">Pozo ${esc(plataT(t.pozo,cf))}. Premios si terminara ahora:</p><ul class="premios">${L.map((x,i)=>`<li><span>${i+1}°</span><b class="num">${esc(plataT(Math.round(t.pozo*x/tp*100)/100,cf))}</b></li>`).join('')}</ul>`:`<p class="note" style="margin:12px 0 0">Torneo sin plata: se juega por el puesto.</p>`;
+}
+function renderCierreTorneo(c){
+  const eq={f:1,v:c.eqV?1:0,u:c.unidad||'pesos'},f=new Date(c.fecha||Date.now());
+  const fecha=f.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'})+' · '+f.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+  const top=c.filas[0],lider=soyLider(),pend=c.pagos.filter(x=>!x.pagado).length,n=c.filas.length;
+  const det=x=>[eq.v?`puso ${enU(x.pagado,eq)}`:'',x.recompras?`${x.recompras} ${x.recompras===1?'recompra':'recompras'}`:'',x.addon?'add-on':''].filter(Boolean).join(' · ');
+  const resumen=`Torneo de póker${c.grupoNombre?' · '+c.grupoNombre:''} · ${fecha}\n${eq.v?`Pozo ${enU(c.pozo,eq)} · ${n} jugadores\n`:''}\n`+c.filas.map(x=>`${x.puesto}° ${x.nombre}${x.premio?' · gana '+enU(x.premio,eq):''}`).join('\n')
+    +(eq.v?`\n\nQuién le paga a quién:\n`+(c.pagos.length?c.pagos.map(x=>`${x.de} → ${x.a}: ${enU(x.monto,eq)}${x.pagado?' ✓ pagado':''}`).join('\n'):'Nadie le debe nada a nadie'):'');
+  $('#cierreSec').innerHTML=`<div><div class="note fecha">${esc(fecha)}</div><h1 style="font-size:30px;margin-top:4px">Torneo terminado</h1>
+    <div class="eqTxt" style="margin-top:10px">${eq.v?`<b>Pozo ${esc(enU(c.pozo,eq))}</b><span class="note"> · ${n} jugadores · ${esc(premiosTxt(c.premios.slice(0,n)))}</span>`:`<span class="note">${n} jugadores · se jugó sin plata, por el puesto</span>`}</div></div>
+  ${top?`<div class="ganador">${ic('gana',72,'float:right;margin:-6px -4px 0 8px')}<div style="font-size:13px;color:#DDF3E6">Campeón</div><div style="font:600 24px Figtree,sans-serif">${esc(top.nombre)}</div>${top.premio?`<div class="num" style="font:600 34px Figtree,sans-serif">${esc(enU(top.premio,eq))}</div>`:''}<div style="font-size:13px;color:#DDF3E6">${esc(det(top)||'Ganó el torneo')}${top.fichas?` · terminó con ${fmt(top.fichas)} fichas`:''}</div></div>`:''}
+  ${eq.v?`<div><div class="ihd">${ic('pagos',40)}<h2 style="font-size:18px">Quién le paga a quién</h2></div><p class="note" style="margin:2px 0 10px">${c.pagos.length?(pend?`${c.pagos.length} ${c.pagos.length===1?'pago':'pagos'} y quedan todos a mano.`:'Ya pagaron todos'):'Nadie le debe nada a nadie.'}</p>
+  <div class="stack" style="gap:10px">${c.pagos.map((x,i)=>{const mio=me&&(me.pid===x.deId||me.pid===x.aId);return`<div class="pago${x.pagado?' hecho':''}"><div class="row" style="flex-wrap:nowrap">${av(fotoDe(x.deId),x.de,38)}<svg width="24" height="14" viewBox="0 0 28 16" aria-hidden="true"><path d="M2 8h22M18 2l6 6-6 6" stroke="#a1a1a6" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>${av(fotoDe(x.aId),x.a,38)}<span style="flex:1;font-size:14px">${x.pagado?ic('pagado',26,'margin-right:4px'):''}<b>${esc(x.de)}</b> ${x.pagado?'le pagó a':'le debe a'} <b>${esc(x.a)}</b></span><b class="num" style="font:600 18px Figtree,sans-serif">${esc(enU(x.monto,eq))}</b></div>
+    <div class="row" style="margin-top:10px;flex-wrap:nowrap"><button class="small" style="flex:1" data-copiar="${esc(fmtD(x.monto))}">Copiar monto</button>${mio||lider?`<button class="small ${x.pagado?'b-ok':''}" style="flex:1" data-pagado="${i}">${x.pagado?'✓ Pagado':'Marcar pagado'}</button>`:`<span class="note" style="flex:1;text-align:center">${x.pagado?'✓ Pagado':'Sin pagar'}</span>`}</div></div>`}).join('')}</div></div>`:''}
+  <div><h2 style="font-size:18px;margin-bottom:8px">Posiciones</h2><div class="box" style="padding:4px 14px">${c.filas.map(x=>`<div class="row" style="flex-wrap:nowrap;padding:10px 0;border-bottom:1px solid rgba(237,237,237,.08)"><span class="puesto${x.puesto<=3?' p'+x.puesto:''}">${x.puesto}°</span>${av(x.usuarioId?fotoDe(x.id):null,x.nombre,30)}<span style="flex:1;font-weight:600">${esc(x.nombre)}${x.usuarioId?'':' <span class="note">invitado</span>'}<span class="note" style="display:block;font-weight:400">${esc(det(x)||(x.premio?'':'sin premio'))}${x.premio?` · premio ${esc(enU(x.premio,eq))}`:''}</span></span>${eq.v?`<b class="num ${clase(x.neto)}" style="text-align:right;font:600 15px Figtree,sans-serif">${esc(signoU(x.neto,eq))}</b>`:''}</div>`).join('')}</div>
+  <p class="note" style="margin:8px 0 0">${c.error?'No se pudo guardar. Avisale al admin.':!c.guardado?'Guardando…':c.grupoId?`Quedó en el ranking del grupo ${esc(c.grupoNombre||'')}.`:'Quedó guardado.'}</p></div>
+  <div class="stack" style="gap:8px;padding-bottom:30px"><a class="btn wa b-big" href="https://wa.me/?text=${encodeURIComponent(resumen)}" target="_blank" rel="noopener">Pasar el resumen por WhatsApp</a>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button id="bCopyRes">Copiar resumen</button><a class="btn" href="${c.grupoId?`./?grupo=${Number(c.grupoId)}`:'./'}">${c.grupoId?'Volver al grupo':'Volver al inicio'}</a></div></div>`;
+  const cr=$('#bCopyRes');if(cr)cr.onclick=async()=>{try{await navigator.clipboard.writeText(resumen);cr.textContent='Copiado'}catch(e){cr.textContent='No se pudo copiar'}};
+  $$('[data-copiar]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copiar);b.textContent='Copiado'}catch(e){b.textContent=b.dataset.copiar}});
+  $$('[data-pagado]').forEach(b=>b.onclick=()=>{b.disabled=true;socket.emit('pagado',{idx:+b.dataset.pagado})});
+}
 function renderCierre(){
   const cs=$('#cierreSec'),k=(S.sala||'')+'|'+((S.cierre||{}).fecha||'');
   if(cs.dataset.anim!==k){cs.dataset.anim=k;cs.classList.add('recien');clearTimeout(renderCierre._t);renderCierre._t=setTimeout(()=>cs.classList.remove('recien'),1600)}
+  if(S.cierre&&S.cierre.torneo)return renderCierreTorneo(S.cierre);
   const c=S.cierre||{filas:[],pagos:[]},f=new Date(c.fecha||Date.now()),eq=eqDe(c.eqF?c:{caja:c.caja,valor:c.valor});
   const fecha=f.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'})+' · '+f.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
   const nf=x=>x.netoF??Math.round(x.neto*eq.f/(eq.v||1)); // cierres viejos no guardaban las fichas
@@ -1118,6 +1281,8 @@ function renderCierre(){
   $$('[data-pagado]').forEach(b=>b.onclick=()=>{b.disabled=true;socket.emit('pagado',{idx:+b.dataset.pagado})});
 }
 function renderCuentas(){
+  if(esTorneo())return renderCuentasTorneo();
+  if(renderCuentas.t){renderCuentas.t=0;$('#cuentasPanel h2').textContent='Cuentas';$('#cuentasPanel thead').innerHTML='<tr><th>Jugador</th><th class="r">Cajas</th><th class="r">Fichas</th><th class="r">Neto</th></tr>'}
   const s=S,c=s.cuentas||{},ids=Object.keys(c);
   if(!ids.length){$('#cuentas').innerHTML='<tr><td colspan="4" class="note">Todavía no se sentó nadie.</td></tr>';$('#prevPagos').innerHTML='';return}
   let tot=0;const eq=mesaEq();
@@ -1142,21 +1307,21 @@ function renderHost(){
   </div>`:''}
   ${t?`<p style="margin:0 0 8px">Le toca a <b>${esc(nom(t.id))}</b>. Si se colgó, tocá por él:</p>
   <div class="row"><button class="b-main" id="fPasar">${puedePasar?'Pasar por '+esc(nom(t.id)):'Mandar al mazo a '+esc(nom(t.id))}</button>${puedePasar?`<button class="b-fold" id="fMazo">Al mazo</button>`:''}</div>`:''}
-  <p class="note" style="margin:14px 0 6px">Ciegas: ${fmt(s.sb)}/${fmt(s.bb)}${s.prox?` · desde la próxima mano ${fmt(s.prox.sb)}/${fmt(s.prox.bb)}`:''}. ${auto}</p>
-  <div class="row"><button id="hUp">Subir a ${fmt(sube.sb)}/${fmt(sube.bb)}</button>${baja?`<button id="hDown">Bajar a ${fmt(baja.sb)}/${fmt(baja.bb)}</button>`:''}</div>
-  <div class="row" style="margin-top:8px"><button id="hDeal" ${s.fase==='apuestas'||s.asientos.length<2?'disabled':''}>Repartir ya</button><button id="hPause">${s.pausa?'Reanudar':'Pausar al terminar la mano'}</button></div>
+  ${esTorneo()?`<p class="note" style="margin:14px 0 6px">Las ciegas suben solas cada ${c.cadaMin} minutos. Para hacer un descanso, pará el reloj.</p>`:`<p class="note" style="margin:14px 0 6px">Ciegas: ${fmt(s.sb)}/${fmt(s.bb)}${s.prox?` · desde la próxima mano ${fmt(s.prox.sb)}/${fmt(s.prox.bb)}`:''}. ${auto}</p>
+  <div class="row"><button id="hUp">Subir a ${fmt(sube.sb)}/${fmt(sube.bb)}</button>${baja?`<button id="hDown">Bajar a ${fmt(baja.sb)}/${fmt(baja.bb)}</button>`:''}</div>`}
+  <div class="row" style="margin-top:8px"><button id="hDeal" ${s.fase==='apuestas'||s.asientos.length<2?'disabled':''}>Repartir ya</button><button id="hPause">${esTorneo()?(s.pausa?'Seguir el reloj':'Parar el reloj'):s.pausa?'Reanudar':'Pausar al terminar la mano'}</button></div>
   ${otros.length?`<p class="note" style="margin:14px 0 4px">Jugadores</p>${otros.map(id=>`<div class="row" style="padding:8px 0;border-bottom:1px solid rgba(237,237,237,.08)">${av(fotoDe(id),nom(id),30)}<span style="flex:1 1 120px;font-weight:600">${esc(nom(id))}${(s.colideres||[]).includes(id)?' <span class="lid">Co-líder</span>':''}${id===s.lider?' <span class="lid">Líder</span>':''}</span>
     ${id!==s.lider?`<button class="small" data-kick="${esc(id)}">Sacar</button>`:''}
     ${jefe?`<button class="small" data-co="${esc(id)}">${(s.colideres||[]).includes(id)?'Sacar co-líder':'Co-líder'}</button><button class="small" data-boss="${esc(id)}">Darle el mando</button>`:''}</div>`).join('')}`:''}
-  ${(()=>{const cc=s.cuentas||{},con=Object.keys(cc).filter(id=>(cc[id].cajas||0)+(cc[id].pend||0)>1);return con.length?`<p class="note" style="margin:14px 0 6px">¿Alguien compró cajas de más sin querer? Sacale de a una (tiene que tener las fichas sin usar).</p><div class="row">${con.map(id=>`<button class="small" data-quitar="${esc(id)}">Quitar caja a ${esc(nom(id))} (tiene ${(cc[id].cajas||0)+(cc[id].pend||0)})</button>`).join('')}</div>`:''})()}
-  ${jefe?`<button class="b-acc b-big" style="margin-top:16px" id="hCerrar" ${s.fase==='apuestas'?'disabled':''}>${confirmCerrar?'Tocá de nuevo para cerrar':'Cerrar mesa y hacer las cuentas'}</button>
-  <p class="note" style="margin:6px 0 0">${s.fase==='apuestas'?'Se puede cerrar cuando termine la mano. Si querés, pausá primero.':'Al cerrar se calcula quién le paga a quién y se guarda en el balance de cada uno.'}</p>
+  ${esTorneo()?'':(()=>{const cc=s.cuentas||{},con=Object.keys(cc).filter(id=>(cc[id].cajas||0)+(cc[id].pend||0)>1);return con.length?`<p class="note" style="margin:14px 0 6px">¿Alguien compró cajas de más sin querer? Sacale de a una (tiene que tener las fichas sin usar).</p><div class="row">${con.map(id=>`<button class="small" data-quitar="${esc(id)}">Quitar caja a ${esc(nom(id))} (tiene ${(cc[id].cajas||0)+(cc[id].pend||0)})</button>`).join('')}</div>`:''})()}
+  ${jefe?`<button class="b-acc b-big" style="margin-top:16px" id="hCerrar" ${s.fase==='apuestas'?'disabled':''}>${confirmCerrar?'Tocá de nuevo para terminar':esTorneo()?'Terminar el torneo ahora':'Cerrar mesa y hacer las cuentas'}</button>
+  <p class="note" style="margin:6px 0 0">${s.fase==='apuestas'?'Se puede cerrar cuando termine la mano. Si querés, pausá primero.':esTorneo()?'El torneo termina solo cuando queda uno. Si lo terminás antes, los que siguen se ordenan por fichas y se reparten los premios.':'Al cerrar se calcula quién le paga a quién y se guarda en el balance de cada uno.'}</p>
   <button class="b-fold small" style="margin-top:12px" id="hReset">${confirmReset?'Tocá de nuevo: se borra todo':'Reiniciar mesa y cuentas'}</button>`:''}`;
   const q=x=>$('#hostBody').querySelectorAll(x);
   q('[data-ap]').forEach(b=>b.onclick=()=>cmd(b.dataset.ap,{pid:b.dataset.id}));
   const fp=$('#fPasar');if(fp)fp.onclick=()=>cmd('forzar',{tipo:puedePasar?'check':'fold'});
   const fm=$('#fMazo');if(fm)fm.onclick=()=>cmd('forzar',{tipo:'fold'});
-  $('#hUp').onclick=()=>cmd('ciegas',{dir:1});const hd=$('#hDown');if(hd)hd.onclick=()=>cmd('ciegas',{dir:-1});
+  const hu=$('#hUp');if(hu)hu.onclick=()=>cmd('ciegas',{dir:1});const hd=$('#hDown');if(hd)hd.onclick=()=>cmd('ciegas',{dir:-1});
   $('#hDeal').onclick=()=>cmd('repartir');$('#hPause').onclick=()=>cmd('pausa');
   q('[data-quitar]').forEach(b=>b.onclick=()=>cmd('quitarCaja',{pid:b.dataset.quitar}));
   q('[data-kick]').forEach(b=>b.onclick=()=>cmd('sacar',{pid:b.dataset.kick}));

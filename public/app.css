@@ -553,3 +553,32 @@ th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:left}th{col
 [data-color="bordo"]{--felt1:#a83246;--felt2:#7c1f31;--felt3:#4f0f1d}
 [data-color="negro"]{--felt1:#3a3d3c;--felt2:#262928;--felt3:#141615}
 .col.azul{--felt1:#2f74c4;--felt3:#0f3460}.col.bordo{--felt1:#a83246;--felt3:#4f0f1d}.col.negro{--felt1:#3a3d3c;--felt3:#141615}
+
+/* ---------- torneos ---------- */
+.bTorneo{display:flex;align-items:center;gap:14px;width:100%;margin:10px 0 0;padding:14px 16px;text-align:left;border-radius:var(--r3);
+  background:var(--s2);border:1px solid var(--line2);color:var(--ink);min-height:72px}
+.bTorneo b{display:block;font:600 17px var(--head)}.bTorneo small{display:block;font:400 13px var(--font);color:var(--mut);margin-top:2px}
+.bTorneo:active{transform:scale(.985)}
+@media (hover:hover) and (pointer:fine){.bTorneo:hover{border-color:var(--acc)}}
+.tPar{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:420px){.tPar{grid-template-columns:1fr}}
+.tMoney input{flex:1;min-width:0}
+.tPrem{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))!important}
+.niveles summary{cursor:pointer;color:var(--acc);font-size:15px;min-height:44px;display:flex;align-items:center}
+.niveles ol{list-style:none;margin:4px 0 0;padding:0}
+.niveles li{display:grid;grid-template-columns:76px 1fr auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.niveles li:last-child{border-bottom:0}
+/* barra del torneo arriba de la mesa */
+.tBar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px 12px;margin:0 16px 8px;padding:10px 14px;border-radius:var(--r2,14px);
+  background:var(--s1);border:1px solid var(--line)}
+.tBar>div{display:flex;flex-direction:column;min-width:0}
+.tBar .note{font-size:12px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tBar b{font:600 16px var(--head);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tBar .tbF{grid-column:1/-1;margin:6px 0 0;padding-top:6px;border-top:1px solid var(--line)}
+#tbClock{color:var(--acc)}
+@media (max-width:640px){.tBar{grid-template-columns:1fr 1fr;row-gap:8px}}
+ul.premios{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+ul.premios li{display:flex;gap:6px;align-items:baseline;padding:6px 10px;border-radius:999px;background:var(--s2);font-size:14px}
+tr.fuera td{color:var(--mut)}
+.puesto{width:30px;flex:none;font:700 15px var(--head);color:var(--mut);text-align:center}
+.puesto.p1{color:var(--acc)}.puesto.p2{color:#d7d7dc}.puesto.p3{color:#c98a55}
