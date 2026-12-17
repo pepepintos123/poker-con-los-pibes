@@ -699,7 +699,7 @@ io.on('connection', so => {
           pagos: (x.pagos || []).filter(p => p.de === x.nombre || p.a === x.nombre).map(p => p.de === x.nombre ? { a: p.a, monto: -p.monto } : { a: p.de, monto: p.monto }) })) });
     } catch (e) { console.error('perfil', e.message); cb({ error: 'No se pudo cargar el balance. Probá de nuevo en un rato.' }); }
   });
-  so.on('ranking', async (d, cb) => { try { ack(cb)({ ranking: (await db.ranking()).map(u => ({ usuario: u.usuario, nombre: u.nombre, noches: u.noches, total: u.total, ganadas: u.ganadas, foto: fotoUrl(u) })) }); } catch (e) { ack(cb)({ error: 'No se pudo cargar el ranking.' }); } });
+  so.on('ranking', (d, cb) => { ack(cb)({ ranking: [] }); }); // los rankings son solo de cada grupo
 
   /* salas */
   so.on('crear', async (d, cb) => {
@@ -717,7 +717,8 @@ io.on('connection', so => {
   });
   /* grupos */
   so.on('grupos', async (d, cb) => { cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ grupos: [] });
-    try { cb({ grupos: (await db.misGrupos(user.id)).map(g => ({ id: g.id, nombre: g.nombre, rol: g.rol, miembros: g.miembros, publico: g.publico, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, mesas: mesasDeGrupo(g.id).length, abiertas: mesasDeGrupo(g.id).map(m => m.sala) })) }); }
+    try { const pend = new Map((await db.pedidosPendientes(user.id)).map(x => [x.grupo_id, x.n]));
+      cb({ grupos: (await db.misGrupos(user.id)).map(g => ({ id: g.id, pedidos: pend.get(g.id) || 0, nombre: g.nombre, rol: g.rol, miembros: g.miembros, publico: g.publico, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, mesas: mesasDeGrupo(g.id).length, abiertas: mesasDeGrupo(g.id).map(m => m.sala) })) }); }
     catch (e) { cb({ error: 'No se pudieron cargar los grupos.' }); } });
   so.on('crearGrupo', async (d, cb) => {
     cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta para crear un grupo.' });
@@ -726,7 +727,10 @@ io.on('connection', so => {
   });
   so.on('grupo', async (d, cb) => {
     cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta.' });
-    try { const g = await db.grupoPor('id', Number(d && d.id)); if (!g || !(await db.rolEn(g.id, user.id))) return cb({ error: 'No sos parte de ese grupo.' }); cb(await datosGrupo(g, user)); }
+    try { const g = await db.grupoPor('id', Number(d && d.id)); const rol = g && await db.rolEn(g.id, user.id); if (!rol) return cb({ error: 'No sos parte de ese grupo.' });
+      const r = await datosGrupo(g, user);
+      if (rol === 'admin') r.pedidos = (await db.solicitudesDe(g.id)).map(u => ({ id: u.id, usuario: u.usuario, nombre: u.nombre, foto: fotoUrl(u) }));
+      cb(r); }
     catch (e) { console.error('grupo', e.message); cb({ error: 'No se pudo cargar el grupo.' }); }
   });
   so.on('verGrupo', async (d, cb) => { // vista previa de la invitación, antes de unirse
@@ -736,13 +740,31 @@ io.on('connection', so => {
   so.on('buscarGrupos', async (d, cb) => {
     cb = ack(cb); try {
       const { user } = await ident(d), mios = user ? new Set((await db.misGrupos(user.id)).map(g => g.id)) : new Set();
-      cb({ grupos: (await db.buscarGrupos(limpio(d && d.q, 30))).map(g => ({ id: g.id, nombre: g.nombre, miembros: g.miembros, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, soyMiembro: mios.has(g.id), mesas: mesasDeGrupo(g.id).length })) });
+      const pedidos = user ? new Set(await db.misSolicitudes(user.id)) : new Set();
+      cb({ grupos: (await db.buscarGrupos(limpio(d && d.q, 30))).map(g => ({ id: g.id, nombre: g.nombre, miembros: g.miembros, publico: !!g.publico, pedido: pedidos.has(g.id),
+        eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, soyMiembro: mios.has(g.id), mesas: g.publico ? mesasDeGrupo(g.id).length : 0 })) });
     } catch (e) { console.error('buscarGrupos', e.message); cb({ error: 'No se pudo buscar.' }); }
   });
   so.on('unirsePublico', async (d, cb) => {
     cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta para sumarte a un grupo.' });
     try { const g = await db.grupoPor('id', Number(d && d.id)); if (!g || !g.publico) return cb({ error: 'Ese grupo es privado: se entra solo con invitación.' }); await db.unirseGrupo(g.id, user.id); cb({ id: g.id }); }
     catch (e) { cb({ error: 'No se pudo sumar al grupo.' }); }
+  });
+  so.on('pedirGrupo', async (d, cb) => {
+    cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta para pedir entrar.' });
+    try { const g = await db.grupoPor('id', Number(d && d.id)); if (!g) return cb({ error: 'Ese grupo ya no existe.' });
+      if (await db.rolEn(g.id, user.id)) return cb({ id: g.id, yaEstas: true });
+      if (d && d.cancelar) { await db.borrarSolicitud(g.id, user.id); return cb({ ok: true }); }
+      await db.pedirGrupo(g.id, user.id); cb({ ok: true }); }
+    catch (e) { cb({ error: 'No se pudo mandar el pedido.' }); }
+  });
+  so.on('solicitud', async (d, cb) => { // el admin acepta o rechaza un pedido
+    cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta.' });
+    try { const gid = Number(d && d.grupo), uid = Number(d && d.usuario);
+      if ((await db.rolEn(gid, user.id)) !== 'admin') return cb({ error: 'Solo el que creó el grupo (o un admin) acepta pedidos.' });
+      if (d.aceptar) await db.unirseGrupo(gid, uid);
+      await db.borrarSolicitud(gid, uid); cb({ ok: true }); }
+    catch (e) { cb({ error: 'No se pudo responder el pedido.' }); }
   });
   so.on('unirseGrupo', async (d, cb) => {
     cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta (o creá una) para sumarte al grupo.' });
@@ -805,7 +827,7 @@ io.on('connection', so => {
     salas[c] = crearSala(c, null, { caja: 100 * n.bb, sb: n.sb, bb: n.bb, maxJug: 6, tiempo: 30, eqF: 1, eqV: 0, unidad: 'fichas', umbral: 0, subida: 'manual', entrada: 'libre' }, { abierta: n.id, nivelNombre: n.nombre });
     guardarSala(c); cb({ sala: c });
   });
-  so.on('rankingAbierto', async (d, cb) => { try { ack(cb)({ ranking: (await db.rankingAbierto(50)).map(u => ({ usuario: u.usuario, nombre: u.nombre, rating: u.rating, manos: u.manos, foto: fotoUrl(u) })) }); } catch (e) { ack(cb)({ error: 'No se pudo cargar el ranking.' }); } });
+  so.on('rankingAbierto', (d, cb) => { ack(cb)({ ranking: [] }); }); // los rankings son solo de cada grupo
   /* login con Google: solo si está configurado GOOGLE_CLIENT_ID */
   so.on('google', async (d, cb) => {
     cb = ack(cb); if (!GOOGLE_ID) return cb({ error: 'El login con Google no está configurado.' });
