@@ -468,3 +468,25 @@ th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:left}th{col
 
 /* fechas: solo la primera letra en mayúscula ("Jueves, 17 de diciembre") */
 .fecha::first-letter{text-transform:uppercase}
+
+/* ===== Animación (Emil: transform/opacity, curvas fuertes, cortas; reduce motion las apaga) ===== */
+/* ficha que viaja al pozo o al ganador */
+.fichaVuela{position:fixed;z-index:60;width:16px;height:16px;border-radius:50%;background:var(--acc);border:3px dashed var(--paper);pointer-events:none;box-shadow:0 3px 6px rgba(0,0,0,.4);will-change:transform}
+/* acción de un jugador y apuesta nueva: salto chico de confirmación */
+.ult.pop{animation:popTxt .22s var(--ease) both}
+@keyframes popTxt{from{opacity:0;transform:translateY(3px) scale(.92)}}
+.bet.pop i{animation:popFicha .26s var(--ease) both}
+@keyframes popFicha{from{transform:translateY(-6px) scale(.85);opacity:.3}}
+/* jugador que se sienta */
+.seat.llega{animation:llega .32s var(--ease) both}
+@keyframes llega{from{opacity:0;scale:.88}}
+/* cierre de la mesa: la tarjeta del ganador entra, su ficha cae y los pagos aparecen en cascada (una vez) */
+#cierreSec.recien .ganador{animation:ganaIn .5s var(--ease) both}
+@keyframes ganaIn{from{opacity:0;transform:translateY(14px) scale(.96)}}
+#cierreSec.recien .ganador .ic3{animation:fichaCae .7s .18s var(--ease) both}
+@keyframes fichaCae{0%{opacity:0;transform:translateY(-24px) rotate(-18deg) scale(.9)}60%{opacity:1;transform:translateY(3px) rotate(4deg)}100%{transform:none}}
+#cierreSec.recien .pago{animation:entra .32s var(--ease) both}
+#cierreSec.recien .pago:nth-child(1){animation-delay:.28s}#cierreSec.recien .pago:nth-child(2){animation-delay:.33s}#cierreSec.recien .pago:nth-child(3){animation-delay:.37s}#cierreSec.recien .pago:nth-child(n+4){animation-delay:.4s}
+/* el botón de la mesa del grupo: las fichas se acomodan al apretar */
+.big-cta:active .fichas{transform:translateY(2px) scale(.97)}
+@media (prefers-reduced-motion:reduce){.fichaVuela{display:none}}

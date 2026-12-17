@@ -758,6 +758,66 @@ function lugar(k,n){
   const x=50+41*c,y=50+43*s;
   return{x,y,lado:x<38?'l':x>62?'r':y<50?'t':'b'};
 }
+/* ===== Animación de la mesa =====
+   Antes de redibujar los asientos anota dónde estaban las fichas, las acciones y los jugadores;
+   después compara y anima solo lo que cambió. Todo con transform/opacity (Web Animations API). */
+const anima={
+  quieto:()=>matchMedia('(prefers-reduced-motion: reduce)').matches,
+  EIO:'cubic-bezier(.77,0,.175,1)',EOUT:'cubic-bezier(.23,1,.32,1)',
+  ult:{},apu:{},ids:null,pot:null,ganada:null,turno:null,
+  snap(){ // lo que había en pantalla
+    const bets={};document.querySelectorAll('#seats .seat[data-id]').forEach(el=>{const b=el.querySelector('.bet i');if(b)bets[el.dataset.id]=b.getBoundingClientRect()});
+    return {bets}},
+  ficha(desde,hasta,{delay=0,dur=420,color}={}){ // una ficha que viaja de un punto a otro de la pantalla
+    if(this.quieto()||!desde||!hasta)return;
+    const f=document.createElement('i');f.className='fichaVuela';if(color)f.style.background=color;
+    f.style.left=(desde.x-8)+'px';f.style.top=(desde.y-8)+'px';document.body.appendChild(f);
+    const dx=hasta.x-desde.x,dy=hasta.y-desde.y;
+    const a=f.animate([{transform:'translate(0,0) scale(1)',opacity:1},{transform:`translate(${dx*.5}px,${dy*.5-18}px) scale(1.08)`,opacity:1,offset:.5},{transform:`translate(${dx}px,${dy}px) scale(.85)`,opacity:.15}],
+      {duration:dur,delay,easing:this.EIO,fill:'both'});
+    a.onfinish=a.oncancel=()=>f.remove()},
+  centro(el){if(!el)return null;const r=el.getBoundingClientRect();if(!r.width)return null;return{x:r.left+r.width/2,y:r.top+r.height/2}},
+  despues(s,antes,suspenso){
+    const seats=[...document.querySelectorAll('#seats .seat[data-id]')],pozo=this.centro($('#pot'));
+    const primera=this.ids===null,ids=new Set();
+    seats.forEach(el=>{
+      const id=el.dataset.id,a=s.asientos.find(x=>x.id===id);if(!a)return;ids.add(id);
+      // alguien que se acaba de sentar: aparece suave
+      if(!primera&&!this.ids.has(id))el.classList.add('llega');
+      // su última acción ("Pagó", "Subió 400"…): un salto chico para que se note quién habló
+      const u=el.querySelector('.ult'),txt=u?u.textContent:'';
+      if(!primera&&txt&&txt!==this.ult[id])u.classList.add('pop');
+      this.ult[id]=txt;
+      // apuesta nueva o más grande: la ficha de la apuesta salta
+      const b=el.querySelector('.bet');
+      if(!primera&&b&&(a.apuesta||0)>(this.apu[id]||0))b.classList.add('pop');
+      // se cerró la ronda: las fichas que estaban adelante viajan al pozo
+      if(!primera&&!b&&antes.bets[id]&&pozo){const r=antes.bets[id];this.ficha({x:r.left+r.width/2,y:r.top+r.height/2},pozo,{dur:380})}
+      this.apu[id]=a.apuesta||0;
+    });
+    this.ids=ids;
+    // terminó la mano y ya se mostraron las cartas: el pozo viaja al ganador (una vez por mano)
+    if(s.fase==='fin'&&!suspenso&&(s.resultado||[]).length&&this.ganada!==s.mano){
+      this.ganada=s.mano;
+      if(!primera)(s.resultado||[]).forEach((r,k)=>{const el=seats.find(x=>x.dataset.id===r.id);const dest=this.centro(el&&el.querySelector('.avw'));
+        for(let i=0;i<4;i++)this.ficha(pozo,dest,{delay:380+k*120+i*70,dur:520,color:['#efa83e','#c2473a','#1d1d1f','#efa83e'][i]})});
+    }
+    // te toca: una vibración corta en los celus que la tienen (Android)
+    const mio=me&&s.turno===me.pid&&s.fase==='apuestas';
+    if(mio&&this.turno!==s.turno+'|'+s.mano+'|'+(s.comunidad||[]).length&&!primera){
+      if(navigator.vibrate)try{navigator.vibrate(30)}catch(e){}
+      // los tres botones suben juntos, en cascada corta, solo en el momento en que pasa a ser tu turno
+      if(!this.quieto())requestAnimationFrame(()=>document.querySelectorAll('.acts3 button').forEach((x,i)=>x.animate([{transform:'translateY(8px)',opacity:.35},{transform:'none',opacity:1}],{duration:240,delay:i*30,easing:this.EOUT,fill:'backwards'})));
+    }
+    this.turno=mio?s.turno+'|'+s.mano+'|'+(s.comunidad||[]).length:null;
+  },
+  pozo(v){ // el número del pozo cuenta hasta su valor nuevo
+    const el=$('#pot'),de=this.pot;this.pot=v;cancelAnimationFrame(this._raf);
+    if(de===null||de===v||this.quieto()||v<de){el.textContent='Pozo '+fmt(v);return}
+    const t0=performance.now(),D=320,paso=t=>{const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);el.textContent='Pozo '+fmt(Math.round(de+(v-de)*e));if(k<1)this._raf=requestAnimationFrame(paso)};
+    this._raf=requestAnimationFrame(paso);
+    el.animate([{transform:'scale(1)'},{transform:'scale(1.06)'},{transform:'scale(1)'}],{duration:260,easing:this.EOUT})}
+};
 function render(){
   const s=S;
   if(!s){renderDock();renderSeatPanel();return}
@@ -788,12 +848,14 @@ function render(){
     else if(!isMe&&(inHand||a.estado==='fold'))cards=a.estado==='fold'&&nowMs()-anim.dealT>dealTotal(s)?'':card(null,dealt(0))+card(null,dealt(1));
     else if(isMe&&a.estado!=='afuera'&&anim.dealT>nowMs()-dealTotal(s))cards=card(null,dealt(0))+card(null,dealt(1));
     const cls=['seat',P.lado==='r'?'r':'',s.turno===a.id?'turn':'',a.estado==='fold'?'fold':'',a.estado==='afuera'&&s.fase==='apuestas'?'out':'',!suspenso&&s.fase==='fin'&&winners.has(a.id)?'win':'',j.online===false?'off':''].join(' ');
-    html+=`<div class="${cls}" style="left:${P.x}%;top:${P.y}%"><div class="avw">${s.botonId===a.id?'<span class="dealer">D</span>':''}${av(j.foto,nom(a.id),46)}<div class="hc${show?' show':''}">${cards}</div></div>
+    html+=`<div class="${cls}" data-id="${esc(a.id)}" style="left:${P.x}%;top:${P.y}%"><div class="avw">${s.botonId===a.id?'<span class="dealer">D</span>':''}${av(j.foto,nom(a.id),46)}<div class="hc${show?' show':''}">${cards}</div></div>
       <div class="plate"><b>${esc(isMe?'Vos':nom(a.id))}${s.lider===a.id?'<span class="lid">L</span>':''}</b><span class="num">${fmt(suspenso?a.fichas-(a.gano||0):a.fichas)}</span>${s.turno===a.id&&s.turnoHasta?'<span class="timer"><i></i></span>':''}</div>
       <div class="ult">${esc(!suspenso&&s.fase==='fin'&&a.gano?'+'+fmt(a.gano):a.ult||'')}</div>${a.apuesta>0?`<div class="bet num ${P.lado}"><i></i>${fmt(a.apuesta)}</div>`:''}</div>`;
   }
   if(!n)html=`<div class="empty"><div>${ic('jugar',64)}<br>Mesa vacía. Sentate abajo y pasales el link con “Invitar”.</div></div>`;
+  const _antes=anima.snap();
   $('#seats').innerHTML=html;$('#table').classList.toggle('vacia',!n);
+  anima.despues(s,_antes,suspenso);
   const com=(s.comunidad||[]).filter(okCard);
   const cr=s.fase==='apuestas'&&s.corrida&&s.corrida.prox?s.corrida:null,bd=$('#board');
   bd.classList.toggle('corr',!!cr);
@@ -801,7 +863,7 @@ function render(){
   if(!peelingB)bd.innerHTML=com.map((c,i)=>card(c,animAttr(anim.board[i]??-1e9,FLIP_DUR,'flipIn'))).join('')+
     (cr?cr.prox.map((c,i)=>cr.vistas[i]?card(c):`<span class="oreja${me&&cr.quien===me.pid?' mia':''}" data-i="${i}" style="--x:${orejaB.x[i]||0}%">${card(c)}<i class="card back tapa"></i><i class="rizo"></i></span>`).join(''):'')+
     '<i class="slot"></i>'.repeat(Math.max(0,5-com.length-(cr?cr.prox.length:0)));
-  $('#pot').textContent='Pozo '+fmt(potOf());
+  anima.pozo(potOf());
   if(suspenso){$('#msg').textContent='Se dan vuelta las cartas…';renderShare();renderDock();renderSeatPanel();renderHost();return}
   let m='';
   if(s.fase==='espera')m=n<2?'Esperando que se sienten al menos dos.':!(s.cfg.abierta||s.iniciada!==false)?'Esperando que el líder empiece la partida.':s.pausa?'Mesa en pausa.':'Arranca en unos segundos…';
@@ -967,6 +1029,8 @@ function renderSeatPanel(){
   $('#bUp').onclick=()=>j.sentado===false?socket.emit('sentarse',{apodo:nom(me.pid)}):socket.emit('levantarse');
 }
 function renderCierre(){
+  const cs=$('#cierreSec'),k=(S.sala||'')+'|'+((S.cierre||{}).fecha||'');
+  if(cs.dataset.anim!==k){cs.dataset.anim=k;cs.classList.add('recien');clearTimeout(renderCierre._t);renderCierre._t=setTimeout(()=>cs.classList.remove('recien'),1600)}
   const c=S.cierre||{filas:[],pagos:[]},f=new Date(c.fecha||Date.now()),eq=eqDe(c.eqF?c:{caja:c.caja,valor:c.valor});
   const fecha=f.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'})+' · '+f.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
   const nf=x=>x.netoF??Math.round(x.neto*eq.f/(eq.v||1)); // cierres viejos no guardaban las fichas
