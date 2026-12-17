@@ -49,12 +49,14 @@ Sin `DATABASE_URL` la página funciona igual, pero las cuentas se borran cada ve
 Las cuentas con usuario y contraseña andan sin hacer nada. Para sumar el botón "Continuar con Google":
 1. Entrá a https://console.cloud.google.com → creá un proyecto → "APIs y servicios" → "Pantalla de consentimiento de OAuth" (tipo Externo, completá nombre y mail).
 2. "Credenciales" → "Crear credenciales" → "ID de cliente de OAuth" → tipo "Aplicación web".
-3. En "Orígenes autorizados de JavaScript" poné la dirección de tu página en Render (por ejemplo `https://poker-con-los-pibes.onrender.com`).
+3. En "Orígenes autorizados de JavaScript" poné la dirección de tu página en Render (por ejemplo `https://pokerhood.onrender.com`; antes `https://poker-con-los-pibes.onrender.com`).
 4. Copiá el "ID de cliente" (termina en `.apps.googleusercontent.com`) y agregalo en Render → Environment como `GOOGLE_CLIENT_ID`.
 Si no está puesto, el botón de Google simplemente no aparece.
 
 
 ## Mudanza a otra dirección de Render
+
+La dirección actual es **https://pokerhood.onrender.com**. El servicio viejo (`poker-con-los-pibes.onrender.com`) queda con `MUDADO_A` para redirigir los links viejos.
 
 La dirección `.onrender.com` no se puede cambiar. Para pasar a otra:
 
