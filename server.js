@@ -4,6 +4,16 @@
 const express = require('express');
 const http = require('http');
 const path = require('path');
+// Mudanza: la copia vieja del servidor (con MUDADO_A) no juega ni toca la base:
+// solo manda cada link a la dirección nueva, con la misma ruta, así los links viejos de WhatsApp siguen andando.
+if (process.env.MUDADO_A) {
+  const destino = process.env.MUDADO_A.trim().replace(/\/+$/, '');
+  const app = express();
+  app.get('/salud', (q, r) => r.send('ok'));
+  app.use((q, r) => r.redirect(301, destino + q.originalUrl));
+  http.createServer(app).listen(process.env.PORT || 3000, () => console.log('Mudado a ' + destino));
+  return;
+}
 const db = require('./db');
 const crypto = require('crypto');
 const { Server } = require('socket.io');

@@ -52,3 +52,13 @@ Las cuentas con usuario y contraseña andan sin hacer nada. Para sumar el botón
 3. En "Orígenes autorizados de JavaScript" poné la dirección de tu página en Render (por ejemplo `https://poker-con-los-pibes.onrender.com`).
 4. Copiá el "ID de cliente" (termina en `.apps.googleusercontent.com`) y agregalo en Render → Environment como `GOOGLE_CLIENT_ID`.
 Si no está puesto, el botón de Google simplemente no aparece.
+
+
+## Mudanza a otra dirección de Render
+
+La dirección `.onrender.com` no se puede cambiar. Para pasar a otra:
+
+1. Crear un servicio nuevo en Render con este mismo repo y las mismas variables (`DATABASE_URL`, `GOOGLE_CLIENT_ID`).
+2. Agregar la dirección nueva en Google Cloud → Credenciales → el cliente web → "Orígenes autorizados de JavaScript".
+3. En el servicio viejo, agregar la variable `MUDADO_A` con la dirección nueva (por ejemplo `https://pokerhood.onrender.com`).
+   Desde ese momento el servicio viejo no juega ni toca la base: solo manda cada link viejo a la dirección nueva.
