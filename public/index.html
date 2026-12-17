@@ -32,9 +32,12 @@ input{font:16px Figtree,sans-serif;min-height:44px;border-radius:10px;border:1px
 .b-fold{background:rgba(239,107,111,.10);border-color:rgba(239,107,111,.35);color:#ff9fa2}.b-ghost{background:transparent}.b-big{min-height:48px;font:500 16px Figtree,sans-serif;border-radius:10px;width:100%}
 .small{min-height:36px;font-size:14px;padding:0 12px;border-radius:8px}
 @media (pointer:coarse){.small{min-height:44px}}
-.hero{padding:4px 2px 2px}.hero h1{font:600 28px/1.15 Figtree,sans-serif;letter-spacing:-.01em;margin:0 0 8px}.hero>p{color:var(--sec);margin:0 0 14px;font-size:16px;line-height:1.45}
+.hero{padding:10px 2px 2px}.hero h1{font:600 28px/1.15 Figtree,sans-serif;letter-spacing:-.01em;margin:0 0 8px}.hero>p{color:var(--sec);margin:0 0 14px;font-size:16px;line-height:1.45}
 .pros{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:10px}.pros li{display:flex;align-items:center;gap:12px;font-size:15px;color:var(--sec)}.pros b{color:var(--ink);font-weight:600}
 #bCrear{display:none!important}
+body.sinCuenta #nav button,body.sinCuenta #nav .navApr{display:none!important}
+@media (max-width:979px){body.sinCuenta #nav{display:none!important}}
+body.sinCuenta #fEntrar,body.sinCuenta #gruposBox,body.sinCuenta #jOnline,body.sinCuenta #jRank{display:none!important}
 body.invitando #fEntrar,body.invitando .hero,body.invitando #gruposBox{display:none}
 .tablebox.vacia #board,.tablebox.vacia #pot,.tablebox.vacia #msg{visibility:hidden}
 .err{color:var(--neg);font-size:14px;min-height:1.4em;margin-top:8px}
@@ -51,7 +54,7 @@ body.invitando #fEntrar,body.invitando .hero,body.invitando #gruposBox{display:n
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
+<body class="sinCuenta">
 <div id="conn" style="display:none;position:sticky;top:0;z-index:50;background:var(--acc);color:var(--accInk);text-align:center;padding:8px;font-weight:600"><img src="/i/reconectando.webp" width="22" height="22" alt="" style="vertical-align:-6px;margin-right:6px">Reconectando con la mesa…</div>
 
 <!-- ================= INICIO ================= -->
@@ -209,7 +212,7 @@ body.invitando #fEntrar,body.invitando .hero,body.invitando #gruposBox{display:n
   #inicio .top{display:none}
   .box{padding:20px}
   #tabJugar{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,.9fr);grid-template-rows:auto auto auto 1fr;grid-template-areas:"inv inv rank" "cuenta cuenta rank" "grupos grupos rank" "cod onl rank";gap:18px;align-items:start}
-  body.sinCuenta #tabJugar{grid-template-areas:"inv inv inv" "cuenta cod rank" "cuenta onl rank" "cuenta . rank"}
+  body.sinCuenta #tabJugar{display:flex;flex-direction:column;max-width:560px;margin:0 auto}
   #invitBox{grid-area:inv}#cuentaBox{grid-area:cuenta}#gruposBox{grid-area:grupos}#bCrear{display:none}#fEntrar{grid-area:cod}#jOnline{grid-area:onl}#jRank{grid-area:rank}
   .soloPc:not([hidden]){display:block}
   #tabGrupos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
@@ -466,7 +469,9 @@ function animAttr(start,dur,cls,extra=''){const el=nowMs()-start;if(el>=dur)retu
 
 const CONFIG={google:null,niveles:[],recarga:{hasta:10000,menosDe:2000}};
 let grupos=null,grupoAbierto=null,creandoGrupo=false,gNuevo={nombre:'',eqF:1,eqV:1,unidad:'pesos',publico:true},busq={q:'',res:null,t:0},invit=null,saldoInfo=null,lobby=null,rankOn=null,autoSentar=false,confirmG='';
-let sala=(new URLSearchParams(location.search).get('sala')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);
+let sala=(new URLSearchParams(location.search).get('sala')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4),salaPendiente='';
+// sin sesión guardada no se entra a ninguna mesa: la mesa queda pendiente hasta que entre o cree la cuenta
+try{if(sala&&!localStorage.getItem('pokerSesion')){salaPendiente=sala;sala=''}}catch(e){}
 /* identidad: un código guardado en el teléfono para recuperar el lugar si se corta */
 let token='';try{token=localStorage.getItem('pokerToken')||''}catch(e){}
 let sesion='';try{sesion=localStorage.getItem('pokerSesion')||''}catch(e){}
@@ -614,7 +619,8 @@ function renderReglas(){
 /* ---------- cuenta ---------- */
 function renderCuenta(){
   const b=$('#cuentaBox');if(!b)return;
-  document.body.classList.toggle('sinCuenta',cuentaCargada&&!cuenta);
+  document.body.classList.toggle('sinCuenta',!cuenta);vista();
+  if(cuenta&&salaPendiente){const c=salaPendiente;salaPendiente='';irSala(c)}
   $('#bYo').innerHTML=cuenta?av(cuenta.foto,cuenta.nombre,42):'<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" fill="none" stroke="#ededed" stroke-width="2"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0" fill="none" stroke="#ededed" stroke-width="2" stroke-linecap="round"/></svg>';
   if(!cuentaCargada){b.innerHTML='<p class="note">Cargando tu cuenta…</p>';return}
   if(cuenta){
@@ -635,7 +641,7 @@ function renderCuenta(){
     if(!miResumen&&!renderCuenta.pidiendo){renderCuenta.pidiendo=true;socket.emit('perfil',{sesion},r=>{renderCuenta.pidiendo=false;if(!r.error){miResumen=r;renderCuenta()}})}
     $('#bMiPerfil').onclick=()=>abrirPerfil();
     renderAdmin();return}
-  b.innerHTML=`<div class="hero"><h1>Póker con tus amigos, cada uno desde su celu</h1>
+  b.innerHTML=`${salaPendiente?`<p class="aviso" style="margin:0 0 14px">Te pasaron la mesa <b>${esc(salaPendiente)}</b>. Entrá o creá tu cuenta y te llevamos directo.</p>`:''}<div class="hero"><h1>Póker con tus amigos, cada uno desde su celu</h1>
     <p>La página reparte, lleva las fichas y al final de la noche te dice quién le paga a quién.</p>
     <ul class="pros"><li>${ic('invitar',36)}<span><b>Armás la mesa</b> y pasás el link por WhatsApp</span></li>
       <li>${ic('caja',36)}<span><b>Ustedes deciden</b> cuánto vale cada ficha</span></li>
