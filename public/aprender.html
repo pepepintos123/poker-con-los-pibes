@@ -1,34 +1,34 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b110e"><meta name="color-scheme" content="dark">
 <link rel="icon" href="/favicon-64.png" sizes="64x64"><link rel="icon" href="/favicon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="Pokerhood">
-<title>Aprender · Pokerhood</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
+<title>Aprender a jugar · Pokerhood</title>
+<meta name="description" content="Lo básico del Texas Hold'em en 5 minutos: cómo es una mano, qué mano le gana a qué y unos trucos para empezar.">
+<link rel="preload" href="/fonts/figtree-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/app.css">
 <style>
-:root{color-scheme:dark;--bg:#101418;--s1:#171C22;--s2:#1B2128;--line:#262D36;--ink:#F4F1EA;--mut:#A3ADB7;--acc:#E5484D;--ok:#1F8A5B;--neg:#FF8A82;--card:#FBF8F1}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
-main{max-width:640px;margin:0 auto;padding:18px 16px 70px}
-h1,h2{font-family:Sora,Inter,sans-serif;line-height:1.15;margin:0}
-h1{font-size:28px;margin:10px 0 4px}h2{font-size:20px;margin:30px 0 10px}
-p{color:#D5DBE1}.note{color:var(--mut);font-size:14px}
-a{color:var(--ink)}
-.box{background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
-.mano{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #222931}.mano:last-child{border-bottom:0}
-.n{width:26px;height:26px;border-radius:50%;background:#333C47;font:800 13px Sora,sans-serif;display:flex;align-items:center;justify-content:center;flex:none}
+/* Aprender: misma hoja que la app; acá solo lo propio de esta página */
+main{max-width:680px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 72px}
+.aTop{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px;min-height:48px}
+main h1{font-size:30px;margin:0 0 6px}
+main h2{font-size:20px;margin:34px 0 12px}
+main p{color:var(--sec)}main p+p{margin-top:12px}main p b{color:var(--ink)}
+.box{background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0) 110px),var(--s1);border:1px solid var(--line2);border-radius:var(--r3);padding:16px}
+.mano{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.mano:last-child{border-bottom:0}
+.n{width:28px;height:28px;border-radius:50%;background:var(--s3);font:600 13px var(--font);display:flex;align-items:center;justify-content:center;flex:none}
+.mano:first-child .n{background:var(--acc);color:var(--accInk)}
 .cs{display:flex;gap:3px;flex:none}
-.card{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:30px;height:42px;border-radius:5px;background:var(--card);color:#141414;line-height:1;box-shadow:0 2px 5px rgba(0,0,0,.4);font-style:normal}
-.card b{font:400 15px 'DM Serif Display',serif}.card span{font-size:12px}.card.red{color:#C8261C}.card.dim{opacity:.35}
-.mano b.t{display:block;font:700 15px Sora,sans-serif}
-ol.pasos{padding-left:20px}ol.pasos li{margin:6px 0;color:#D5DBE1}
-.quiz button{font:600 15px Inter,sans-serif;min-height:48px;border-radius:12px;border:1px solid #333C47;background:var(--s2);color:var(--ink);padding:8px 12px;cursor:pointer;width:100%;display:flex;align-items:center;gap:10px;justify-content:flex-start;margin-top:8px}
-.quiz button.bien{border-color:var(--ok);background:#13301F}.quiz button.mal{border-color:var(--acc);background:#2A1A1B}
+.card{width:30px;height:42px}.card b{font-size:15px}.card span{font-size:12px}.card.dim{opacity:.35}
+.mano b.t{display:block;font:600 15px var(--head)}
+ol.pasos{padding-left:20px;margin:0}ol.pasos li{margin:8px 0;color:var(--sec)}ol.pasos b{color:var(--ink)}
+.quiz button{width:100%;justify-content:flex-start;min-height:50px;margin-top:8px;text-align:left}
+.quiz button.bien{border-color:var(--ok);background:rgba(31,138,82,.18)}.quiz button.mal{border-color:var(--no);background:rgba(200,57,47,.16)}
 .quiz .board{display:flex;gap:4px;justify-content:center;margin:10px 0}
-.res{min-height:1.5em;margin-top:10px;font-weight:600}
-.sig{margin-top:10px;background:var(--ink)!important;color:var(--bg)!important;justify-content:center!important}
-table{width:100%;border-collapse:collapse;font-size:14px}td{padding:8px 4px;border-bottom:1px solid #222931}td:last-child{text-align:right;font-weight:700}
+.res{min-height:1.5em;margin-top:12px;font-weight:600}
+.sig{margin-top:12px;justify-content:center!important}
+td:last-child{text-align:right;font-weight:600}
 </style></head><body><main>
-<a href="./">← Volver</a>
+<header class="aTop"><a href="./" class="logo" aria-label="Pokerhood, volver al inicio"><img class="marca" src="/marca-fila.svg" height="30" alt="Pokerhood" style="height:30px;width:auto"></a><a href="./" class="btn small">Volver</a></header>
 <h1>Aprender a jugar</h1>
 <p class="note">Lo básico del Texas Hold'em, en 5 minutos.</p>
 
@@ -93,7 +93,7 @@ function pregunta(){
   q.querySelectorAll('[data-i]').forEach(btn=>btn.onclick=()=>{
     if(q.dataset.listo==='1')return;q.dataset.listo='1';total++;const ok=+btn.dataset.i===gana;if(ok)bien++;
     q.querySelectorAll('[data-i]').forEach(x=>x.classList.add(+x.dataset.i===gana?'bien':'mal'));
-    document.getElementById('res').innerHTML=`${ok?'¡Bien!':'Casi.'} A tiene ${NOM[ea[0]].toLowerCase()}, B tiene ${NOM[eb[0]].toLowerCase()}.${ea[0]===eb[0]?' Desempata la carta más alta.':''}<button class="sig" id="sig">Otra</button>`;
+    document.getElementById('res').innerHTML=`${ok?'¡Bien!':'Casi.'} A tiene ${NOM[ea[0]].toLowerCase()}, B tiene ${NOM[eb[0]].toLowerCase()}.${ea[0]===eb[0]?' Desempata la carta más alta.':''}<button class="sig b-main" id="sig">Otra</button>`;
     document.getElementById('sig').onclick=()=>{q.dataset.listo='';pregunta()};
   });
 }
