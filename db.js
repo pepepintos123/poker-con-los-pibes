@@ -9,7 +9,7 @@ let pool = null;
 
 /* ---------- archivo local (para probar o mientras no hay Neon) ---------- */
 const ARCHIVO = path.join(__dirname, 'datos.json');
-let mem = { usuarios: [], sesiones: {}, mesas: {}, cierres: [], grupos: [], miembros: [], solicitudes: [], sig: 1, sigG: 1 };
+let mem = { usuarios: [], sesiones: {}, mesas: {}, cierres: [], grupos: [], miembros: [], solicitudes: [], resets: [], sig: 1, sigG: 1 };
 let tArch = null;
 const persistir = () => { clearTimeout(tArch); tArch = setTimeout(() => fs.writeFile(ARCHIVO, JSON.stringify(mem), () => {}), 300); };
 
@@ -92,11 +92,17 @@ async function init() {
       alter table usuarios add column if not exists manos int not null default 0;
       alter table usuarios add column if not exists email text;
       alter table usuarios add column if not exists google_sub text unique;
+      create table if not exists claves_reset (
+        hash text primary key,
+        usuario_id int references usuarios(id) on delete cascade,
+        vence timestamptz not null
+      );
       -- grupos públicos (aparecen en el buscador) o privados (solo con invitación)
       alter table grupos add column if not exists publico boolean not null default false;
       -- online: se arranca con 20.000 fichas de juego
       alter table usuarios alter column fichas set default 20000;
       update usuarios set fichas = 20000 where manos = 0 and fichas = 10000;`);
+    try { await pool.query('create unique index if not exists usuarios_email on usuarios (lower(email)) where email is not null'); } catch (e) { console.error('índice de mails:', e.message); }
     console.log('Base de datos: Postgres');
   } else {
     try { mem = { ...mem, ...JSON.parse(fs.readFileSync(ARCHIVO, 'utf8')) }; } catch (e) { /* vacío */ }
@@ -118,15 +124,42 @@ function pinOk(pin, guardado) {
 
 /* ---------- usuarios ---------- */
 const fila = r => r && { id: r.id, usuario: r.usuario, nombre: r.nombre, pin_hash: r.pin_hash, avatar_v: r.avatar_v || 0,
-  fichas: Number(r.fichas ?? 20000), recarga: r.recarga ? new Date(r.recarga).getTime() : 0, rating: r.rating ?? 1000, manos: r.manos || 0, google: !!r.google_sub };
-async function crearUsuario(usuario, nombre, pin) {
+  email: r.email || null, fichas: Number(r.fichas ?? 20000), recarga: r.recarga ? new Date(r.recarga).getTime() : 0, rating: r.rating ?? 1000, manos: r.manos || 0, google: !!r.google_sub };
+async function crearUsuario(usuario, nombre, pin, email = null) {
   const h = hashPin(pin);
   if (pool) {
-    const r = await pool.query('insert into usuarios (usuario, nombre, pin_hash) values ($1,$2,$3) on conflict (usuario) do nothing returning *', [usuario, nombre, h]);
+    const r = await pool.query('insert into usuarios (usuario, nombre, pin_hash, email) values ($1,$2,$3,$4) on conflict do nothing returning *', [usuario, nombre, h, email]);
     return fila(r.rows[0]) || null;
   }
-  if (mem.usuarios.some(u => u.usuario === usuario)) return null;
-  const u = { id: mem.sig++, usuario, nombre, pin_hash: h }; mem.usuarios.push(u); persistir(); return u;
+  if (mem.usuarios.some(u => u.usuario === usuario || (email && u.email && u.email.toLowerCase() === email))) return null;
+  const u = { id: mem.sig++, usuario, nombre, pin_hash: h, email }; mem.usuarios.push(u); persistir(); return u;
+}
+async function usuarioPorEmail(email) {
+  if (!email) return null;
+  if (pool) return fila((await pool.query('select * from usuarios where lower(email)=lower($1)', [email])).rows[0]) || null;
+  return mem.usuarios.find(u => u.email && u.email.toLowerCase() === email.toLowerCase()) || null;
+}
+async function setEmail(id, email) { // devuelve false si ya lo usa otra cuenta
+  if (pool) { try { await pool.query('update usuarios set email=$2 where id=$1', [id, email]); return true; } catch (e) { if (e.code === '23505') return false; throw e; } }
+  if (mem.usuarios.some(u => u.id !== id && u.email && u.email.toLowerCase() === email)) return false;
+  const u = mem.usuarios.find(x => x.id === id); if (u) { u.email = email; persistir(); } return true;
+}
+/* ---------- "me olvidé la contraseña": link de un solo uso que vence en 1 hora ---------- */
+const hashTok = t => crypto.createHash('sha256').update(String(t)).digest('hex');
+async function crearReset(uid) {
+  const t = crypto.randomBytes(32).toString('base64url'), h = hashTok(t), vence = new Date(Date.now() + 60 * 60 * 1000);
+  if (pool) { await pool.query('delete from claves_reset where usuario_id=$1 or vence < now()', [uid]); await pool.query('insert into claves_reset (hash, usuario_id, vence) values ($1,$2,$3)', [h, uid, vence]); }
+  else { mem.resets = mem.resets.filter(r => r.uid !== uid && r.vence > Date.now()); mem.resets.push({ h, uid, vence: vence.getTime() }); persistir(); }
+  return t;
+}
+async function usarReset(t, gastar) { // devuelve el id del usuario si el link sirve; con gastar=true lo borra
+  if (!t || String(t).length < 20) return null; const h = hashTok(t);
+  if (pool) {
+    const r = (await pool.query('select usuario_id from claves_reset where hash=$1 and vence > now()', [h])).rows[0]; if (!r) return null;
+    if (gastar) await pool.query('delete from claves_reset where usuario_id=$1', [r.usuario_id]); return r.usuario_id;
+  }
+  const r = mem.resets.find(x => x.h === h && x.vence > Date.now()); if (!r) return null;
+  if (gastar) { mem.resets = mem.resets.filter(x => x.uid !== r.uid); persistir(); } return r.uid;
 }
 async function usuarioPorNombre(usuario) {
   if (pool) return fila((await pool.query('select * from usuarios where usuario=$1', [usuario])).rows[0]) || null;
@@ -396,6 +429,11 @@ async function usuarioGoogle(sub, email, nombre) {
   if (pool) {
     const ya = (await pool.query('select * from usuarios where google_sub=$1', [sub])).rows[0]; if (ya) return fila(ya);
   } else { const ya = mem.usuarios.find(u => u.google_sub === sub); if (ya) return ya; }
+  const mismo = await usuarioPorEmail(email);
+  if (mismo) {
+    if (pool) return fila((await pool.query('update usuarios set google_sub=$2 where id=$1 returning *', [mismo.id, sub])).rows[0]);
+    const u = mem.usuarios.find(x => x.id === mismo.id); u.google_sub = sub; persistir(); return u;
+  }
   const base = String(email || nombre || 'jugador').split('@')[0].toLowerCase().replace(/[^a-z0-9_.]/g, '').slice(0, 12) || 'jugador';
   for (let i = 0; i < 20; i++) {
     const usuario = i ? (base + crypto.randomInt(10, 9999)).slice(0, 16) : base.padEnd(3, '0');
@@ -414,13 +452,10 @@ async function setNombre(id, usuario, nombre) {
   if (mem.usuarios.some(u => u.usuario === usuario && u.id !== id)) throw new Error('repetido');
   const u = mem.usuarios.find(x => x.id === id); if (u) { u.usuario = usuario; u.nombre = nombre; persistir(); }
 }
-async function existeGoogle(sub) {
+async function existeGoogle(sub, email) {
+  if (email && await usuarioPorEmail(email)) return true;
   if (pool) return !!(await pool.query('select 1 from usuarios where google_sub=$1', [sub])).rows[0];
   return mem.usuarios.some(u => u.google_sub === sub);
-}
-async function setEmail(uid, email) {
-  if (pool) { await pool.query('update usuarios set email=$2 where id=$1', [uid, email]); return; }
-  const u = mem.usuarios.find(x => x.id === uid); if (u) { u.email = email; persistir(); }
 }
 
 async function actualizarCierre(id, datos) {
@@ -428,4 +463,4 @@ async function actualizarCierre(id, datos) {
   const c = mem.cierres.find(x => x.id === id); if (c) { c.datos = datos; persistir(); }
 }
 
-module.exports = { esPesos, crearGrupo, buscarGrupos, pedirGrupo, borrarSolicitud, solicitudesDe, misSolicitudes, pedidosPendientes, grupoPor, misGrupos, miembros, rolEn, unirseGrupo, salirGrupo, setRol, editarGrupo, borrarGrupo, rankingGrupo, nochesGrupo, moverFichas, recargar, saldo, RECARGA, sumarRating, rankingAbierto, usuarioGoogle, existeGoogle, setNombre, setEmail, setFoto, fotoDe, actualizarCierre, historial, ranking, guardarCierre, init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };
+module.exports = { usuarioPorEmail, setEmail, crearReset, usarReset, esPesos, crearGrupo, buscarGrupos, pedirGrupo, borrarSolicitud, solicitudesDe, misSolicitudes, pedidosPendientes, grupoPor, misGrupos, miembros, rolEn, unirseGrupo, salirGrupo, setRol, editarGrupo, borrarGrupo, rankingGrupo, nochesGrupo, moverFichas, recargar, saldo, RECARGA, sumarRating, rankingAbierto, usuarioGoogle, existeGoogle, setNombre, setEmail, setFoto, fotoDe, actualizarCierre, historial, ranking, guardarCierre, init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };

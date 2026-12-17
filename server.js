@@ -603,7 +603,20 @@ function codigoNuevo() {
 const limpio = (t, n) => String(t || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
 const codigo = c => limpio(c, 8).toUpperCase().replace(/[^A-Z0-9]/g, '');
 const esAdmin = u => !!(u && ADMINS.includes(u.usuario));
-const pubCuenta = u => u && { usuario: u.usuario, nombre: u.nombre, admin: esAdmin(u), foto: fotoUrl(u) };
+const pubCuenta = u => u && { usuario: u.usuario, nombre: u.nombre, admin: esAdmin(u), foto: fotoUrl(u), email: u.email || null };
+/* mails (recuperar contraseña): Brevo por su API web, porque Render gratis bloquea SMTP */
+const URL_PUBLICA = (process.env.URL_PUBLICA || 'https://pokerhood.onrender.com').replace(/\/$/, '');
+const mailOk = m => typeof m === 'string' && m.length <= 120 && /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(m);
+const mailsConfigurados = () => !!(process.env.BREVO_API_KEY && process.env.MAIL_FROM);
+async function mandarMail(para, asunto, html, texto) {
+  if (!mailsConfigurados()) { console.log(`[mail sin configurar] para ${para}: ${asunto}\n${texto}`); return false; }
+  const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST',
+    headers: { 'api-key': process.env.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({ sender: { name: 'Pokerhood', email: process.env.MAIL_FROM }, to: [{ email: para }], subject: asunto, htmlContent: html, textContent: texto }) });
+  if (!r.ok) { console.error('brevo', r.status, (await r.text()).slice(0, 300)); return false; }
+  return true;
+}
+const pidioReset = {}; // mail -> última vez que pidió el link (frena el spam)
 const intentos = {}; // usuario -> {n, hasta}: frena a quien prueba PINs al azar
 async function ident(d) {
   const user = await db.usuarioPorSesion(limpio(d && d.sesion, 64)).catch(() => null);
@@ -633,28 +646,69 @@ io.on('connection', so => {
   /* cuentas */
   so.on('cuenta', async (d, cb) => { const { user } = await ident(d); ack(cb)(pubCuenta(user)); });
   so.on('registrar', async (d, cb) => {
-    cb = ack(cb); const nombre = limpio(d && d.usuario, 16), usuario = nombre.toLowerCase(), pin = String(d && d.pin || '');
+    cb = ack(cb); const nombre = limpio(d && d.usuario, 16), usuario = nombre.toLowerCase(), pin = String(d && d.pin || ''), email = limpio(d && d.email, 120).toLowerCase();
+    if (!mailOk(email)) return cb({ error: 'Poné un mail válido: lo usamos solo para que puedas recuperar la contraseña.' });
     if (!/^[a-z0-9_.ñáéíóú]{3,16}$/.test(usuario)) return cb({ error: 'El usuario tiene que tener entre 3 y 16 letras o números, sin espacios.' });
     if (!claveOk(pin)) return cb({ error: 'La contraseña tiene que tener al menos 6 caracteres (o un PIN de 4 números).' });
     if (!(d && d.mayor)) return cb({ error: 'Para crear una cuenta tenés que ser mayor de 18 y aceptar los términos.' });
     try {
-      const u = await db.crearUsuario(usuario, nombre, pin);
+      if (await db.usuarioPorEmail(email)) return cb({ error: 'Ya hay una cuenta con ese mail. Entrá, o tocá "¿Te olvidaste la contraseña?".' });
+      const u = await db.crearUsuario(usuario, nombre, pin, email);
       if (!u) return cb({ error: 'Ese usuario ya existe. Probá con otro.' });
       cb({ sesion: await db.crearSesion(u.id), cuenta: pubCuenta(u) });
     } catch (e) { cb({ error: 'No se pudo crear la cuenta. Probá de nuevo en un rato.' }); }
   });
   so.on('login', async (d, cb) => {
-    cb = ack(cb); const usuario = limpio(d && d.usuario, 16).toLowerCase(), pin = String(d && d.pin || '');
+    cb = ack(cb); const quien = limpio(d && d.usuario, 120).toLowerCase(), porMail = quien.includes('@'), usuario = porMail ? quien : quien.slice(0, 16), pin = String(d && d.pin || '');
     const it = intentos[usuario] || (intentos[usuario] = { n: 0, hasta: 0 });
-    if (it.hasta > Date.now()) return cb({ error: 'Muchos intentos. Esperá unos minutos o pedile al admin que te resetee el PIN.' });
+    if (it.hasta > Date.now()) return cb({ error: 'Muchos intentos. Esperá unos minutos o tocá "¿Te olvidaste la contraseña?".' });
     try {
-      const u = await db.usuarioPorNombre(usuario);
+      const u = porMail ? await db.usuarioPorEmail(usuario) : await db.usuarioPorNombre(usuario);
       if (!u || !db.pinOk(pin, u.pin_hash)) {
         if (++it.n >= 5) { it.n = 0; it.hasta = Date.now() + 10 * 60 * 1000; }
-        return cb({ error: 'Usuario o contraseña incorrecta.' });
+        return cb({ error: porMail ? 'Mail o contraseña incorrecta.' : 'Usuario o contraseña incorrecta.' });
       }
       it.n = 0; cb({ sesion: await db.crearSesion(u.id), cuenta: pubCuenta(u) });
     } catch (e) { cb({ error: 'No se pudo entrar. Probá de nuevo en un rato.' }); }
+  });
+  // "me olvidé la contraseña": siempre la misma respuesta, así nadie averigua qué mails tienen cuenta
+  so.on('olvideClave', async (d, cb) => {
+    cb = ack(cb); const email = limpio(d && d.email, 120).toLowerCase();
+    if (!mailOk(email)) return cb({ error: 'Poné el mail con el que creaste la cuenta.' });
+    if (!mailsConfigurados() && process.env.DATABASE_URL && !process.env.MAILS_PRUEBA) return cb({ error: 'Todavía no está activado el envío de mails. Pedile a quien administra la página que te resetee la contraseña.' });
+    const ahora = Date.now(); if (pidioReset[email] > ahora - 2 * 60 * 1000) return cb({ ok: true });
+    pidioReset[email] = ahora;
+    try {
+      const u = await db.usuarioPorEmail(email);
+      if (u) {
+        const link = `${URL_PUBLICA}/?clave=${await db.crearReset(u.id)}`;
+        await mandarMail(email, 'Recuperá tu contraseña de Pokerhood',
+          `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#1c1c1e;max-width:480px">
+            <p>Hola ${u.nombre.replace(/[<>&]/g, '')},</p><p>Alguien pidió cambiar la contraseña de tu cuenta <b>@${u.usuario}</b> en Pokerhood.</p>
+            <p><a href="${link}" style="display:inline-block;background:#E8A33D;color:#1c1307;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:bold">Elegir contraseña nueva</a></p>
+            <p style="color:#666;font-size:14px">El link sirve una sola vez y vence en 1 hora. Si no lo pediste vos, ignorá este mail: tu contraseña no cambia.</p></div>`,
+          `Hola ${u.nombre}. Para elegir una contraseña nueva para @${u.usuario} en Pokerhood entrá acá (sirve una vez, vence en 1 hora):\n${link}\nSi no lo pediste vos, ignorá este mail.`);
+      }
+      cb({ ok: true });
+    } catch (e) { console.error('olvide', e.message); cb({ error: 'No se pudo mandar el mail. Probá de nuevo en un rato.' }); }
+  });
+  so.on('verReset', async (d, cb) => { cb = ack(cb); try { cb({ ok: !!(await db.usarReset(limpio(d && d.token, 80), false)) }); } catch (e) { cb({ ok: false }); } });
+  so.on('nuevaClave', async (d, cb) => {
+    cb = ack(cb); const pin = String(d && d.pin || '');
+    if (!claveOk(pin)) return cb({ error: 'La contraseña tiene que tener al menos 6 caracteres.' });
+    try {
+      const uid = await db.usarReset(limpio(d && d.token, 80), true);
+      if (!uid) return cb({ error: 'Ese link ya se usó o venció. Pedí uno nuevo.' });
+      await db.setPin(uid, pin); // también cierra las sesiones abiertas en otros celus
+      const u = (await db.listarUsuarios()).find(x => x.id === uid), full = u && await db.usuarioPorNombre(u.usuario);
+      cb({ sesion: await db.crearSesion(uid), cuenta: pubCuenta(full) });
+    } catch (e) { console.error('nuevaClave', e.message); cb({ error: 'No se pudo cambiar. Probá de nuevo.' }); }
+  });
+  so.on('ponerEmail', async (d, cb) => {
+    cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta.' });
+    const email = limpio(d && d.email, 120).toLowerCase(); if (!mailOk(email)) return cb({ error: 'Ese mail no parece válido.' });
+    try { if (!(await db.setEmail(user.id, email))) return cb({ error: 'Ese mail ya lo usa otra cuenta.' }); cb({ ok: true, email }); }
+    catch (e) { cb({ error: 'No se pudo guardar el mail.' }); }
   });
   so.on('salirCuenta', async d => { try { await db.borrarSesion(limpio(d && d.sesion, 64)); } catch (e) { /* nada */ } });
   so.on('cambiarPin', async (d, cb) => {
@@ -846,8 +900,8 @@ io.on('connection', so => {
         if (!r.ok || t.aud !== GOOGLE_ID || !t.sub || String(t.email_verified) !== 'true' || Number(t.exp) * 1000 < Date.now()) return cb({ error: 'No se pudo verificar tu cuenta de Google.' });
       }
       // cuenta nueva: solo desde "Crear cuenta", con lo de mayor de 18 tildado
-      if (!(d && d.mayor) && !(await db.existeGoogle(t.sub))) return cb({ error: 'No tenés cuenta todavía. Andá a "Crear cuenta", tildá que sos mayor de 18 y tocá de nuevo "Continuar con Google".' });
-      const nuevo = !(await db.existeGoogle(t.sub));
+      if (!(d && d.mayor) && !(await db.existeGoogle(t.sub, t.email))) return cb({ error: 'No tenés cuenta todavía. Andá a "Crear cuenta", tildá que sos mayor de 18 y tocá de nuevo "Continuar con Google".' });
+      const nuevo = !(await db.existeGoogle(t.sub, t.email));
       const u = await db.usuarioGoogle(t.sub, t.email, t.given_name || t.name);
       if (!u) return cb({ error: 'No se pudo crear tu cuenta.' });
       cb({ sesion: await db.crearSesion(u.id), cuenta: pubCuenta(u), nuevo });

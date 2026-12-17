@@ -64,3 +64,17 @@ La dirección `.onrender.com` no se puede cambiar. Para pasar a otra:
 2. Agregar la dirección nueva en Google Cloud → Credenciales → el cliente web → "Orígenes autorizados de JavaScript".
 3. En el servicio viejo, agregar la variable `MUDADO_A` con la dirección nueva (por ejemplo `https://pokerhood.onrender.com`).
    Desde ese momento el servicio viejo no juega ni toca la base: solo manda cada link viejo a la dirección nueva.
+
+## Mails (recuperar la contraseña)
+
+Render gratis bloquea el envío de mails por SMTP, así que la página manda los mails por la API web de **Brevo** (gratis hasta 300 por día).
+
+1. Creá una cuenta gratis en brevo.com.
+2. En *Senders, domains & dedicated IPs → Senders*, agregá y verificá el mail que va a aparecer como remitente (por ejemplo tu Gmail).
+3. En *SMTP & API → API keys*, creá una clave.
+4. En Render → el servicio pokerhood → *Environment*, agregá:
+   - `BREVO_API_KEY` = la clave de Brevo
+   - `MAIL_FROM` = el mail que verificaste en el paso 2
+   - `URL_PUBLICA` = `https://pokerhood.onrender.com`
+
+Sin esas variables, "¿Te olvidaste la contraseña?" avisa que el envío de mails todavía no está activado.
