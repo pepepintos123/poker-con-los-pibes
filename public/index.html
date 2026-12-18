@@ -25,12 +25,23 @@
   <div id="tabJugar" class="stack">
     <div class="box" id="invitBox" hidden></div>
     <div class="box" id="cuentaBox"><p class="note">Cargando tu cuenta…</p></div>
+    <section class="box hub" id="hub">
+      <h2 class="hubH">¿Qué querés hacer?</h2>
+      <div class="hubGrid">
+        <div class="hubT">
+          <div class="hubHd"><img class="ic3" src="/i/entrar.webp" width="44" height="44" alt=""><span><b>Entrar a una mesa</b><small>Ya la armó alguien y te pasaron el link o el código</small></span></div>
+          <div id="hubVivas"></div>
+          <form id="fEntrar"><div class="row" style="flex-wrap:nowrap"><input id="cod" class="codL" placeholder="Código o link" aria-label="Código o link de la mesa" autocomplete="off" autocapitalize="characters" enterkeyhint="go"><button class="b-main" style="height:52px;padding:0 20px;font:600 16px Figtree,sans-serif">Entrar</button></div>
+            <p class="note" style="margin:8px 0 0">Sirve el link de WhatsApp, el código de la mesa (4 letras) o el del grupo (6).</p>
+            <div class="err" id="err"></div></form>
+        </div>
+        <div class="hubT">
+          <div class="hubHd"><span class="fichas hubF" aria-hidden="true"><i></i><i></i><i></i></span><span><b>Crear una mesa nueva</b><small>La armás vos: elegís las reglas y les pasás el link</small></span></div>
+          <div id="hubCrearBody"></div>
+        </div>
+      </div>
+    </section>
     <div class="box" id="gruposBox" hidden></div>
-    <button class="big-cta" id="bCrear"><span><b>Crear mesa</b><small>Con tu grupo: elegís las reglas y pasás el link</small></span><span class="fichas" aria-hidden="true"><i></i><i></i><i></i></span></button>
-    <form class="box" id="fEntrar"><label for="cod" style="display:flex;align-items:center;gap:10px;font:600 16px Figtree,sans-serif;margin-bottom:10px"><img class="ic3" src="/i/entrar.webp" width="40" height="40" alt="">¿Te pasaron un link o un código?</label>
-      <div class="row" style="flex-wrap:nowrap"><input id="cod" class="codL" placeholder="Pegalo acá" autocomplete="off" autocapitalize="characters" enterkeyhint="go"><button class="b-main" style="height:52px;padding:0 20px;font:600 16px Figtree,sans-serif">Unirme</button></div>
-      <p class="note" style="margin:8px 0 0">Sirve el link de WhatsApp, el código de la mesa (4 letras) o el del grupo (6).</p>
-      <div class="err" id="err"></div></form>
     <div class="box soloPc" id="jOnline"></div>
     <div class="box soloPc" id="jRank"></div>
   </div>
@@ -100,6 +111,22 @@ const fmt=n=>Math.round(Number(n)||0).toLocaleString('es-AR');
 const RANKS='23456789TJQKA',SUITS={s:'♠',h:'♥',d:'♦',c:'♣'};
 const NOMBRES=['Carta alta','Par','Doble par','Trío','Escalera','Color','Full','Póker','Escalera de color'];
 let orejaB={k:'',x:[]},peelingB=false,yaOrejadas=new Set();
+let estiloCartas='clasicas';try{estiloCartas=localStorage.getItem('pokerCartas')||'clasicas'}catch(e){}
+document.documentElement.dataset.cartas=estiloCartas;
+let sonido=true;try{sonido=localStorage.getItem('pokerSonido')!=='0'}catch(e){}
+/* sonidos chicos hechos en el momento (sin archivos): fichas y cartas */
+const sfx={ctx:null,
+  on(){if(!sonido)return null;try{this.ctx=this.ctx||new (window.AudioContext||window.webkitAudioContext)();if(this.ctx.state==='suspended')this.ctx.resume();return this.ctx}catch(e){return null}},
+  ruido(dur,frec,vol,t0=0){const c=this.on();if(!c)return;const n=Math.floor(c.sampleRate*dur),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
+    for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,4);
+    const src=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();src.buffer=b;f.type='bandpass';f.frequency.value=frec;f.Q.value=1.2;g.gain.value=vol;
+    src.connect(f);f.connect(g);g.connect(c.destination);src.start(c.currentTime+t0)},
+  ficha(k=2){for(let i=0;i<k;i++)this.ruido(.05,3200+i*400,.5,i*.07)},
+  carta(t0=0){this.ruido(.09,1700,.35,t0)},
+  turno(){const c=this.on();if(!c)return;const o=c.createOscillator(),g=c.createGain();o.frequency.value=880;g.gain.setValueAtTime(.0001,c.currentTime);
+    g.gain.exponentialRampToValueAtTime(.12,c.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+.25);o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.3)}};
+['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{if(sonido&&!sfx.ctx)sfx.on()},{once:true}));
+let confirmMazo=0;
 let S=null,me=null,myCards=null,myCardsMano=-1,sentV=-1,confirmReset=false,confirmBuy=false,buyV=-1,skew=0,subiendo=false,montoSubir=0;
 const REGLAS_DEF={caja:5000,valor:5000,eqF:1,eqV:1,unidad:'pesos',sb:100,bb:200,subida:'manual',cadaMin:30,cadaCajas:4,umbral:1000,maxCajas:0,aprobarCompras:false,entrada:'libre',maxJug:9,tiempo:0};
 const cfgDe=()=>({...REGLAS_DEF,...(S&&S.cfg||{})});
@@ -138,7 +165,7 @@ function pagosMinimos(filas){ // misma cuenta que el servidor (en centavos, para
 const pagosHtml=(ps,eq)=>ps.length?`<ul class="pagos">${ps.map(x=>`<li><b>${esc(x.de)}</b><span class="mut">le paga a</span><b>${esc(x.a)}</b><span class="monto num">${enU(x.monto,eq)}</span></li>`).join('')}</ul>`:'<p class="note">Nadie le debe nada a nadie.</p>';
 
 /* animaciones: guardo cuándo empezó cada una para que no se corten si la mesa se redibuja */
-const DEAL_GAP=170,DEAL_DUR=500,FLIP_GAP=320,FLIP_DUR=600;
+const DEAL_GAP=170,DEAL_DUR=500,FLIP_GAP=360,FLIP_DUR=760;
 const anim={mano:null,dealT:-1e9,board:[],ver:{}};
 const nowMs=()=>performance.now();
 function animSync(s){
@@ -146,6 +173,7 @@ function animSync(s){
   if(s.mano!==anim.mano){anim.mano=s.mano;anim.board=[];anim.ver={};anim.dealT=!primera&&s.fase==='apuestas'?t:-1e9}
   const com=(s.comunidad||[]).filter(okCard),nuevas=com.length-anim.board.length;
   const base=Math.max(t,anim.dealT+dealTotal(s));
+  for(let i=anim.board.length;i<com.length;i++)if(!primera&&!yaOrejadas.has(com[i]))sfx.carta(Math.max(0,(base+(i-(com.length-nuevas))*FLIP_GAP-nowMs())/1000)+.3);
   for(let i=anim.board.length;i<com.length;i++)anim.board[i]=primera||yaOrejadas.has(com[i])?-1e9:base+(i-(com.length-nuevas))*FLIP_GAP;
   const tras=Math.max(t,...anim.board.map(x=>x+FLIP_DUR));
   let k=0;for(const a of s.asientos)if(a.ver&&a.ver.length&&anim.ver[a.id]===undefined){anim.ver[a.id]=primera?-1e9:tras+k*FLIP_GAP*1.4;k++}
@@ -261,12 +289,30 @@ let cfgEdit=null,cfgBase='siempre',reglasAbiertas=false;
 function ultimas(){try{const r=JSON.parse(localStorage.getItem('pokerReglas')||'null');if(!r)return null;
   if(r.eqF===undefined&&r.valor!==undefined){r.eqF=r.caja||5000;r.eqV=r.valor;r.unidad='pesos'}return{...REGLAS_DEF,...r}}catch(e){return null}}
 // las mesas se arman siempre desde un grupo
-$('#bCrear').onclick=()=>{
-  if(!cuenta){const b=$('#cuentaBox');b.scrollIntoView({behavior:'smooth',block:'center'});avisoCrear('Para armar una mesa, entrá a tu cuenta y sumate a un grupo.');return}
-  const gs=grupos||[];
-  if(gs.length===1)return abrirGrupo(gs[0].id);
-  tab='grupos';grupoAbierto=null;perfilAbierto=null;vista();scrollTo(0,0);
-  avisoCrear(gs.length?'Elegí el grupo con el que vas a jugar y tocá "Crear mesa del grupo".':'Las mesas se arman desde un grupo. Creá el tuyo o buscá uno para sumarte.')};
+/* inicio: dos caminos claros, entrar a una mesa que ya está o crear una nueva */
+let hubG=null,hubBusy=false;
+function renderHub(){
+  const v=$('#hubVivas'),c=$('#hubCrearBody');if(!v||!c)return;
+  const gs=grupos||[],vivas=[];gs.forEach(g=>(g.vivas||[]).forEach(m=>vivas.push({...m,grupo:g.nombre})));
+  v.innerHTML=vivas.length?`<div class="vivas"><span class="note">Se está jugando en tus grupos:</span>${vivas.map(m=>`<div class="viva"><span class="vivo" aria-hidden="true"></span><span style="flex:1;min-width:0"><b>${m.torneo?'Torneo':'Mesa'} ${esc(m.sala)} · ${esc(m.grupo)}</b><span class="note" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${m.guardada?'Guardada para otro día':m.jugadores.length?esc(m.jugadores.join(', ')):'Todavía no se sentó nadie'}</span></span><button class="small b-main" data-hsala="${esc(m.sala)}">Entrar</button></div>`).join('')}</div>`:'';
+  v.querySelectorAll('[data-hsala]').forEach(b=>b.onclick=()=>irSala(b.dataset.hsala));
+  if(!cuenta){c.innerHTML=`<p class="note" style="margin:0">Entrá a tu cuenta para armar mesas con tu grupo.</p>`;return}
+  if(grupos===null){c.innerHTML='<p class="note" style="margin:0">Cargando tus grupos…</p>';return}
+  if(!gs.length){c.innerHTML=`<p class="note" style="margin:0 0 10px">Las mesas se arman dentro de un grupo, así queda la cuenta de cada noche. Primero armá el tuyo (o sumate al de tus amigos con su link).</p><button class="b-acc" data-ir="crearG">Armar mi grupo</button>`;
+    c.querySelector('[data-ir]').onclick=()=>{creandoGrupo=true;tab='grupos';vista();renderGrupos();cargarGrupos();buscarGrupos();scrollTo(0,0)};return}
+  if(!hubG||!gs.some(g=>g.id===hubG))hubG=gs[0].id;
+  c.innerHTML=`${gs.length>1?`<div style="margin-bottom:10px"><span class="note">¿Con qué grupo?</span><div class="hubChips">${gs.map(g=>`<button type="button" data-hg="${g.id}" class="${g.id===hubG?'on':''}">${esc(g.nombre)}</button>`).join('')}</div></div>`:''}
+    <div class="hubOps"><button class="hubOp" data-hop="mesa"><b>Mesa común</b><small>Cada ficha vale plata. Entran y salen cuando quieren; al cerrar se hacen las cuentas.</small></button>
+    <button class="hubOp" data-hop="torneo"><b>Torneo</b><small>Todos pagan lo mismo, las ciegas suben con el reloj y se llevan premios los primeros.</small></button></div>
+    <div class="err" id="eHub"></div>`;
+  c.querySelectorAll('[data-hg]').forEach(b=>b.onclick=()=>{hubG=+b.dataset.hg;renderHub()});
+  c.querySelectorAll('[data-hop]').forEach(b=>b.onclick=()=>{if(hubBusy)return;hubBusy=true;b.disabled=true;const op=b.dataset.hop;
+    socket.emit('grupo',{sesion,id:hubG},r=>{hubBusy=false;b.disabled=false;if(!r||r.error){$('#eHub').textContent=(r&&r.error)||'No se pudo abrir el grupo.';return}
+      const G=r.grupo;
+      if(op==='torneo')return abrirTorneo(G);
+      const base=G.reglas?{...REGLAS_DEF,...G.reglas}:{...REGLAS_DEF};cfgBase='siempre';reglasAbiertas=false;
+      cfgEdit={...base,eqF:G.eqF,eqV:G.eqV,unidad:G.unidad,grupoId:G.id,grupoNombre:G.nombre,grupoReglas:G.reglas||null};enReglas=true;vista();renderReglas();scrollTo(0,0)})});
+}
 function avisoCrear(t){let a=$('#avisoCrear');if(!a){a=document.createElement('p');a.id='avisoCrear';a.className='aviso';a.setAttribute('role','status')}
   const dest=tab==='grupos'?$('#tabGrupos'):$('#tabJugar');dest.prepend(a);a.textContent=t;clearTimeout(avisoCrear.t);avisoCrear.t=setTimeout(()=>a.remove(),9000)}
 function ajustarCaja(c){
@@ -742,11 +788,12 @@ function jugarGrupo(g,btn){if(!g)return;
     const G=r.grupo,base=G.reglas?{...REGLAS_DEF,...G.reglas}:{...REGLAS_DEF};cfgBase='siempre';reglasAbiertas=false;
     cfgEdit={...base,eqF:G.eqF,eqV:G.eqV,unidad:G.unidad,grupoId:G.id,grupoNombre:G.nombre,grupoReglas:G.reglas||null};enReglas=true;vista();renderReglas();scrollTo(0,0)})}
 function renderGrupos(){
+  renderHub();
   // Jugar: tus grupos, a mano
   const mini=$('#gruposBox');
   if(mini){mini.hidden=!cuenta;if(cuenta){const gs=grupos||[];
     mini.innerHTML=`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div class="ihd">${ic('grupos')}<h2 style="font-size:20px">Tus grupos</h2></div>${gs.length?'<button class="small" data-ir="grupos">Crear o buscar</button>':''}</div>`+
-      (grupos===null?'<p class="note" style="margin:10px 0 0">Cargando…</p>':gs.length?gs.map(g=>`<div class="gfila">${tarjetaG(g)}<button class="bJugar${(g.abiertas||[]).length?' ir':' b-acc'}" data-jg="${Number(g.id)}">${(g.abiertas||[]).length?'Ir a la mesa':'Jugar'}</button></div>`).join('')
+      (grupos===null?'<p class="note" style="margin:10px 0 0">Cargando…</p>':gs.length?gs.map(g=>`<div class="gfila">${tarjetaG(g)}${(g.abiertas||[]).length?`<button class="bJugar ir" data-jg="${Number(g.id)}">Ir a la mesa</button>`:''}</div>`).join('')
       :`<p class="note" style="margin:8px 0 0">Para jugar, primero tenés que estar en un grupo: ahí se arman las mesas y se lleva la cuenta de cada noche.</p>
         <div class="vacioG"><button class="b-acc b-big" data-ir="crearG">Armar mi grupo</button><button class="b-big" data-ir="link">Me pasaron un link o un código</button><button class="small" data-ir="grupos" style="justify-self:start">Buscar grupos</button></div>`);
     mini.querySelectorAll('[data-g]').forEach(x=>x.onclick=()=>abrirGrupo(+x.dataset.g));
@@ -950,7 +997,7 @@ const potOf=()=>S.asientos.reduce((t,a)=>t+(a.total||0),0);
 function card(c,at=''){
   const m=at.match(/data-a="(\w+)"/),cls=m?' '+m[1]:'';
   if(!okCard(c))return`<i class="card back${cls}"${at}></i>`;const red=c[1]==='h'||c[1]==='d';
-  return`<i class="card${red?' red':''}${cls}"${at}><b>${c[0]==='T'?'10':c[0]}</b><span>${SUITS[c[1]]}</span></i>`}
+  return`<i class="card${red?' red':''} s-${c[1]}${cls}"${at}><b>${c[0]==='T'?'10':c[0]}</b><span>${SUITS[c[1]]}</span></i>`}
 $('#bInvitar').onclick=()=>{$('#sheet').hidden=!$('#sheet').hidden};
 $('#bLider').onclick=()=>$('#hostPanel').scrollIntoView({behavior:'smooth',block:'start'});
 
@@ -992,12 +1039,14 @@ const anima={
       this.ult[id]=txt;
       // apuesta nueva o más grande: la ficha de la apuesta salta
       const b=el.querySelector('.bet');
-      if(!primera&&b&&(a.apuesta||0)>(this.apu[id]||0))b.classList.add('pop');
+      if(!primera&&b&&(a.apuesta||0)>(this.apu[id]||0)){b.classList.add('pop');
+        const de=this.centro(el.querySelector('.avw')),a2=this.centro(b.querySelector('i'));
+        this.ficha(de,a2,{dur:360});this.ficha(de,a2,{dur:360,delay:80,color:'#c2473a'});sfx.ficha((a.apuesta||0)-(this.apu[id]||0)>=s.bb*4?3:2)}
       // se cerró la ronda: las fichas que estaban adelante viajan al pozo
-      if(!primera&&!b&&antes.bets[id]&&pozo){const r=antes.bets[id];this.ficha({x:r.left+r.width/2,y:r.top+r.height/2},pozo,{dur:380})}
+      if(!primera&&!b&&antes.bets[id]&&pozo){const r=antes.bets[id];this.ficha({x:r.left+r.width/2,y:r.top+r.height/2},pozo,{dur:380});this._alPozo=1}
       this.apu[id]=a.apuesta||0;
     });
-    this.ids=ids;
+    this.ids=ids;if(this._alPozo){this._alPozo=0;sfx.ficha(3)}
     // terminó la mano y ya se mostraron las cartas: el pozo viaja al ganador (una vez por mano)
     if(s.fase==='fin'&&!suspenso&&(s.resultado||[]).length&&this.ganada!==s.mano){
       this.ganada=s.mano;
@@ -1007,7 +1056,7 @@ const anima={
     // te toca: una vibración corta en los celus que la tienen (Android)
     const mio=me&&s.turno===me.pid&&s.fase==='apuestas';
     if(mio&&this.turno!==s.turno+'|'+s.mano+'|'+(s.comunidad||[]).length&&!primera){
-      if(navigator.vibrate)try{navigator.vibrate(30)}catch(e){}
+      if(navigator.vibrate)try{navigator.vibrate(30)}catch(e){}sfx.turno();
       // los tres botones suben juntos, en cascada corta, solo en el momento en que pasa a ser tu turno
       if(!this.quieto())requestAnimationFrame(()=>document.querySelectorAll('.acts3 button').forEach((x,i)=>x.animate([{transform:'translateY(8px)',opacity:.35},{transform:'none',opacity:1}],{duration:240,delay:i*30,easing:this.EOUT,fill:'backwards'})));
     }
@@ -1020,6 +1069,7 @@ const anima={
     this._raf=requestAnimationFrame(paso);
     el.animate([{transform:'scale(1)'},{transform:'scale(1.06)'},{transform:'scale(1)'}],{duration:260,easing:this.EOUT})}
 };
+const ultCls=t=>!t?'':t==='gana'?'u-gana':/^Paga/.test(t)?'u-paga':/^(Sube|Apuesta|All-in)/.test(t)?'u-sube':/^Pasa/.test(t)?'u-pasa':/mazo/.test(t)?'u-mazo':/^Ciega/.test(t)?'u-ciega':'';
 function render(){
   const s=S;
   if(!s){renderDock();renderSeatPanel();return}
@@ -1053,7 +1103,7 @@ function render(){
     const cls=['seat',P.lado==='r'?'r':'',s.turno===a.id?'turn':'',a.estado==='fold'?'fold':'',a.estado==='afuera'&&s.fase==='apuestas'?'out':'',!suspenso&&s.fase==='fin'&&winners.has(a.id)?'win':'',j.online===false?'off':''].join(' ');
     html+=`<div class="${cls}" data-id="${esc(a.id)}" style="left:${P.x}%;top:${P.y}%"><div class="avw">${s.botonId===a.id?'<span class="dealer">D</span>':''}${av(j.foto,nom(a.id),46)}<div class="hc${show?' show':''}">${cards}</div></div>
       <div class="plate"><b>${esc(isMe?'Vos':nom(a.id))}${s.lider===a.id?'<span class="lid">L</span>':''}</b><span class="num">${fmt(suspenso?a.fichas-(a.gano||0):a.fichas)}</span>${s.turno===a.id&&s.turnoHasta?'<span class="timer"><i></i></span>':''}</div>
-      <div class="ult">${esc(!suspenso&&s.fase==='fin'&&a.gano?'+'+fmt(a.gano):a.ult||'')}</div>${a.apuesta>0?`<div class="bet num ${P.lado}"><i></i>${fmt(a.apuesta)}</div>`:''}</div>`;
+      <div class="ult ${ultCls(!suspenso&&s.fase==='fin'&&a.gano?'gana':a.ult||'')}">${esc(!suspenso&&s.fase==='fin'&&a.gano?'+'+fmt(a.gano):a.ult||'')}</div>${a.apuesta>0?`<div class="bet num ${P.lado}"><i></i>${fmt(a.apuesta)}</div>`:''}</div>`;
   }
   if(!n)html=`<div class="empty"><div>${ic('jugar',64)}<br>Mesa vacía. Sentate abajo y pasales el link con “Invitar”.</div></div>`;
   $('#table').dataset.color=(S&&S.cfg&&S.cfg.grupoColor)||'verde';
@@ -1091,6 +1141,7 @@ function renderShare(){
   $('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('#bCopy').textContent='Copiado'}catch(e){$('#bCopy').textContent=link}};
   if(S&&S.cfg&&S.cfg.abierta){$('#sheet').hidden=true;return}
   if(S&&S.asientos.length<2&&!renderShare.auto&&S.fase!=='cerrada'&&soyLider()){renderShare.auto=true;$('#sheet').hidden=false}
+  if(S&&renderShare.auto===true&&S.mano>0){renderShare.auto='listo';$('#sheet').hidden=true}
 }
 
 function updTimer(){
@@ -1170,16 +1221,22 @@ function renderDock(){
   if(!montoSubir||montoSubir<minT||montoSubir>tope)montoSubir=minT;
   const etiqueta=v=>v>=tope?'All-in':(s.max?'Subir a ':'Apostar ')+fmt(v);
   acts.innerHTML=`<p class="status"><b>Te toca</b>${toCall?` · para seguir pagás <b class="num">${fmt(Math.min(toCall,a.fichas))}</b>`:''}</p>${relojHtml(s)}
-  ${canR&&subiendo?`<div class="raise"><div class="row" style="justify-content:space-between;align-items:baseline"><span class="note">${s.max?'Subir a':'Apostar'}</span><b class="num" id="rv" style="font:600 24px Figtree,sans-serif">${montoSubir>=tope?'All-in '+fmt(tope):fmt(montoSubir)}</b></div>
+  ${canR&&subiendo?`<div class="raise"><div class="row" style="justify-content:space-between;align-items:baseline"><span class="note">${s.max?'Subir a':'Apostar'}</span><span class="rvBox"><input id="rvIn" class="num" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="Monto a subir" value="${fmt(montoSubir)}"><b class="rvAll" id="rv">${montoSubir>=tope?'All-in':''}</b></span></div>
     <input type="range" id="rg" min="${minT}" max="${tope}" step="${s.sb}" value="${montoSubir}" aria-label="Monto">
     <div class="pre">${[['Mín',minT],['½ pozo',half],['Pozo',full],['All-in',tope]].map(([l,v])=>`<button class="small" data-p="${v}">${l}</button>`).join('')}</div></div>`:''}
-  <div class="acts3"><button class="b-fold" data-a="fold" ${wait?'disabled':''}>Al mazo</button>
+  <div class="acts3"><button class="b-fold${confirmMazo>Date.now()?' seguro':''}" data-a="fold" ${wait?'disabled':''}>${confirmMazo>Date.now()?`¿Seguro?<small>${toCall?'tocá de nuevo':'podés pasar gratis'}</small>`:'Al mazo'}</button>
   <button class="b-main" data-a="${toCall?'call':'check'}" ${wait?'disabled':''}>${toCall?(toCall>=a.fichas?'Pagar<small>all-in</small>':`Pagar<small>${fmt(toCall)}</small>`):'Pasar'}</button>
   ${canR?`<button class="b-acc" id="bRaise" ${wait?'disabled':''}>${subiendo?(montoSubir>=tope?'All-in':'Confirmar'):(s.max?'Subir':'Apostar')}</button>`:'<button class="b-acc" disabled>Subir</button>'}</div>`;
-  acts.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>enviar(b.dataset.a));bindParar(acts);updTimer();
+  acts.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
+    if(b.dataset.a==='fold'&&!(confirmMazo>Date.now())){confirmMazo=Date.now()+3000;renderDock();clearTimeout(renderDock._m);renderDock._m=setTimeout(()=>{confirmMazo=0;if(S)renderDock()},3050);return}
+    confirmMazo=0;enviar(b.dataset.a)});bindParar(acts);updTimer();
   if(canR){
     $('#bRaise').onclick=()=>{if(!subiendo){subiendo=true;renderDock();return}enviar(montoSubir>=tope?'allin':'raise',{monto:montoSubir})};
-    const set=v=>{montoSubir=Math.max(minT,Math.min(tope,Math.round(+v||minT)));const rg=$('#rg');if(rg)rg.value=montoSubir;const rv=$('#rv');if(rv)rv.textContent=montoSubir>=tope?'All-in '+fmt(tope):fmt(montoSubir);$('#bRaise').textContent=montoSubir>=tope?'All-in':'Confirmar'};
+    const set=(v,tipeando)=>{montoSubir=Math.max(minT,Math.min(tope,Math.round(+v||minT)));const rg=$('#rg');if(rg)rg.value=montoSubir;const rv=$('#rv');if(rv)rv.textContent=montoSubir>=tope?'All-in':'';
+      const ri=$('#rvIn');if(ri&&!tipeando)ri.value=fmt(montoSubir);$('#bRaise').textContent=montoSubir>=tope?'All-in':'Confirmar'};
+    const ri=$('#rvIn');if(ri){ri.onfocus=()=>{ri.value=String(montoSubir);ri.select()};
+      ri.oninput=()=>{const n=parseInt(ri.value.replace(/\D/g,''),10);if(n)set(n,true)};
+      ri.onblur=()=>set(montoSubir);ri.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ri.blur()}}}
     const rg=$('#rg');if(rg)rg.oninput=e=>set(e.target.value);
     acts.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>set(b.dataset.p));
   }
@@ -1199,7 +1256,13 @@ function buyBlock(a){
 }
 function bindBuy(root){root.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{const v=b.dataset.buy;
   if(v==='pedir')confirmBuy=true;else if(v==='no')confirmBuy=false;else{confirmBuy=false;buyV=S.v;socket.emit('recompra')}render()})}
-function renderSeatPanel(){
+function prefsMesaHtml(){return`<div class="prefsM"><span class="note">Cartas</span><div class="seg" role="group" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['clasicas','Clásicas'],['4colores','4 colores'],['grandes','Grandes']].map(([k,l])=>`<button type="button" data-cartas="${k}" class="${estiloCartas===k?'on':''}"><i class="mini4" aria-hidden="true">${k==='4colores'?'<b style="color:#141414">♠</b><b style="color:#d4252f">♥</b><b style="color:#1f6fd8">♦</b><b style="color:#16904a">♣</b>':k==='grandes'?'<b style="font-size:17px">A♠</b>':'<b>♠</b><b style="color:#c8102e">♥</b>'}</i>${l}</button>`).join('')}</div>
+  <button type="button" class="tg" role="switch" aria-checked="${sonido}" id="tgSonido"><span>Sonido de fichas y cartas</span><i></i></button></div>`}
+function bindPrefsMesa(root){root.querySelectorAll('[data-cartas]').forEach(b=>b.onclick=()=>{estiloCartas=b.dataset.cartas;try{localStorage.setItem('pokerCartas',estiloCartas)}catch(e){}
+    document.documentElement.dataset.cartas=estiloCartas;renderSeatPanel()});
+  const t=root.querySelector('#tgSonido');if(t)t.onclick=()=>{sonido=!sonido;try{localStorage.setItem('pokerSonido',sonido?'1':'0')}catch(e){}if(sonido)sfx.ficha(2);renderSeatPanel()}}
+function renderSeatPanel(){renderSeatPanel0();const p=$('#seatPanel');if(p&&!p.querySelector('.prefsM')&&S&&S.fase!=='cerrada'){p.insertAdjacentHTML('beforeend',prefsMesaHtml());bindPrefsMesa(p)}}
+function renderSeatPanel0(){
   const p=$('#seatPanel');
   if(!S||!me){p.innerHTML='<h2>Tu lugar</h2><p class="note">Conectando con la mesa…</p>';return}
   const j=(S.jugadores||{})[me.pid]||{},a=S.asientos[sIdx(me.pid)];

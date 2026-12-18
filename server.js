@@ -983,7 +983,7 @@ io.on('connection', so => {
   /* grupos */
   so.on('grupos', async (d, cb) => { cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ grupos: [] });
     try { const pend = new Map((await db.pedidosPendientes(user.id)).map(x => [x.grupo_id, x.n]));
-      cb({ grupos: (await db.misGrupos(user.id)).map(g => ({ id: g.id, pedidos: pend.get(g.id) || 0, nombre: g.nombre, rol: g.rol, foto: fotoG(g), color: g.color, miembros: g.miembros, publico: g.publico, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, mesas: mesasDeGrupo(g.id).length, abiertas: mesasDeGrupo(g.id).map(m => m.sala) })) }); }
+      cb({ grupos: (await db.misGrupos(user.id)).map(g => ({ id: g.id, pedidos: pend.get(g.id) || 0, nombre: g.nombre, rol: g.rol, foto: fotoG(g), color: g.color, miembros: g.miembros, publico: g.publico, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, mesas: mesasDeGrupo(g.id).length, abiertas: mesasDeGrupo(g.id).map(m => m.sala), vivas: mesasDeGrupo(g.id) })) }); }
     catch (e) { cb({ error: 'No se pudieron cargar los grupos.' }); } });
   so.on('crearGrupo', async (d, cb) => {
     cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta para crear un grupo.' });

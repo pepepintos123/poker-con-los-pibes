@@ -247,7 +247,7 @@ input::placeholder{color:#82928a}
 }
 
 /* ============ 7. Portada (sin cuenta) ============ */
-#bCrear,#jRank,#rankOnBox,#tabRanking{display:none!important}
+#jRank,#rankOnBox,#tabRanking{display:none!important}
 body.sinCuenta #inicio .top,body.sinCuenta #nav,body.sinCuenta #invitBox,body.sinCuenta #fEntrar,body.sinCuenta #gruposBox,body.sinCuenta #jOnline{display:none!important}
 body.invitando #fEntrar,body.invitando .hero,body.invitando #gruposBox{display:none}
 body.sinCuenta #inicio.app{max-width:none;padding:0}
@@ -598,3 +598,81 @@ tr.fuera td{color:var(--mut)}
   background:rgba(239,168,62,.1);border:1px solid rgba(239,168,62,.45)}
 .guardBar b{font:600 15px var(--head)}.guardBar .note{font-size:13px;line-height:1.4;margin-top:2px}
 .guardBar button{flex:none;margin:0}
+
+/* ---------- mesa: que se note cada jugada y que entre todo en la pantalla ---------- */
+/* cartas comunitarias: se levantan y se dan vuelta de verdad */
+.card.flipIn{animation:flipIn .76s var(--ease-io,cubic-bezier(.77,0,.175,1)) var(--d,0ms) both}
+.card.flipIn::after{animation:backOff .76s linear var(--d,0ms) both}
+@keyframes flipIn{0%{transform:perspective(500px) translateY(-18px) rotateY(0) scale(.86);opacity:0}
+  16%{transform:perspective(500px) translateY(-10px) rotateY(0) scale(1.08);opacity:1}
+  50%{transform:perspective(500px) translateY(-8px) rotateY(90deg) scale(1.14)}
+  50.01%{transform:perspective(500px) translateY(-8px) rotateY(-90deg) scale(1.14)}
+  82%{transform:perspective(500px) translateY(-2px) rotateY(0) scale(1.05)}
+  100%{transform:perspective(500px) rotateY(0) scale(1);opacity:1}}
+@keyframes backOff{0%,50%{opacity:1}50.01%,100%{opacity:0}}
+/* la jugada de cada uno, como etiqueta de color */
+.ult{min-height:16px;margin-top:3px}
+.ult:not(:empty){padding:1px 7px;border-radius:999px;background:rgba(7,11,9,.72);font-weight:600;font-size:11px}
+.ult.u-paga{background:#1b7d48;color:#fff}.ult.u-sube{background:var(--acc);color:#1b1206}
+.ult.u-pasa{background:rgba(237,237,237,.16);color:#fff}.ult.u-mazo{background:rgba(179,48,42,.85);color:#fff}
+.ult.u-gana{background:var(--pos,#3ec27a);color:#06210f}.ult.u-ciega{background:rgba(7,11,9,.72);color:#dce7df;font-weight:500}
+.ult.pop{animation:popTxt2 .34s var(--ease) both}
+@keyframes popTxt2{0%{opacity:0;transform:translateY(4px) scale(.7)}60%{opacity:1;transform:scale(1.18)}100%{transform:none}}
+.bet.pop{animation:popBet .32s var(--ease) both}
+@keyframes popBet{0%{scale:.7}60%{scale:1.15}100%{scale:1}}
+/* el botón D: abajo al costado del avatar, del lado contrario a las cartas */
+.seat .dealer{left:-10px;top:auto;bottom:-4px;width:22px;height:22px;line-height:22px;z-index:5}
+.seat.r .dealer{left:auto;right:-10px}
+/* confirmar irse al mazo */
+.acts3 [data-a=fold].seguro{background:linear-gradient(#e0473f,#9c2620);animation:seguro .9s ease-in-out infinite alternate}
+@keyframes seguro{to{box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 0 0 3px rgba(224,71,63,.45)}}
+/* el monto de la subida se escribe */
+.rvBox{display:inline-flex;align-items:center;gap:8px}
+#rvIn{width:132px;text-align:right;font:600 22px var(--head);padding:6px 10px;min-height:44px;border-radius:12px;background:var(--s2);border:1px solid var(--line2);color:var(--ink)}
+#rvIn:focus{border-color:var(--acc);outline:none}
+.rvAll{font:600 15px var(--head);color:var(--acc)}
+/* estilos de carta */
+:root[data-cartas="4colores"] .card.s-h{color:#d4252f}:root[data-cartas="4colores"] .card.s-d{color:#1f6fd8}
+:root[data-cartas="4colores"] .card.s-c{color:#16904a}:root[data-cartas="4colores"] .card.s-s{color:#141414}
+:root[data-cartas="grandes"] .card:not(.back){background:#fff}
+:root[data-cartas="grandes"] .card b{font-family:Figtree,system-ui,sans-serif;font-weight:800;letter-spacing:-.03em;transform:scale(1.12)}
+:root[data-cartas="grandes"] .card span{transform:scale(1.25);margin-top:1px}
+:root[data-cartas="grandes"] .card.red{color:#d10f22}
+.prefsM{display:flex;flex-direction:column;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.prefsM .seg button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:56px;font-size:13px}
+.mini4{display:flex;gap:2px;font-style:normal;font-size:15px;line-height:1}
+.mini4 b{font-weight:700}
+/* celu: mesa, tus cartas y botones en la misma pantalla */
+@media (max-width:699px){
+  .tablebox{aspect-ratio:auto;max-height:none;margin-top:8px;height:clamp(330px,calc(100svh - 318px),calc((100vw - 16px)*1.3))}
+  #juego:has(#torneoBar:not([hidden])) .tablebox,#juego:has(#guardBar:not([hidden])) .tablebox{height:clamp(320px,calc(100svh - 392px),calc((100vw - 16px)*1.3))}
+  .center{width:72%}
+  .board{gap:4px;min-height:58px}.board .card,.board .slot,.board .oreja{width:40px;height:57px;border-radius:6px}
+  .board .card b{font-size:20px}.board .card span{font-size:16px}
+  .mine .card{width:56px;height:79px;border-radius:8px}.mine .card b{font-size:28px}.mine .card span{font-size:22px}
+  .you{margin-top:6px}
+  .potbox{top:61%}
+  .tBar{margin-bottom:4px;padding:8px 12px}
+}
+@media (max-width:699px) and (max-height:700px){.mtop .eqPill{display:none}}
+
+/* ---------- inicio: entrar o crear ---------- */
+.hubH{font-size:20px;margin-bottom:12px}
+.hubGrid{display:grid;gap:12px}
+@media (min-width:760px){.hubGrid{grid-template-columns:1fr 1fr}}
+.hubT{display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:var(--r3,18px);background:var(--s2);border:1px solid var(--line)}
+.hubHd{display:flex;align-items:center;gap:12px}
+.hubHd b{display:block;font:600 18px var(--head)}.hubHd small{display:block;font:400 14px/1.35 var(--font);color:var(--mut);margin-top:2px}
+.hubF{width:52px;height:44px;margin:0;transform:scale(.75);transform-origin:left center}
+.vivas{display:flex;flex-direction:column;gap:6px}
+.viva{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--s1);border:1px solid rgba(62,194,122,.35)}
+.viva .vivo{margin:0;width:9px;height:9px;border-radius:50%;background:var(--pos,#3ec27a);flex:none;box-shadow:0 0 0 4px rgba(62,194,122,.18)}
+.viva .small{margin:0}
+.hubChips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.hubChips button{margin:0;min-height:40px;padding:6px 14px;border-radius:999px;font-size:14px;background:var(--s1);border:1px solid var(--line2)}
+.hubChips button.on{border-color:var(--acc);color:var(--acc)}
+.hubOps{display:grid;gap:8px}
+.hubOp{display:block;width:100%;margin:0;text-align:left;padding:12px 14px;border-radius:14px;background:var(--s1);border:1px solid var(--line2);min-height:64px}
+.hubOp b{display:block;font:600 16px var(--head);color:var(--ink)}.hubOp small{display:block;font:400 13px/1.35 var(--font);color:var(--mut);margin-top:3px}
+.hubOp:active{transform:scale(.985)}
+@media (hover:hover) and (pointer:fine){.hubOp:hover{border-color:var(--acc)}}
