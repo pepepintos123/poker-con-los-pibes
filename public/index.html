@@ -383,7 +383,7 @@ function renderTorneo(){
       ${st('hastaNivel',c.maxRecompras||c.addon?'Recompras, add-on y entrada tardía hasta':'Se puede entrar tarde hasta','el nivel '+c.hastaNivel)}</section>
     <section class="box sec"><h2 style="font-size:16px">Premios</h2>
       <div class="presets tPrem">${PREMIOS.map((L,i)=>`<button type="button" data-prem="${i}" class="${prem===i?'on':''}"><b>${L.length===1?'Todo al 1°':L.length+' premios'}</b><span>${L.join(' / ')}</span></button>`).join('')}</div>
-      <label class="campo">Otro reparto, en % <span class="note">(por ejemplo 60/25/15)</span><input id="tPremIn" inputmode="decimal" value="${prem<0?esc(c.premios.join('/')):''}" placeholder="60/25/15"></label>
+      <label class="campo">Otro reparto, en % <span class="note">(por ejemplo 60/25/15)</span><input id="tPremIn" inputmode="text" autocomplete="off" value="${prem<0?esc(c.premios.join('/')):''}" placeholder="60/25/15"></label>
       <p class="note" style="margin:0">${esc(premiosTxt(c.premios))}. Si juegan menos que los premios, se reparte entre los que haya.</p></section>
     <section class="box sec"><h2 style="font-size:16px">Jugadores y tiempo</h2>${tg('entrada','El líder acepta a cada uno que entra',c.entrada==='aprobacion')}
       ${st('maxJug','Máximo en la mesa',c.maxJug)}
@@ -1063,6 +1063,18 @@ const anima={
     this._raf=requestAnimationFrame(paso);
     el.animate([{transform:'scale(1)'},{transform:'scale(1.06)'},{transform:'scale(1)'}],{duration:260,easing:this.EOUT})}
 };
+/* que la mesa, tus cartas y los botones entren juntos en la pantalla, en cualquier tamaño */
+function ajustarMesa(){
+  const tb=document.querySelector('.tablebox'),j=$('#juego');if(!tb||!j||j.hidden||!S||S.fase==='cerrada')return;
+  const dock=$('#dock'),you=$('#youSec');if(!subiendo)ajustarMesa.dock=Math.max(ajustarMesa.dock||0,dock.offsetHeight);
+  const r=tb.getBoundingClientRect(),top=r.top+scrollY,cel=innerWidth<700,unaCol=innerWidth<1100;
+  // lo que hay entre el borde de abajo de la mesa y el de arriba de los botones (tus cartas, márgenes), más los botones
+  const entre=Math.max(0,dock.getBoundingClientRect().top-r.bottom);
+  const resto=(unaCol?(you?you.offsetHeight+10:0):entre)+(ajustarMesa.dock||dock.offsetHeight)+8;
+  let h=Math.round(innerHeight-top-resto);h=Math.max(cel?300:300,Math.min(640,cel?Math.round((innerWidth-16)*1.3):640,h));
+  if(Math.abs((parseFloat(tb.style.height)||0)-h)>3){tb.style.height=h+'px';tb.style.aspectRatio='auto';tb.style.maxHeight='none'}
+  tb.style.maxWidth=cel?'':Math.round(h*2)+'px'; // que no quede una mesa chata y larga
+}
 const ultCls=t=>!t?'':t==='gana'?'u-gana':/^Paga/.test(t)?'u-paga':/^(Sube|Apuesta|All-in)/.test(t)?'u-sube':/^Pasa/.test(t)?'u-pasa':/mazo/.test(t)?'u-mazo':/^Ciega/.test(t)?'u-ciega':'';
 function render(){
   const s=S;
@@ -1072,7 +1084,7 @@ function render(){
   $('#tEq').hidden=false;$('#tEq').textContent=esTorneo()?(s.cfg.precio?`Entrada ${plataT(s.cfg.precio,s.cfg)}`:'Torneo sin plata'):abierta?'Fichas de juego · no valen nada':eqTxt(mesaEq());
   $('#bInvitar').hidden=abierta;
   $('#tSub').textContent=(s.mano?`Mano ${s.mano} · `:'')+`ciegas ${fmt(s.sb)}/${fmt(s.bb)}`+(s.prox?` → ${fmt(s.prox.sb)}/${fmt(s.prox.bb)}`:'');
-  renderTorneoBar();renderGuardada();
+  renderTorneoBar();renderGuardada();requestAnimationFrame(ajustarMesa);
   $('#bLider').hidden=!soyLider()||s.fase==='cerrada';
   const cerrada=s.fase==='cerrada';
   $('#cierreSec').hidden=!cerrada;$('#mesaSec').hidden=cerrada;$('#youSec').hidden=cerrada;$('#dock').hidden=cerrada;$('#seatPanel').hidden=cerrada;$('#cuentasPanel').hidden=cerrada||abierta;
@@ -1452,7 +1464,7 @@ function renderHost(){
   const hc=$('#hCerrar');if(hc)hc.onclick=()=>{if(!confirmCerrar){confirmCerrar=true;renderHost();setTimeout(()=>{confirmCerrar=false;renderHost()},5000);return}confirmCerrar=false;cmd('cerrar')};
   const hr=$('#hReset');if(hr)hr.onclick=()=>{if(!confirmReset){confirmReset=true;renderHost();setTimeout(()=>{confirmReset=false;renderHost()},5000);return}confirmReset=false;cmd('reset')};
 }
-addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(render,120)});
+addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(()=>{ajustarMesa.dock=0;render()},120)});
 render();
 }
 </script>
