@@ -694,3 +694,5 @@ tr.fuera td{color:var(--mut)}
 @media (hover:hover) and (pointer:fine){.delMod:hover{color:var(--neg,#ef6b6f);background:var(--s3)}}
 @media (max-width:420px){.presets{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 .badge.ofi{color:#1b1206;background:var(--acc);border-color:var(--acc)}
+.presetMio .delMod{height:28px;min-height:0!important;box-shadow:none!important;background:transparent!important;border:0!important;display:grid;place-items:center}
+@media (hover:hover) and (pointer:fine){.presetMio .delMod:hover{background:var(--s3)!important}}

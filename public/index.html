@@ -282,6 +282,8 @@ const subBase=r=>`${fmt(r.caja)} · ${fmt(r.sb)}/${fmt(r.bb)}${r.subida==='tiemp
 function misModelos(){try{return JSON.parse(localStorage.getItem('pokerModelos')||'[]').filter(m=>m&&m.nombre&&m.r)}catch(e){return[]}}
 function guardarModelos(L){try{localStorage.setItem('pokerModelos',JSON.stringify(L.slice(0,12)))}catch(e){}}
 let guardandoModelo=false;
+function ocultos(){try{return JSON.parse(localStorage.getItem('pokerModelosOcultos')||'[]')}catch(e){return[]}}
+function setOcultos(L){try{localStorage.setItem('pokerModelosOcultos',JSON.stringify(L))}catch(e){}}
 let cfgEdit=null,cfgBase='siempre',reglasAbiertas=false;
 function ultimas(){try{const r=JSON.parse(localStorage.getItem('pokerReglas')||'null');if(!r)return null;
   if(r.eqF===undefined&&r.valor!==undefined){r.eqF=r.caja||5000;r.eqV=r.valor;r.unidad='pesos'}return{...REGLAS_DEF,...r}}catch(e){return null}}
@@ -434,12 +436,12 @@ function renderReglas(){
   $('#cfgView').innerHTML=`<div class="hdr"><button class="back" id="bCfgVolver" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" stroke="#ededed" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h1 style="font-size:22px">Nueva mesa${c.grupoId?` · ${esc(c.grupoNombre||'')}`:''}</h1></div>
   <div class="stack">
     <div><div class="note" style="margin-bottom:8px">Elegí un modelo y después cambiás lo que quieras</div><div class="presets">
-      ${Object.entries(BASES).map(([k,b])=>{const r=k==='siempre'&&c.grupoReglas?{...REGLAS_DEF,...c.grupoReglas}:b.r;return`<button type="button" data-base="${k}" class="${cfgBase===k?'on':''}"><b>${b.nombre}</b><span>${k==='siempre'&&!c.grupoReglas?'la del grupo':esc(subBase(r))}</span></button>`}).join('')}
-      ${u?`<button type="button" data-base="ultima" class="${cfgBase==='ultima'?'on':''}"><b>La última</b><span>${esc(subBase(u))}</span></button>`:''}
+      ${Object.entries(BASES).filter(([k])=>!ocultos().includes(k)).map(([k,b])=>{const r=k==='siempre'&&c.grupoReglas?{...REGLAS_DEF,...c.grupoReglas}:b.r;return`<span class="presetMio"><button type="button" data-base="${k}" class="${cfgBase===k?'on':''}"><b>${b.nombre}</b><span>${k==='siempre'&&!c.grupoReglas?'la del grupo':esc(subBase(r))}</span></button><button type="button" class="delMod" data-ocultar="${k}" aria-label="Sacar el modelo ${b.nombre}">×</button></span>`}).join('')}
+      ${u&&!ocultos().includes('ultima')?`<span class="presetMio"><button type="button" data-base="ultima" class="${cfgBase==='ultima'?'on':''}"><b>La última</b><span>${esc(subBase(u))}</span></button><button type="button" class="delMod" data-ocultar="ultima" aria-label="Sacar el modelo La última">×</button></span>`:''}
       ${misModelos().map((m,i)=>`<span class="presetMio"><button type="button" data-mod="${i}" class="${cfgBase==='mod'+i?'on':''}"><b>${esc(m.nombre)}</b><span>${esc(subBase({...REGLAS_DEF,...m.r}))}</span></button><button type="button" class="delMod" data-delmod="${i}" aria-label="Borrar el modelo ${esc(m.nombre)}">×</button></span>`).join('')}
       </div>
       ${guardandoModelo?`<form id="fModelo" class="row" style="margin-top:10px;flex-wrap:nowrap"><input id="modNom" maxlength="24" placeholder="Nombre del modelo, ej: Los jueves" style="flex:1" autocomplete="off"><button class="small b-acc">Guardar</button><button type="button" class="small" id="bModNo">Cancelar</button></form>`
-        :`<button type="button" class="small b-ghost" id="bModelo" style="margin-top:8px">+ Guardar estas reglas como modelo</button>`}</div>
+        :`<div class="row" style="margin-top:8px"><button type="button" class="small b-ghost" id="bModelo">+ Guardar estas reglas como modelo</button>${ocultos().length?`<button type="button" class="small b-ghost" id="bRestaurar">Volver a mostrar los que saqué (${ocultos().length})</button>`:''}</div>`}</div>
     <section class="box sec" id="resumenR"><h2 style="font-size:16px">${c.grupoNombre?`Mesa de ${esc(c.grupoNombre)}`:'Tu mesa'}</h2>
       <ul class="resR"><li><span>Caja</span><b>${fmt(c.caja)} fichas</b></li><li><span>Cada ficha</span><b>${esc(eqTxt(eqDe(c)))}</b></li>
         <li><span>Ciegas</span><b>${fmt(c.sb)}/${fmt(c.bb)}, ${sub}</b></li><li><span>Tiempo por jugada</span><b>${c.tiempo?c.tiempo+' segundos':'Sin límite'}</b></li></ul></section>
@@ -486,6 +488,8 @@ function renderReglas(){
   v.querySelectorAll('[data-mod]').forEach(b=>b.onclick=()=>{const m=misModelos()[+b.dataset.mod];if(!m)return;cfgBase='mod'+b.dataset.mod;
     cfgEdit={...REGLAS_DEF,...m.r,grupoId:c.grupoId,grupoNombre:c.grupoNombre,eqF:c.eqF,eqV:c.eqV,unidad:c.unidad,grupoReglas:c.grupoReglas};renderReglas()});
   v.querySelectorAll('[data-delmod]').forEach(b=>b.onclick=()=>{const L=misModelos();L.splice(+b.dataset.delmod,1);guardarModelos(L);if(String(cfgBase).startsWith('mod'))cfgBase='';renderReglas()});
+  v.querySelectorAll('[data-ocultar]').forEach(b=>b.onclick=()=>{const k=b.dataset.ocultar;setOcultos([...new Set([...ocultos(),k])]);if(cfgBase===k)cfgBase='';renderReglas()});
+  const br=$('#bRestaurar');if(br)br.onclick=()=>{setOcultos([]);renderReglas()};
   const bm=$('#bModelo');if(bm)bm.onclick=()=>{guardandoModelo=true;renderReglas();const i=$('#modNom');if(i)i.focus()};
   const fm=$('#fModelo');if(fm){$('#bModNo').onclick=()=>{guardandoModelo=false;renderReglas()};
     fm.onsubmit=e=>{e.preventDefault();const n=$('#modNom').value.trim().slice(0,24);if(!n){$('#modNom').focus();return}
