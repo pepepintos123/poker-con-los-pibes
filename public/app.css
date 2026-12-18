@@ -676,3 +676,13 @@ tr.fuera td{color:var(--mut)}
 .hubOp b{display:block;font:600 16px var(--head);color:var(--ink)}.hubOp small{display:block;font:400 13px/1.35 var(--font);color:var(--mut);margin-top:3px}
 .hubOp:active{transform:scale(.985)}
 @media (hover:hover) and (pointer:fine){.hubOp:hover{border-color:var(--acc)}}
+
+/* portada: entrar y crear cuenta en la misma línea, primero entrar */
+.pTopBtns{display:flex;gap:8px}
+.pTopBtn{margin:0;background:transparent;border:1px solid var(--line2);color:var(--ink)}
+.pTopBtn.on{background:var(--acc);border-color:var(--acc);color:#1b1206}
+.pTopBtn{white-space:nowrap}
+@media (max-width:420px){.pTopBtn{padding:0 12px;font-size:14px}.pTop .marca{height:24px!important}}
+.pTabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:0 0 16px;border-radius:14px;background:var(--s1);border:1px solid var(--line)}
+.pTabs button{margin:0;min-height:44px;border-radius:10px;border:0;background:transparent;color:var(--mut);font:600 15px var(--font)}
+.pTabs button[aria-selected="true"]{background:var(--s3);color:var(--ink);box-shadow:0 1px 0 rgba(255,255,255,.06)}
