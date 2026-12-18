@@ -726,3 +726,9 @@ details.prefsM[open]>*:not(summary){margin-top:2px}
 .histSeg{grid-template-columns:1fr 1fr;min-width:170px}
 .histSeg button{min-height:36px;font-size:13px}
 .histSeg button[aria-selected="true"]{background:var(--paper);color:#15130f}
+@media (min-width:1100px){
+  /* el panel de la derecha es opaco y queda por encima: nada de la mesa se le mete por al lado al scrollear */
+  #juego .panels{z-index:6;background:var(--bg);padding-left:16px;margin-left:-16px;scrollbar-width:thin;scrollbar-color:rgba(237,237,237,.18) transparent;scrollbar-gutter:stable}
+  #mesaSec,#youSec,#dock{position:relative;z-index:1}
+  #juego{overflow-x:clip}
+}
