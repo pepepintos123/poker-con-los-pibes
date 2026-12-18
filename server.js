@@ -795,7 +795,7 @@ const nivelDe = id => NIVELES.find(n => n.id === id);
 const mesasDeGrupo = gid => Object.values(salas).filter(sa => sa.info.cfg.grupoId === gid && sa.info.fase !== 'cerrada').map(sa => ({ sala: sa.code, jugadores: sa.info.jugadores, torneo: sa.info.cfg.modo === 'torneo', guardada: sa.info.guardada || 0 }));
 async function datosGrupo(g, user) {
   const [ms, rk, ns] = await Promise.all([db.miembros(g.id), db.rankingGrupo(g.id, g.unidad), db.nochesGrupo(g.id, 15)]);
-  return { grupo: { id: g.id, nombre: g.nombre, codigo: g.codigo, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, reglas: g.reglas, publico: g.publico, descripcion: g.descripcion, color: g.color, foto: fotoG(g) },
+  return { grupo: { id: g.id, nombre: g.nombre, codigo: g.codigo, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, reglas: g.reglas, publico: g.publico, descripcion: g.descripcion, color: g.color, foto: fotoG(g), oficial: g.oficial },
     rol: ms.find(m => m.id === user.id)?.rol || null,
     miembros: ms.map(m => ({ id: m.id, usuario: m.usuario, nombre: m.nombre, rol: m.rol, titulo: m.titulo || null, foto: fotoUrl(m) })),
     ranking: rk.map(u => ({ usuario: u.usuario, nombre: u.nombre, noches: u.noches, total: u.total, ganadas: u.ganadas, foto: fotoUrl(u) })),
@@ -942,7 +942,7 @@ io.on('connection', so => {
       if (!g || !(await db.rolEn(g.id, user.id))) return cb({ error: 'No sos parte de ese grupo.' });
       reglas = { ...reglas, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad };
       extra = { grupoId: g.id, grupoNombre: g.nombre, grupoColor: g.color };
-      if (reglas.modo !== 'torneo') db.editarGrupo(g.id, { reglas: limpiarReglas(reglas) }).catch(() => {}); // "como siempre" del grupo
+      if (reglas.modo !== 'torneo' && !g.oficial) db.editarGrupo(g.id, { reglas: limpiarReglas(reglas) }).catch(() => {}); // "como siempre" del grupo
     }
     const c = codigoNuevo(); salas[c] = crearSala(c, null, reglas, extra); salas[c].setLider(tok); guardarSala(c); cb({ sala: c });
   });
@@ -983,7 +983,7 @@ io.on('connection', so => {
   /* grupos */
   so.on('grupos', async (d, cb) => { cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ grupos: [] });
     try { const pend = new Map((await db.pedidosPendientes(user.id)).map(x => [x.grupo_id, x.n]));
-      cb({ grupos: (await db.misGrupos(user.id)).map(g => ({ id: g.id, pedidos: pend.get(g.id) || 0, nombre: g.nombre, rol: g.rol, foto: fotoG(g), color: g.color, miembros: g.miembros, publico: g.publico, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, mesas: mesasDeGrupo(g.id).length, abiertas: mesasDeGrupo(g.id).map(m => m.sala), vivas: mesasDeGrupo(g.id) })) }); }
+      cb({ grupos: (await db.misGrupos(user.id)).map(g => ({ id: g.id, pedidos: pend.get(g.id) || 0, nombre: g.nombre, oficial: g.oficial, rol: g.rol, foto: fotoG(g), color: g.color, miembros: g.miembros, publico: g.publico, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, mesas: mesasDeGrupo(g.id).length, abiertas: mesasDeGrupo(g.id).map(m => m.sala), vivas: mesasDeGrupo(g.id) })) }); }
     catch (e) { cb({ error: 'No se pudieron cargar los grupos.' }); } });
   so.on('crearGrupo', async (d, cb) => {
     cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta para crear un grupo.' });
@@ -1006,7 +1006,7 @@ io.on('connection', so => {
     cb = ack(cb); try {
       const { user } = await ident(d), mios = user ? new Set((await db.misGrupos(user.id)).map(g => g.id)) : new Set();
       const pedidos = user ? new Set(await db.misSolicitudes(user.id)) : new Set();
-      cb({ grupos: (await db.buscarGrupos(limpio(d && d.q, 30))).map(g => ({ id: g.id, nombre: g.nombre, foto: fotoG(g), descripcion: g.publico ? g.descripcion : '', miembros: g.miembros, publico: !!g.publico, pedido: pedidos.has(g.id),
+      cb({ grupos: (await db.buscarGrupos(limpio(d && d.q, 30))).map(g => ({ id: g.id, nombre: g.nombre, oficial: g.oficial, foto: fotoG(g), descripcion: g.publico ? g.descripcion : '', miembros: g.miembros, publico: !!g.publico, pedido: pedidos.has(g.id),
         eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, soyMiembro: mios.has(g.id), mesas: g.publico ? mesasDeGrupo(g.id).length : 0 })) });
     } catch (e) { console.error('buscarGrupos', e.message); cb({ error: 'No se pudo buscar.' }); }
   });
@@ -1043,6 +1043,7 @@ io.on('connection', so => {
       if (!g || !rol) return cb({ error: 'No sos parte de ese grupo.' });
       if (d.cmd === 'salir') {
         const ms = await db.miembros(g.id);
+        if (g.oficial) { await db.salirGrupo(g.id, user.id); return cb({ ok: true }); } // los de la página no se borran ni tienen dueño
         if (ms.length === 1) { await db.borrarGrupo(g.id); return cb({ ok: true, borrado: true }); }
         if (rol === 'dueno') { // el grupo no se queda sin dueño: pasa al admin más antiguo, o al miembro más antiguo
           const sig = ms.find(m => m.id !== user.id && m.rol === 'admin') || ms.find(m => m.id !== user.id);

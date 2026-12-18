@@ -26,13 +26,11 @@
     <div class="box" id="invitBox" hidden></div>
     <div class="box" id="cuentaBox"><p class="note">Cargando tu cuenta…</p></div>
     <div class="box" id="misGruposBox"></div>
-    <form class="box" id="fEntrar"><label for="cod" style="display:flex;align-items:center;gap:10px;font:600 16px Figtree,sans-serif;margin-bottom:10px"><img class="ic3" src="/i/entrar.webp" width="40" height="40" alt="">¿Te pasaron un link o un código?</label>
+    <form class="box" id="fEntrar" hidden><label for="cod" style="display:flex;align-items:center;gap:10px;font:600 16px Figtree,sans-serif;margin-bottom:10px"><img class="ic3" src="/i/entrar.webp" width="40" height="40" alt="">¿Te pasaron un link o un código?</label>
       <div class="row" style="flex-wrap:nowrap"><input id="cod" class="codL" placeholder="Pegalo acá" autocomplete="off" autocapitalize="characters" enterkeyhint="go"><button class="b-main" style="height:52px;padding:0 20px;font:600 16px Figtree,sans-serif">Entrar</button></div>
       <p class="note" style="margin:8px 0 0">Sirve el link de WhatsApp de un grupo o de una mesa, o su código.</p>
       <div class="err" id="err"></div></form>
     <div class="box" id="buscarBox"></div>
-    <div class="box soloPc" id="jOnline"></div>
-    <div class="box soloPc" id="jRank"></div>
   </div>
   <div id="tabGrupos" class="stack" hidden></div>
   <div id="tabOnline" class="stack" hidden><div class="box" id="onlineBox"><p class="note">Cargando…</p></div><div class="box" id="lobbyBox"></div><div class="box" id="rankOnBox"></div></div>
@@ -761,11 +759,11 @@ function bindEq(root,o,pref,rerender){
   const f=root.querySelector('#'+pref+'F'),v=root.querySelector('#'+pref+'V'),u=root.querySelector('#'+pref+'U');
   if(f)f.oninput=()=>{o.eqF=Math.max(1,Math.round(n(f.value,1)))||1;upd()};if(v)v.oninput=()=>{o.eqV=Math.round(n(v.value,0)*100)/100;upd()};if(u)u.oninput=()=>{o.unidad=u.value.trim()||'pesos';upd()};
 }
-const gIc=(g,cls='gic')=>g.foto?`<span class="${cls} gfoto"><img src="${esc(g.foto)}" alt="" loading="lazy"></span>`:`<span class="${cls}">${esc(g.nombre.trim().charAt(0).toUpperCase())}</span>`;
+const gIc=(g,cls='gic')=>!g.foto&&g.oficial?`<span class="${cls} gfoto"><img src="/favicon.svg" alt=""></span>`:g.foto?`<span class="${cls} gfoto"><img src="${esc(g.foto)}" alt="" loading="lazy"></span>`:`<span class="${cls}">${esc(g.nombre.trim().charAt(0).toUpperCase())}</span>`;
 const RANGOS={dueno:'Dueño',admin:'Admin'};
 const esAdmG=r=>r==='admin'||r==='dueno';
 const COLORES_G=[['verde','Verde'],['azul','Azul'],['bordo','Bordó'],['negro','Negro']];
-const tarjetaG=g=>`<button class="gcard" data-g="${Number(g.id)}">${gIc(g)}<span style="flex:1"><b>${esc(g.nombre)}${g.mesas?'<span class="vivo">jugando</span>':''}${g.pedidos?`<span class="badge pide">${g.pedidos} ${g.pedidos===1?'pide':'piden'} entrar</span>`:''}</b><span class="note">${g.miembros} ${g.miembros===1?'miembro':'miembros'} · ${esc(eqTxt(eqDeG(g)))}</span></span></button>`;
+const tarjetaG=g=>`<button class="gcard" data-g="${Number(g.id)}">${gIc(g)}<span style="flex:1"><b>${esc(g.nombre)}${g.oficial?'<span class="badge ofi">De Pokerhood</span>':''}${g.mesas?'<span class="vivo">jugando</span>':''}${g.pedidos?`<span class="badge pide">${g.pedidos} ${g.pedidos===1?'pide':'piden'} entrar</span>`:''}</b><span class="note">${g.miembros} ${g.miembros===1?'miembro':'miembros'} · ${esc(eqTxt(eqDeG(g)))}</span></span></button>`;
 function alertaG(t){const e=$('#pedidosBox');if(e)e.insertAdjacentHTML('beforeend',`<p class="err">${esc(t)}</p>`)}
 function jugarGrupo(g,btn){if(!g)return;
   if((g.abiertas||[]).length)return irSala(g.abiertas[0]);
@@ -806,7 +804,7 @@ function renderGrupos(){
   const gs=grupos||[];
   b.innerHTML=`<div class="row" style="justify-content:space-between"><div class="ihd">${ic('grupos')}<h2 style="font-size:18px">Tus grupos</h2></div><button class="small b-main" id="bGNuevo">+ Crear grupo</button></div>
     ${grupos===null?'<p class="note">Cargando…</p>':gs.length?gs.map(g=>`<div class="gfila">${tarjetaG(g)}${(g.abiertas||[]).length?`<button class="bJugar ir" data-jg="${Number(g.id)}">Ir a la mesa</button>`:''}</div>`).join('')+`<p class="note" style="margin:10px 0 0">Las mesas y los torneos se arman adentro de cada grupo: tocá uno.</p>`
-      :`<div class="vacio3">${ic('sin-grupos',88)}<p class="note" style="margin:0"><b>Para jugar tenés que estar en un grupo.</b> Ahí se arman las mesas y queda la cuenta de cada noche. Creá el tuyo, buscá uno abajo o pegá el link que te pasaron.</p><button class="b-acc b-big" data-ir="crearG" style="width:100%">Armar mi grupo</button></div>`}
+      :`<div class="vacio3">${ic('sin-grupos',88)}<p class="note" style="margin:0"><b>Para jugar tenés que estar en un grupo.</b> Ahí se arman las mesas y queda la cuenta de cada noche. Creá el tuyo o buscá uno abajo. Si un amigo te pasó el link de su grupo, abrilo y te suma.</p><button class="b-acc b-big" data-ir="crearG" style="width:100%">Armar mi grupo</button></div>`}
     <div class="err" id="eG"></div>`;
   $('#bGNuevo').onclick=()=>{creandoGrupo=true;renderGrupos()};
   b.querySelectorAll('[data-ir="crearG"]').forEach(x=>x.onclick=()=>{creandoGrupo=true;renderGrupos();scrollTo(0,0)});
@@ -821,7 +819,7 @@ function renderBuscar(){
     $('#bQ').value=busq.q;$('#bQ').oninput=e=>{busq.q=e.target.value;busq.lim=8;clearTimeout(busq.t);busq.t=setTimeout(buscarGrupos,300)}}
   const r=busq.res;
   const lim=busq.lim||8;
-  $('#bRes').innerHTML=r===null?'<p class="note">Buscando…</p>':r.length?r.slice(0,lim).map(g=>`<div class="gres">${gIc(g)}<span style="flex:1;min-width:0"><b>${esc(g.nombre)}</b>${g.publico?'':'<span class="badge">Privado</span>'}${g.mesas?'<span class="vivo">jugando</span>':''}<span class="note" style="display:block">${g.miembros} ${g.miembros===1?'miembro':'miembros'}${g.publico?' · '+esc(eqTxt(eqDeG(g))):' · el creador acepta a los que piden entrar'}</span></span>
+  $('#bRes').innerHTML=r===null?'<p class="note">Buscando…</p>':r.length?r.slice(0,lim).map(g=>`<div class="gres">${gIc(g)}<span style="flex:1;min-width:0"><b>${esc(g.nombre)}</b>${g.oficial?'<span class="badge ofi">De Pokerhood</span>':g.publico?'':'<span class="badge">Privado</span>'}${g.mesas?'<span class="vivo">jugando</span>':''}<span class="note" style="display:block">${g.oficial&&g.descripcion?esc(g.descripcion)+' · ':''}${g.miembros} ${g.miembros===1?'miembro':'miembros'}${g.oficial?' · fichas de juego':g.publico?' · '+esc(eqTxt(eqDeG(g))):' · el creador acepta a los que piden entrar'}</span></span>
     ${g.soyMiembro?`<button class="small" data-g="${Number(g.id)}">Abrir</button>`:g.publico?`<button class="small b-main" data-unir="${Number(g.id)}">Unirme</button>`
       :g.pedido?`<button class="small" data-pedir="${Number(g.id)}" data-cancelar="1" title="Tocá para cancelar el pedido">Pedido enviado ✓</button>`:`<button class="small b-acc" data-pedir="${Number(g.id)}">Pedir entrar</button>`}</div>`).join('')+(r.length>lim?`<button class="small b-ghost" id="bMasG" style="margin-top:8px;width:100%">Ver más grupos (${r.length-lim})</button>`:''):`<p class="note">${busq.q?'No hay grupos con ese nombre.':'Todavía no hay grupos públicos.'}</p>`;
   const bm=$('#bMasG');if(bm)bm.onclick=()=>{busq.lim=lim+8;renderBuscar()};
@@ -866,7 +864,7 @@ function renderGrupo(){
   const puedo=m=>admin&&(dueno||m.rol==='miembro'),yoU=cuenta&&cuenta.usuario;
   v.innerHTML=`<div class="hdr gHead">${volver}
     ${admin?`<button class="gFotoBtn" id="bGFoto" aria-label="${g.foto?'Cambiar la foto del grupo':'Poner foto al grupo'}">${gIc(g,'gicXL')}<span class="camMini" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button><input type="file" id="gFotoIn" accept="image/*" hidden>`:gIc(g,'gicXL')}
-    <div style="flex:1;min-width:0"><h1>${esc(g.nombre)}<span class="badge${g.publico?' pub':''}">${g.publico?'Público':'Privado'}</span></h1>
+    <div style="flex:1;min-width:0"><h1>${esc(g.nombre)}${g.oficial?'<span class="badge ofi">De Pokerhood</span>':`<span class="badge${g.publico?' pub':''}">${g.publico?'Público':'Privado'}</span>`}</h1>
     ${g.descripcion?`<p class="gDesc">${esc(g.descripcion)}</p>`:''}<span class="eqPill">${esc(eqTxt(eq))}</span></div></div><div class="err" id="eGFoto"></div>
   <div class="gcols"><div>
     <button class="big-cta" id="bGMesa" data-color="${esc(g.color||'verde')}"><span><b>Crear mesa del grupo</b><small>Solo se sientan los del grupo</small></span><span class="fichas" aria-hidden="true"><i></i><i></i><i></i></span></button>
@@ -934,8 +932,6 @@ function renderGrupo(){
 
 /* ---------- online: mesas abiertas con fichas de juego (no valen nada) ---------- */
 function cargarOnline(){
-  if(cuenta&&grupos&&!grupos.length){$('#onlineBox').innerHTML=`<h2 style="font-size:18px">Online</h2><p class="note" style="margin:6px 0 12px">Para jugar, primero sumate a un grupo o armá el tuyo.</p><button class="b-acc" id="bOnG">Ir a mis grupos</button>`;
-    $('#lobbyBox').innerHTML='';$('#rankOnBox').innerHTML='';$('#bOnG').onclick=()=>{tab='jugar';vista();scrollTo(0,0)};return}
   if(cuenta)socket.emit('saldo',{sesion},r=>{if(!r.error)saldoInfo=r;renderOnline()});
   socket.emit('lobby',{},r=>{lobby=r.niveles||[];renderOnline()});
   socket.emit('rankingAbierto',{},r=>{rankOn=r.ranking||[];renderOnline()});

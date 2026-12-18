@@ -693,3 +693,4 @@ tr.fuera td{color:var(--mut)}
 .delMod{position:absolute;top:4px;right:4px;width:28px;height:28px;min-height:0;padding:0;margin:0;border-radius:50%;background:transparent;border:0;color:var(--mut);font:600 18px/1 var(--font)}
 @media (hover:hover) and (pointer:fine){.delMod:hover{color:var(--neg,#ef6b6f);background:var(--s3)}}
 @media (max-width:420px){.presets{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+.badge.ofi{color:#1b1206;background:var(--acc);border-color:var(--acc)}

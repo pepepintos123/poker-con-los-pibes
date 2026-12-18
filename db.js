@@ -9,6 +9,17 @@ let pool = null;
 
 /* ---------- archivo local (para probar o mientras no hay Neon) ---------- */
 const ARCHIVO = path.join(__dirname, 'datos.json');
+// grupos de la página: públicos, sin dueño, con fichas que no valen plata
+const OFICIALES = [
+  { codigo: 'PHINIC', nombre: 'Pokerhood · Principiantes', color: 'verde', descripcion: 'Para aprender jugando, sin apuro: ciegas bajas que no suben y un minuto por jugada.',
+    reglas: { caja: 5000, sb: 50, bb: 100, subida: 'manual', umbral: 1000, maxCajas: 0, tiempo: 60, maxJug: 9, entrada: 'libre' } },
+  { codigo: 'PHRAPI', nombre: 'Pokerhood · Mesas rápidas', color: 'azul', descripcion: 'Partidas cortas: las ciegas suben cada 10 minutos y hay 30 segundos por jugada.',
+    reglas: { caja: 3000, sb: 100, bb: 200, subida: 'tiempo', cadaMin: 10, umbral: 500, maxCajas: 0, tiempo: 30, maxJug: 9, entrada: 'libre' } },
+  { codigo: 'PHLARG', nombre: 'Pokerhood · Noche larga', color: 'bordo', descripcion: 'Para los que se quedan hasta tarde: caja grande, ciegas que suben cada 45 minutos.',
+    reglas: { caja: 10000, sb: 50, bb: 100, subida: 'tiempo', cadaMin: 45, umbral: 2000, maxCajas: 3, tiempo: 0, maxJug: 9, entrada: 'libre' } },
+  { codigo: 'PHTORN', nombre: 'Pokerhood · Torneos', color: 'negro', descripcion: 'Torneos con fichas de juego: el que quiere arma uno y los demás se anotan.',
+    reglas: { caja: 5000, sb: 100, bb: 200, subida: 'tiempo', cadaMin: 20, umbral: 1000, maxCajas: 0, tiempo: 30, maxJug: 9, entrada: 'libre' } },
+];
 let mem = { usuarios: [], sesiones: {}, mesas: {}, cierres: [], grupos: [], miembros: [], solicitudes: [], resets: [], sig: 1, sigG: 1 };
 let tArch = null;
 const persistir = () => { clearTimeout(tArch); tArch = setTimeout(() => fs.writeFile(ARCHIVO, JSON.stringify(mem), () => {}), 300); };
@@ -102,6 +113,7 @@ async function init() {
       alter table grupos add column if not exists descripcion text;
       alter table grupos add column if not exists color text;
       alter table grupos add column if not exists foto_v int not null default 0;
+      alter table grupos add column if not exists oficial boolean not null default false;
       alter table grupo_miembros add column if not exists titulo text;
       -- la foto del grupo va aparte: así las listas de grupos no la arrastran
       -- torneos programados: la gente se anota antes y el día que toca se arranca la mesa
@@ -127,9 +139,13 @@ async function init() {
       alter table usuarios alter column fichas set default 20000;
       update usuarios set fichas = 20000 where manos = 0 and fichas = 10000;`);
     try { await pool.query('create unique index if not exists usuarios_email on usuarios (lower(email)) where email is not null'); } catch (e) { console.error('índice de mails:', e.message); }
+    for (const o of OFICIALES) await pool.query(`insert into grupos (nombre, codigo, creador, eqf, eqv, unidad, publico, oficial, descripcion, color, reglas)
+      values ($1,$2,null,1,0,'fichas',true,true,$3,$4,$5) on conflict (codigo) do nothing`, [o.nombre, o.codigo, o.descripcion, o.color, o.reglas]);
     console.log('Base de datos: Postgres');
   } else {
     try { mem = { ...mem, ...JSON.parse(fs.readFileSync(ARCHIVO, 'utf8')) }; } catch (e) { /* vacío */ }
+    for (const o of OFICIALES) if (!mem.grupos.some(g => g.codigo === o.codigo))
+      mem.grupos.push({ id: mem.sigG++, nombre: o.nombre, codigo: o.codigo, creador: null, eqF: 1, eqV: 0, unidad: 'fichas', reglas: o.reglas, publico: true, oficial: true, descripcion: o.descripcion, color: o.color, creado: Date.now() });
     console.log('Base de datos: archivo local (configurá DATABASE_URL para que no se borre)');
   }
 }
@@ -304,7 +320,7 @@ async function ranking() {
 const LETRAS_G = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const codigoGrupo = () => { let c = ''; for (let i = 0; i < 6; i++) c += LETRAS_G[crypto.randomInt(LETRAS_G.length)]; return c; };
 const filaG = g => g && { id: g.id, nombre: g.nombre, codigo: g.codigo, creador: g.creador, eqF: Number(g.eqf ?? g.eqF), eqV: Number(g.eqv ?? g.eqV), unidad: g.unidad, reglas: g.reglas || null, publico: !!g.publico,
-  descripcion: g.descripcion || '', color: g.color || 'verde', fotoV: g.foto_v ?? g.fotoV ?? 0 };
+  descripcion: g.descripcion || '', color: g.color || 'verde', oficial: !!g.oficial, fotoV: g.foto_v ?? g.fotoV ?? 0 };
 async function crearGrupo(nombre, uid, eq, publico = false) {
   for (let i = 0; i < 5; i++) {
     const codigo = codigoGrupo();
@@ -441,9 +457,9 @@ async function editarGrupo(gid, c) { // c: {nombre?, eq?, reglas?, codigo?}
 async function buscarGrupos(q, n = 40) {
   const t = String(q || '').trim().toLowerCase().replace(/[%_\\]/g, '');
   if (pool) return (await pool.query(`select g.*, (select count(*)::int from grupo_miembros m where m.grupo_id=g.id) as miembros
-    from grupos g where (g.publico and $1 = '') or ($1 <> '' and lower(g.nombre) like '%' || $1 || '%') order by miembros desc, g.creado desc limit $2`, [t, n])).rows.map(g => ({ ...filaG(g), miembros: g.miembros }));
+    from grupos g where (g.publico and $1 = '') or ($1 <> '' and lower(g.nombre) like '%' || $1 || '%') order by g.oficial desc, case when g.oficial then g.id end, miembros desc, g.creado desc limit $2`, [t, n])).rows.map(g => ({ ...filaG(g), miembros: g.miembros }));
   return mem.grupos.filter(g => t ? g.nombre.toLowerCase().includes(t) : g.publico)
-    .map(g => ({ ...filaG(g), miembros: mem.miembros.filter(m => m.grupo_id === g.id).length })).sort((a, b) => b.miembros - a.miembros).slice(0, n);
+    .map(g => ({ ...filaG(g), miembros: mem.miembros.filter(m => m.grupo_id === g.id).length })).sort((a, b) => (b.oficial - a.oficial) || (a.oficial ? a.id - b.id : b.miembros - a.miembros)).slice(0, n);
 }
 async function borrarGrupo(gid) {
   if (pool) { await pool.query('delete from grupos where id=$1', [gid]); return; }
