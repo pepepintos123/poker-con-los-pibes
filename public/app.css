@@ -582,3 +582,19 @@ ul.premios li{display:flex;gap:6px;align-items:baseline;padding:6px 10px;border-
 tr.fuera td{color:var(--mut)}
 .puesto{width:30px;flex:none;font:700 15px var(--head);color:var(--mut);text-align:center}
 .puesto.p1{color:var(--acc)}.puesto.p2{color:#d7d7dc}.puesto.p3{color:#c98a55}
+
+/* ---------- torneos programados, mesa guardada, mensaje ---------- */
+.tProx{padding:12px 0;border-bottom:1px solid var(--line)}.tProx:last-child{border-bottom:0;padding-bottom:2px}
+.tFecha{font:600 17px var(--head);color:var(--acc)}
+.tProx .note{line-height:1.45}
+.anot{margin-top:10px}
+.anotL{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.anotP{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 3px;border-radius:999px;background:var(--s2);font-size:13px;max-width:100%}
+.anotP span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tProx .row .small{margin:0}
+.tMsg{margin:0;padding:12px 14px;border-radius:var(--r2,14px);background:#0e1f16;border:1px solid var(--line);
+  font:400 14px/1.5 var(--font);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
+.guardBar{display:flex;align-items:center;gap:12px;margin:0 16px 8px;padding:12px 14px;border-radius:var(--r2,14px);
+  background:rgba(239,168,62,.1);border:1px solid rgba(239,168,62,.45)}
+.guardBar b{font:600 15px var(--head)}.guardBar .note{font-size:13px;line-height:1.4;margin-top:2px}
+.guardBar button{flex:none;margin:0}

@@ -104,6 +104,18 @@ async function init() {
       alter table grupos add column if not exists foto_v int not null default 0;
       alter table grupo_miembros add column if not exists titulo text;
       -- la foto del grupo va aparte: así las listas de grupos no la arrastran
+      -- torneos programados: la gente se anota antes y el día que toca se arranca la mesa
+      create table if not exists torneos_prog (
+        id serial primary key,
+        grupo_id int not null references grupos(id) on delete cascade,
+        creador int,
+        cuando bigint not null,
+        reglas jsonb not null,
+        anotados jsonb not null default '[]',
+        sala text,
+        estado text not null default 'abierto',
+        creado bigint
+      );
       create table if not exists grupo_fotos (
         grupo_id int primary key references grupos(id) on delete cascade,
         data text not null
@@ -232,7 +244,9 @@ async function borrarMesa(c) {
 }
 async function cargarMesas(horas) {
   if (pool) {
-    const r = await pool.query(`select codigo, datos from mesas where actualizado > now() - ($1 || ' hours')::interval`, [String(horas)]);
+    // las que se guardaron para otro día aguantan 30 días
+    const r = await pool.query(`select codigo, datos from mesas where actualizado > now() - ($1 || ' hours')::interval
+      or (coalesce((datos->'s'->>'guardada')::bigint, 0) > 0 and actualizado > now() - interval '30 days')`, [String(horas)]);
     return Object.fromEntries(r.rows.map(x => [x.codigo, x.datos]));
   }
   return { ...mem.mesas };
@@ -379,6 +393,35 @@ async function setTitulo(gid, uid, titulo) {
   if (pool) { await pool.query('update grupo_miembros set titulo=$3 where grupo_id=$1 and usuario_id=$2', [gid, uid, titulo || null]); return; }
   const m = mem.miembros.find(x => x.grupo_id === gid && x.usuario_id === uid); if (m) { m.titulo = titulo || null; persistir(); }
 }
+/* ---------- torneos programados ---------- */
+const filaT = t => t && { id: t.id, grupoId: t.grupo_id, creador: t.creador, cuando: Number(t.cuando), reglas: t.reglas, anotados: t.anotados || [], sala: t.sala || null, estado: t.estado };
+async function crearTorneoProg(gid, uid, cuando, reglas) {
+  if (pool) return filaT((await pool.query('insert into torneos_prog (grupo_id, creador, cuando, reglas, anotados, creado) values ($1,$2,$3,$4,$5,$6) returning *', [gid, uid, cuando, reglas, JSON.stringify([uid]), Date.now()])).rows[0]);
+  mem.torneos = mem.torneos || []; mem.sigT = (mem.sigT || 0) + 1;
+  const t = { id: mem.sigT, grupo_id: gid, creador: uid, cuando, reglas, anotados: [uid], sala: null, estado: 'abierto', creado: Date.now() };
+  mem.torneos.push(t); persistir(); return filaT(t);
+}
+async function torneosGrupo(gid) {
+  if (pool) return (await pool.query("select * from torneos_prog where grupo_id=$1 and estado in ('abierto','jugando') order by cuando", [gid])).rows.map(filaT);
+  return (mem.torneos || []).filter(t => t.grupo_id === gid && ['abierto', 'jugando'].includes(t.estado)).sort((a, b) => a.cuando - b.cuando).map(filaT);
+}
+async function torneoProg(id) {
+  if (pool) return filaT((await pool.query('select * from torneos_prog where id=$1', [id])).rows[0]);
+  return filaT((mem.torneos || []).find(t => t.id === id));
+}
+async function anotarTorneo(id, uid, si) { // devuelve la lista nueva
+  if (pool) {
+    const q = si ? "update torneos_prog set anotados = case when anotados @> $2::jsonb then anotados else anotados || $2::jsonb end where id=$1 returning anotados"
+                 : "update torneos_prog set anotados = coalesce((select jsonb_agg(x) from jsonb_array_elements(anotados) x where x <> $2::jsonb->0), '[]'::jsonb) where id=$1 returning anotados";
+    return ((await pool.query(q, [id, JSON.stringify([uid])])).rows[0] || {}).anotados || [];
+  }
+  const t = (mem.torneos || []).find(x => x.id === id); if (!t) return [];
+  t.anotados = si ? [...new Set([...t.anotados, uid])] : t.anotados.filter(x => x !== uid); persistir(); return t.anotados;
+}
+async function setTorneoProg(id, c) { // c: {estado?, sala?}
+  if (pool) { await pool.query('update torneos_prog set estado=coalesce($2,estado), sala=coalesce($3,sala) where id=$1', [id, c.estado || null, c.sala || null]); return; }
+  const t = (mem.torneos || []).find(x => x.id === id); if (t) { if (c.estado) t.estado = c.estado; if (c.sala) t.sala = c.sala; persistir(); }
+}
 async function editarGrupo(gid, c) { // c: {nombre?, eq?, reglas?, codigo?}
   if (pool) {
     if (c.nombre) await pool.query('update grupos set nombre=$2 where id=$1', [gid, c.nombre]);
@@ -499,4 +542,4 @@ async function actualizarCierre(id, datos) {
   const c = mem.cierres.find(x => x.id === id); if (c) { c.datos = datos; persistir(); }
 }
 
-module.exports = { setFotoGrupo, fotoGrupo, setTitulo, usuarioPorEmail, setEmail, crearReset, usarReset, esPesos, crearGrupo, buscarGrupos, pedirGrupo, borrarSolicitud, solicitudesDe, misSolicitudes, pedidosPendientes, grupoPor, misGrupos, miembros, rolEn, unirseGrupo, salirGrupo, setRol, editarGrupo, borrarGrupo, rankingGrupo, nochesGrupo, moverFichas, recargar, saldo, RECARGA, sumarRating, rankingAbierto, usuarioGoogle, existeGoogle, setNombre, setEmail, setFoto, fotoDe, actualizarCierre, historial, ranking, guardarCierre, init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };
+module.exports = { crearTorneoProg, torneosGrupo, torneoProg, anotarTorneo, setTorneoProg, setFotoGrupo, fotoGrupo, setTitulo, usuarioPorEmail, setEmail, crearReset, usarReset, esPesos, crearGrupo, buscarGrupos, pedirGrupo, borrarSolicitud, solicitudesDe, misSolicitudes, pedidosPendientes, grupoPor, misGrupos, miembros, rolEn, unirseGrupo, salirGrupo, setRol, editarGrupo, borrarGrupo, rankingGrupo, nochesGrupo, moverFichas, recargar, saldo, RECARGA, sumarRating, rankingAbierto, usuarioGoogle, existeGoogle, setNombre, setEmail, setFoto, fotoDe, actualizarCierre, historial, ranking, guardarCierre, init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };
