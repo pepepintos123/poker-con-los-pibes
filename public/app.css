@@ -697,3 +697,31 @@ tr.fuera td{color:var(--mut)}
 .presetMio .delMod{height:28px;min-height:0!important;box-shadow:none!important;background:transparent!important;border:0!important;display:grid;place-items:center}
 @media (hover:hover) and (pointer:fine){.presetMio .delMod:hover{background:var(--s3)!important}}
 .presetMio .delMod.si{width:auto;padding:0 10px;border-radius:999px;font:600 12px var(--font);color:#fff;background:#b3302a!important}
+
+/* ---------- panel de la mesa: más limpio ---------- */
+#hostBody{display:flex;flex-direction:column;gap:8px}
+.hFila{display:flex;align-items:center;gap:10px;min-height:44px}
+.hFila .small{margin:0;flex:none}
+.hNom{flex:1;min-width:0;font-size:15px;overflow:hidden;text-overflow:ellipsis}
+.hNom .note{font-size:13px}
+.hPed{display:flex;flex-direction:column;gap:4px;padding:6px 12px;border-radius:14px;background:rgba(239,168,62,.1);border:1px solid rgba(239,168,62,.4)}
+.hColg{padding:4px 12px;border-radius:14px;background:var(--s2)}
+.hStep{display:flex;gap:6px}.hStep .small{width:44px;padding:0;font-size:20px}
+.hBtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hBtns .small{margin:0;width:100%}
+.hSec{margin-top:8px;font-size:13px;color:var(--mut)}
+.hJug{border-bottom:1px solid var(--line)}.hJug:last-of-type{border-bottom:0}
+.hMas{min-width:56px}.hMas[aria-expanded="false"]{letter-spacing:.08em}
+.hOps{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 10px 38px}.hOps .small{margin:0}
+.hMasOps{margin-top:4px}
+.hMasOps summary,.prefsM summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:14px;color:var(--mut);list-style:none}
+.hMasOps summary::-webkit-details-marker,.prefsM summary::-webkit-details-marker{display:none}
+.hMasOps summary::after,.prefsM summary::after{content:'';width:8px;height:8px;margin-left:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .2s var(--ease)}
+.hMasOps[open] summary::after,.prefsM[open] summary::after{transform:rotate(-135deg) translateY(-2px)}
+details.prefsM{display:block;margin-top:12px;padding-top:4px}
+details.prefsM[open]{display:flex}
+details.prefsM[open]>*:not(summary){margin-top:2px}
+.histHd{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.histHd h2{margin:0}
+.histSeg{grid-template-columns:1fr 1fr;min-width:170px}
+.histSeg button{min-height:36px;font-size:13px}
+.histSeg button[aria-selected="true"]{background:var(--paper);color:#15130f}

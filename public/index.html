@@ -82,8 +82,8 @@
     <div class="box" id="cuentasPanel"><h2>Cuentas</h2>
       <table><thead><tr><th>Jugador</th><th class="r">Cajas</th><th class="r">Fichas</th><th class="r">Neto</th></tr></thead><tbody id="cuentas"></tbody></table>
       <div id="prevPagos"></div></div>
-    <div class="box"><h2>Últimas manos</h2><ul class="manos" id="manos"></ul></div>
-    <div class="box"><h2>Lo que pasó</h2><ul class="log" id="log"></ul></div>
+    <div class="box histBox"><div class="histHd"><h2>Historial</h2><div class="seg histSeg" role="tablist"><button type="button" role="tab" data-hist="manos" aria-selected="true">Manos</button><button type="button" role="tab" data-hist="log" aria-selected="false">Jugadas</button></div></div>
+      <ul class="manos" id="manos"></ul><ul class="log" id="log" hidden></ul></div>
   </div>
   <div class="dock" id="dock"><div id="acts"><p class="status">Conectando…</p></div></div>
 </div>
@@ -962,7 +962,7 @@ function renderOnline(){
 
 /* ---------- últimas manos de la mesa ---------- */
 function renderManos(){
-  const ul=$('#manos');if(!ul||!S)return;const ms=(S.manos||[]).slice().reverse();
+  const ul=$('#manos');if(!ul||!S)return;const ms=(S.manos||[]).slice(-5).reverse();
   const mini=cs=>`<span class="mini">${cs.map(c=>card(c)).join('')}</span>`;
   ul.innerHTML=ms.length?ms.map(m=>`<li><div class="row" style="justify-content:space-between"><b>Mano #${m.mano}</b><span class="note num">ciegas ${fmt(m.sb)}/${fmt(m.bb)}</span></div>
     ${m.board.length?`<div style="margin:6px 0">${mini(m.board)}</div>`:'<div class="note" style="margin:4px 0">Terminó antes del flop</div>'}
@@ -1250,9 +1250,10 @@ function buyBlock(a){
 }
 function bindBuy(root){root.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{const v=b.dataset.buy;
   if(v==='pedir')confirmBuy=true;else if(v==='no')confirmBuy=false;else{confirmBuy=false;buyV=S.v;socket.emit('recompra')}render()})}
-function prefsMesaHtml(){return`<div class="prefsM"><span class="note">Cartas</span><div class="seg" role="group" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['clasicas','Clásicas'],['4colores','4 colores'],['grandes','Grandes']].map(([k,l])=>`<button type="button" data-cartas="${k}" class="${estiloCartas===k?'on':''}"><i class="mini4" aria-hidden="true">${k==='4colores'?'<b style="color:#141414">♠</b><b style="color:#d4252f">♥</b><b style="color:#1f6fd8">♦</b><b style="color:#16904a">♣</b>':k==='grandes'?'<b style="font-size:17px">A♠</b>':'<b>♠</b><b style="color:#c8102e">♥</b>'}</i>${l}</button>`).join('')}</div>
-  <button type="button" class="tg" role="switch" aria-checked="${sonido}" id="tgSonido"><span>Sonido de fichas y cartas</span><i></i></button></div>`}
-function bindPrefsMesa(root){root.querySelectorAll('[data-cartas]').forEach(b=>b.onclick=()=>{estiloCartas=b.dataset.cartas;try{localStorage.setItem('pokerCartas',estiloCartas)}catch(e){}
+function prefsMesaHtml(){return`<details class="prefsM"${prefsAbiertas?' open':''}><summary>Cartas y sonido</summary><span class="note">Cartas</span><div class="seg" role="group" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['clasicas','Clásicas'],['4colores','4 colores'],['grandes','Grandes']].map(([k,l])=>`<button type="button" data-cartas="${k}" class="${estiloCartas===k?'on':''}"><i class="mini4" aria-hidden="true">${k==='4colores'?'<b style="color:#141414">♠</b><b style="color:#d4252f">♥</b><b style="color:#1f6fd8">♦</b><b style="color:#16904a">♣</b>':k==='grandes'?'<b style="font-size:17px">A♠</b>':'<b>♠</b><b style="color:#c8102e">♥</b>'}</i>${l}</button>`).join('')}</div>
+  <button type="button" class="tg" role="switch" aria-checked="${sonido}" id="tgSonido"><span>Sonido de fichas y cartas</span><i></i></button></details>`}
+let prefsAbiertas=false;
+function bindPrefsMesa(root){const d=root.querySelector('.prefsM');if(d)d.ontoggle=()=>{prefsAbiertas=d.open};root.querySelectorAll('[data-cartas]').forEach(b=>b.onclick=()=>{estiloCartas=b.dataset.cartas;try{localStorage.setItem('pokerCartas',estiloCartas)}catch(e){}
     document.documentElement.dataset.cartas=estiloCartas;renderSeatPanel()});
   const t=root.querySelector('#tgSonido');if(t)t.onclick=()=>{sonido=!sonido;try{localStorage.setItem('pokerSonido',sonido?'1':'0')}catch(e){}if(sonido)sfx.ficha(2);renderSeatPanel()}}
 function renderSeatPanel(){renderSeatPanel0();const p=$('#seatPanel');if(p&&!p.querySelector('.prefsM')&&S&&S.fase!=='cerrada'){p.insertAdjacentHTML('beforeend',prefsMesaHtml());bindPrefsMesa(p)}}
@@ -1288,10 +1289,9 @@ function renderSeatPanel0(){
   if(!a){p.innerHTML=`<h2>Tu lugar</h2><p>Listo, <b>${esc(nom(me.pid))}</b>. Entrás cuando termine la mano que se está jugando.</p><div class="row"><button id="bUp">Mejor no</button></div>`;$('#bUp').onclick=()=>socket.emit('levantarse');return}
   if(esTorneo())return renderSeatTorneo(p,a,j);
   const c=(S.cuentas||{})[me.pid]||{},pend=c.pend||0,bb=buyBlock(a);
-  p.innerHTML=`<h2>Tu lugar</h2><p style="margin:0 0 10px">Tenés <b class="num">${fmt(a.fichas)}</b> fichas · ${c.cajas===1?'compraste 1 caja':`compraste ${c.cajas||0} cajas`}${pend?' (+1 que entra en la próxima mano)':''}.</p>
+  p.innerHTML=`<h2>Tu lugar</h2><p style="margin:0 0 10px">Tenés <b class="num">${fmt(a.fichas)}</b> fichas <span class="note">· ${c.cajas===1?'1 caja':`${c.cajas||0} cajas`}${pend?' (+1 en la próxima mano)':''}</span></p>
   ${bb||''}
-  <div class="row" style="margin-top:10px"><button id="bUp" class="small">${j.sentado===false?'Volver a sentarme':'Levantarme'}</button></div>
-  <p class="note" style="margin:8px 0 0">${j.sentado===false?'Te levantás al terminar la mano; tus fichas quedan guardadas.':'Si se te corta, volvé a abrir el mismo link desde el mismo teléfono y seguís en tu lugar.'}</p>`;
+  <div class="row" style="margin-top:10px;align-items:center"><button id="bUp" class="small">${j.sentado===false?'Volver a sentarme':'Levantarme'}</button>${j.sentado===false?'<span class="note">Tus fichas quedan guardadas.</span>':''}</div>`;
   bindBuy(p);
   $('#bUp').onclick=()=>j.sentado===false?socket.emit('sentarse',{apodo:nom(me.pid)}):socket.emit('levantarse');
 }
@@ -1402,11 +1402,14 @@ function renderCuentas(){
   if(!ids.length){$('#cuentas').innerHTML='<tr><td colspan="4" class="note">Todavía no se sentó nadie.</td></tr>';$('#prevPagos').innerHTML='';return}
   let tot=0;const eq=mesaEq();
   const rows=ids.map(id=>{const a=s.asientos[sIdx(id)],x=c[id];const f=(a?a.fichas+(s.fase==='apuestas'?a.total:0):0)+(x.guard||0)+(x.pend||0)*s.caja;const caj=(x.cajas||0)+(x.pend||0);const nf=f-caj*s.caja,net=Math.round(nf*eq.v/eq.f*100)/100;tot+=net;return{id,f,caj,net,nf}}).sort((a,b)=>b.nf-a.nf);
-  $('#cuentas').innerHTML=rows.map(r=>`<tr><td>${esc(nom(r.id))}${(S.jugadores||{})[r.id]?.invitado?' <span class="note">(invitado)</span>':''}</td><td class="r num">${r.caj}</td><td class="r num">${fmt(r.f)}</td><td class="r num ${clase(r.nf)}">${eq.v?signoU(r.net,eq):(r.nf>0?'+':'')+fmt(r.nf)}</td></tr>`).join('')+`<tr><td class="note">Control (tiene que dar 0)</td><td></td><td></td><td class="r num note">${eq.v?enU(Math.round(tot*100)/100,eq):0}</td></tr>`;
+  $('#cuentas').innerHTML=rows.map(r=>`<tr><td>${esc(nom(r.id))}${(S.jugadores||{})[r.id]?.invitado?' <span class="note">(invitado)</span>':''}</td><td class="r num">${r.caj}</td><td class="r num">${fmt(r.f)}</td><td class="r num ${clase(r.nf)}">${eq.v?signoU(r.net,eq):(r.nf>0?'+':'')+fmt(r.nf)}</td></tr>`).join('');
   $('#prevPagos').innerHTML=`<p class="note" style="margin:12px 0 0">${esc(eqTxt(eq))}.${eq.v?' Si cerraran ahora:':''}</p>${eq.v?pagosHtml(pagosMinimos(rows.map(r=>({nombre:nom(r.id),neto:r.net}))),eq):''}`;
 }
-function renderLog(){const l=(S.log||[]).slice().reverse();$('#log').innerHTML=l.length?l.map(t=>`<li>${esc(t)}</li>`).join(''):'<li>Sin jugadas todavía.</li>'}
+document.querySelectorAll('[data-hist]').forEach(b=>b.onclick=()=>{histTab=b.dataset.hist;document.querySelectorAll('[data-hist]').forEach(x=>x.setAttribute('aria-selected',String(x.dataset.hist===histTab)));
+  document.getElementById('manos').hidden=histTab!=='manos';document.getElementById('log').hidden=histTab!=='log'});
+function renderLog(){const l=(S.log||[]).slice(-25).reverse();$('#log').innerHTML=l.length?l.map(t=>`<li>${esc(t)}</li>`).join(''):'<li>Sin jugadas todavía.</li>'}
 let confirmGuardar=false;
+let hostMenu=null,hostMasAbierto=false,histTab='manos';
 function renderHost(){
   const p=$('#hostPanel'),soy=soyLider();p.hidden=!soy;if(!soy)return;
   const s=S,c=cfgDe(),jefe=s.lider===me.pid,lvl=n=>({sb:c.sb*2**n,bb:c.bb*2**n});
@@ -1414,38 +1417,38 @@ function renderHost(){
   const sol=s.solic||{compras:{},entradas:{}},ent=Object.keys(sol.entradas||{}),com=Object.keys(sol.compras||{});
   const otros=Object.keys(s.jugadores||{}).filter(id=>id!==me.pid&&(sIdx(id)>=0||(s.jugadores[id]||{}).sentado));
   const t=s.fase==='apuestas'&&s.turno&&s.turno!==me.pid?s.asientos[sIdx(s.turno)]:null,puedePasar=t&&t.apuesta>=s.max;
-  const base=s.prox?s.nivelProx:s.nivel,sube=lvl(base+1),baja=base>0?lvl(base-1):null;
-  const auto=c.subida==='tiempo'?`Suben solas cada ${c.cadaMin} minutos.`:c.subida==='cajas'?`Suben solas cada ${c.cadaCajas} cajas compradas (van ${s.recompras||0}).`:'';
+  const base=s.prox?s.nivelProx:s.nivel,sube=lvl(base+1),baja=base>0?lvl(base-1):null,cc=s.cuentas||{};
+  const pausaTxt=s.guardada?'Retomar':esTorneo()?(s.pausa?'Seguir el reloj':'Parar el reloj'):s.pausa?'Reanudar':'Pausar';
+  const ciegasAhora=s.prox?`${fmt(s.prox.sb)}/${fmt(s.prox.bb)} <span class="note">desde la próxima</span>`:`${fmt(s.sb)}/${fmt(s.bb)}`;
   $('#hostBody').innerHTML=`
-  ${ent.length||com.length?`<div class="aviso" style="margin-bottom:12px"><b>Pedidos</b>
-    ${ent.map(id=>`<div class="row" style="margin-top:8px;flex-wrap:nowrap">${av(fotoDe(id),nom(id),30)}<span style="flex:1">${esc(nom(id))} se quiere sentar</span><button class="small b-main" data-ap="aprobarEntrada" data-id="${esc(id)}">Aceptar</button><button class="small" data-ap="rechazarEntrada" data-id="${esc(id)}">No</button></div>`).join('')}
-    ${com.map(id=>`<div class="row" style="margin-top:8px;flex-wrap:nowrap">${av(fotoDe(id),nom(id),30)}<span style="flex:1">${esc(nom(id))} pide otra caja</span><button class="small b-main" data-ap="aprobarCompra" data-id="${esc(id)}">Aprobar</button><button class="small" data-ap="rechazarCompra" data-id="${esc(id)}">No</button></div>`).join('')}
-  </div>`:''}
-  ${t?`<p style="margin:0 0 8px">Le toca a <b>${esc(nom(t.id))}</b>. Si se colgó, tocá por él:</p>
-  <div class="row"><button class="b-main" id="fPasar">${puedePasar?'Pasar por '+esc(nom(t.id)):'Mandar al mazo a '+esc(nom(t.id))}</button>${puedePasar?`<button class="b-fold" id="fMazo">Al mazo</button>`:''}</div>`:''}
-  ${esTorneo()?`<p class="note" style="margin:14px 0 6px">Las ciegas suben solas cada ${c.cadaMin} minutos. Para hacer un descanso, pará el reloj.</p>`:`<p class="note" style="margin:14px 0 6px">Ciegas: ${fmt(s.sb)}/${fmt(s.bb)}${s.prox?` · desde la próxima mano ${fmt(s.prox.sb)}/${fmt(s.prox.bb)}`:''}. ${auto}</p>
-  <div class="row"><button id="hUp">Subir a ${fmt(sube.sb)}/${fmt(sube.bb)}</button>${baja?`<button id="hDown">Bajar a ${fmt(baja.sb)}/${fmt(baja.bb)}</button>`:''}</div>`}
-  <div class="row" style="margin-top:8px"><button id="hDeal" ${s.fase==='apuestas'||s.asientos.length<2?'disabled':''}>Repartir ya</button><button id="hPause">${s.guardada?'Retomar':esTorneo()?(s.pausa?'Seguir el reloj':'Parar el reloj'):s.pausa?'Reanudar':'Pausar al terminar la mano'}</button></div>
-  ${s.guardada?'':`<button class="b-ghost" id="hGuardar" style="margin-top:8px;width:100%">${confirmGuardar?'Tocá de nuevo para guardar':'Dejar para otro día'}</button>
-  <p class="note" style="margin:6px 0 0">Se frena ${esTorneo()?'el torneo y el reloj':'la mesa'} y las fichas quedan como están, aunque sea en medio de una mano. Aguanta 30 días; para seguir, tocás Retomar.</p>`}
-  ${otros.length?`<p class="note" style="margin:14px 0 4px">Jugadores</p>${otros.map(id=>`<div class="row" style="padding:8px 0;border-bottom:1px solid rgba(237,237,237,.08)">${av(fotoDe(id),nom(id),30)}<span style="flex:1 1 120px;font-weight:600">${esc(nom(id))}${(s.colideres||[]).includes(id)?' <span class="lid">Co-líder</span>':''}${id===s.lider?' <span class="lid">Líder</span>':''}</span>
-    ${id!==s.lider?`<button class="small" data-kick="${esc(id)}">Sacar</button>`:''}
-    ${jefe?`<button class="small" data-co="${esc(id)}">${(s.colideres||[]).includes(id)?'Sacar co-líder':'Co-líder'}</button><button class="small" data-boss="${esc(id)}">Darle el mando</button>`:''}</div>`).join('')}`:''}
-  ${esTorneo()?'':(()=>{const cc=s.cuentas||{},con=Object.keys(cc).filter(id=>(cc[id].cajas||0)+(cc[id].pend||0)>1);return con.length?`<p class="note" style="margin:14px 0 6px">¿Alguien compró cajas de más sin querer? Sacale de a una (tiene que tener las fichas sin usar).</p><div class="row">${con.map(id=>`<button class="small" data-quitar="${esc(id)}">Quitar caja a ${esc(nom(id))} (tiene ${(cc[id].cajas||0)+(cc[id].pend||0)})</button>`).join('')}</div>`:''})()}
-  ${jefe?`<button class="b-acc b-big" style="margin-top:16px" id="hCerrar" ${s.fase==='apuestas'?'disabled':''}>${confirmCerrar?'Tocá de nuevo para terminar':esTorneo()?'Terminar el torneo ahora':'Cerrar mesa y hacer las cuentas'}</button>
-  <p class="note" style="margin:6px 0 0">${s.fase==='apuestas'?'Se puede cerrar cuando termine la mano. Si querés, pausá primero.':esTorneo()?'El torneo termina solo cuando queda uno. Si lo terminás antes, los que siguen se ordenan por fichas y se reparten los premios.':'Al cerrar se calcula quién le paga a quién y se guarda en el balance de cada uno.'}</p>
-  <button class="b-fold small" style="margin-top:12px" id="hReset">${confirmReset?'Tocá de nuevo: se borra todo':'Reiniciar mesa y cuentas'}</button>`:''}`;
+  ${ent.length||com.length?`<div class="hPed">${ent.map(id=>`<div class="hFila">${av(fotoDe(id),nom(id),28)}<span class="hNom">${esc(nom(id))} <span class="note">se quiere sentar</span></span><button class="small b-main" data-ap="aprobarEntrada" data-id="${esc(id)}">Aceptar</button><button class="small" data-ap="rechazarEntrada" data-id="${esc(id)}" aria-label="Rechazar">No</button></div>`).join('')}
+    ${com.map(id=>`<div class="hFila">${av(fotoDe(id),nom(id),28)}<span class="hNom">${esc(nom(id))} <span class="note">pide otra caja</span></span><button class="small b-main" data-ap="aprobarCompra" data-id="${esc(id)}">Aprobar</button><button class="small" data-ap="rechazarCompra" data-id="${esc(id)}" aria-label="Rechazar">No</button></div>`).join('')}</div>`:''}
+  ${t?`<div class="hFila hColg"><span class="hNom">¿<b>${esc(nom(t.id))}</b> se colgó?</span><button class="small" id="fPasar">${puedePasar?'Pasar por él':'Al mazo'}</button></div>`:''}
+  <div class="hFila">${esTorneo()?`<span class="hNom">Ciegas <b class="num">${fmt(s.sb)}/${fmt(s.bb)}</b> <span class="note">suben solas</span></span>`
+    :`<span class="hNom">Ciegas <b class="num">${ciegasAhora}</b></span><div class="hStep"><button class="small" id="hDown" ${baja?'':'disabled'} aria-label="Bajar ciegas${baja?` a ${fmt(baja.sb)}/${fmt(baja.bb)}`:''}">–</button><button class="small" id="hUp" aria-label="Subir ciegas a ${fmt(sube.sb)}/${fmt(sube.bb)}">+</button></div>`}</div>
+  <div class="hBtns"><button class="small" id="hPause">${pausaTxt}</button>${s.guardada?'':`<button class="small" id="hGuardar">${confirmGuardar?'¿Seguro? Tocá de nuevo':'Dejar para otro día'}</button>`}</div>
+  ${otros.length?`<div class="hSec">Jugadores</div>${otros.map(id=>{const abierto=hostMenu===id,caj=(cc[id]?.cajas||0)+(cc[id]?.pend||0);return`<div class="hJug">
+    <div class="hFila">${av(fotoDe(id),nom(id),28)}<span class="hNom">${esc(nom(id))}${id===s.lider?' <span class="lid">Líder</span>':(s.colideres||[]).includes(id)?' <span class="lid">Co-líder</span>':''}</span><button class="small b-ghost hMas" data-menu="${esc(id)}" aria-expanded="${abierto}" aria-label="Opciones de ${esc(nom(id))}">${abierto?'Listo':'···'}</button></div>
+    ${abierto?`<div class="hOps">${id!==s.lider?`<button class="small" data-kick="${esc(id)}">Sacar de la mesa</button>`:''}
+      ${jefe?`<button class="small" data-co="${esc(id)}">${(s.colideres||[]).includes(id)?'Sacarle co-líder':'Hacer co-líder'}</button><button class="small" data-boss="${esc(id)}">Darle el mando</button>`:''}
+      ${!esTorneo()&&caj>1?`<button class="small" data-quitar="${esc(id)}">Quitarle una caja (tiene ${caj})</button>`:''}</div>`:''}</div>`}).join('')}`:''}
+  ${jefe?`<button class="b-acc b-big" style="margin-top:14px" id="hCerrar" ${s.fase==='apuestas'?'disabled':''}>${confirmCerrar?'Tocá de nuevo para terminar':esTorneo()?'Terminar el torneo':'Cerrar mesa y hacer las cuentas'}</button>
+  ${s.fase==='apuestas'?'<p class="note" style="margin:6px 0 0">Se puede cuando termine la mano.</p>':''}`:''}
+  <details class="hMasOps"${hostMasAbierto?' open':''}><summary>Más opciones</summary><div class="hBtns">
+    <button class="small" id="hDeal" ${s.fase==='apuestas'||s.asientos.length<2?'disabled':''}>Repartir ya</button>
+    ${jefe?`<button class="small b-fold" id="hReset">${confirmReset?'¿Seguro? Se borra todo':'Reiniciar mesa y cuentas'}</button>`:''}</div></details>`;
   const q=x=>$('#hostBody').querySelectorAll(x);
   q('[data-ap]').forEach(b=>b.onclick=()=>cmd(b.dataset.ap,{pid:b.dataset.id}));
   const fp=$('#fPasar');if(fp)fp.onclick=()=>cmd('forzar',{tipo:puedePasar?'check':'fold'});
-  const fm=$('#fMazo');if(fm)fm.onclick=()=>cmd('forzar',{tipo:'fold'});
   const hu=$('#hUp');if(hu)hu.onclick=()=>cmd('ciegas',{dir:1});const hd=$('#hDown');if(hd)hd.onclick=()=>cmd('ciegas',{dir:-1});
   $('#hDeal').onclick=()=>cmd('repartir');$('#hPause').onclick=()=>cmd('pausa');
+  const dm=$('#hostBody details');dm.ontoggle=()=>{hostMasAbierto=dm.open};
   const hg=$('#hGuardar');if(hg)hg.onclick=()=>{if(!confirmGuardar){confirmGuardar=true;renderHost();clearTimeout(renderHost._g);renderHost._g=setTimeout(()=>{confirmGuardar=false;if(S)renderHost()},4000);return}confirmGuardar=false;cmd('guardar')};
+  q('[data-menu]').forEach(b=>b.onclick=()=>{hostMenu=hostMenu===b.dataset.menu?null:b.dataset.menu;renderHost()});
   q('[data-quitar]').forEach(b=>b.onclick=()=>cmd('quitarCaja',{pid:b.dataset.quitar}));
-  q('[data-kick]').forEach(b=>b.onclick=()=>cmd('sacar',{pid:b.dataset.kick}));
+  q('[data-kick]').forEach(b=>b.onclick=()=>{hostMenu=null;cmd('sacar',{pid:b.dataset.kick})});
   q('[data-co]').forEach(b=>b.onclick=()=>cmd('colider',{pid:b.dataset.co}));
-  q('[data-boss]').forEach(b=>b.onclick=()=>cmd('pasarMando',{pid:b.dataset.boss}));
+  q('[data-boss]').forEach(b=>b.onclick=()=>{hostMenu=null;cmd('pasarMando',{pid:b.dataset.boss})});
   const hc=$('#hCerrar');if(hc)hc.onclick=()=>{if(!confirmCerrar){confirmCerrar=true;renderHost();setTimeout(()=>{confirmCerrar=false;renderHost()},5000);return}confirmCerrar=false;cmd('cerrar')};
   const hr=$('#hReset');if(hr)hr.onclick=()=>{if(!confirmReset){confirmReset=true;renderHost();setTimeout(()=>{confirmReset=false;renderHost()},5000);return}confirmReset=false;cmd('reset')};
 }
