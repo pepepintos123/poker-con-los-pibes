@@ -248,7 +248,7 @@ input::placeholder{color:#82928a}
 
 /* ============ 7. Portada (sin cuenta) ============ */
 #jRank,#rankOnBox,#tabRanking{display:none!important}
-body.sinCuenta #inicio .top,body.sinCuenta #nav,body.sinCuenta #invitBox,body.sinCuenta #fEntrar,body.sinCuenta #gruposBox,body.sinCuenta #jOnline{display:none!important}
+body.sinCuenta #inicio .top,body.sinCuenta #nav,body.sinCuenta #invitBox,body.sinCuenta #fEntrar,body.sinCuenta #misGruposBox,body.sinCuenta #buscarBox,body.sinCuenta #jOnline{display:none!important}
 body.invitando #fEntrar,body.invitando .hero,body.invitando #gruposBox{display:none}
 body.sinCuenta #inicio.app{max-width:none;padding:0}
 body.sinCuenta #tabJugar{display:block!important;max-width:none!important}
@@ -686,3 +686,10 @@ tr.fuera td{color:var(--mut)}
 .pTabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:0 0 16px;border-radius:14px;background:var(--s1);border:1px solid var(--line)}
 .pTabs button{margin:0;min-height:44px;border-radius:10px;border:0;background:transparent;color:var(--mut);font:600 15px var(--font)}
 .pTabs button[aria-selected="true"]{background:var(--s3);color:var(--ink);box-shadow:0 1px 0 rgba(255,255,255,.06)}
+
+/* modelos de mesa propios */
+.presetMio{position:relative;display:grid}
+.presetMio>button:first-child{padding-right:26px}
+.delMod{position:absolute;top:4px;right:4px;width:28px;height:28px;min-height:0;padding:0;margin:0;border-radius:50%;background:transparent;border:0;color:var(--mut);font:600 18px/1 var(--font)}
+@media (hover:hover) and (pointer:fine){.delMod:hover{color:var(--neg,#ef6b6f);background:var(--s3)}}
+@media (max-width:420px){.presets{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
