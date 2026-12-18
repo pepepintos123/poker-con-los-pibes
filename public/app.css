@@ -413,10 +413,10 @@ th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:left}th{col
   .app{max-width:1240px;padding:32px 28px 64px}
   #inicio .top{display:none}
   .soloPc:not([hidden]){display:block}
-  #tabJugar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"inv inv" "cuenta cuenta" "grupos grupos" "cod onl";gap:22px 36px;align-items:start;max-width:980px;margin:0 auto}
+  #tabJugar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"inv inv" "cuenta cuenta" "grupos buscar";gap:22px 36px;align-items:start;max-width:980px;margin:0 auto}
   #tabJugar .box{border-top:0;padding-top:0}
   #tabJugar>#jOnline,#tabJugar>#fEntrar{border-top:1px solid var(--line);padding-top:22px}
-  #invitBox{grid-area:inv}#cuentaBox{grid-area:cuenta}#gruposBox{grid-area:grupos}#fEntrar{grid-area:cod}#jOnline{grid-area:onl}
+  #invitBox{grid-area:inv}#cuentaBox{grid-area:cuenta}#misGruposBox{grid-area:grupos}#buscarBox{grid-area:buscar}#fEntrar{display:none!important}
   #tabGrupos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 36px;align-items:start}
   #tabGrupos .box{border-top:0;padding-top:0}
   #tabOnline{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;max-width:980px;margin:0 auto}
