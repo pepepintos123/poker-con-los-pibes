@@ -696,3 +696,4 @@ tr.fuera td{color:var(--mut)}
 .badge.ofi{color:#1b1206;background:var(--acc);border-color:var(--acc)}
 .presetMio .delMod{height:28px;min-height:0!important;box-shadow:none!important;background:transparent!important;border:0!important;display:grid;place-items:center}
 @media (hover:hover) and (pointer:fine){.presetMio .delMod:hover{background:var(--s3)!important}}
+.presetMio .delMod.si{width:auto;padding:0 10px;border-radius:999px;font:600 12px var(--font);color:#fff;background:#b3302a!important}
