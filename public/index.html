@@ -296,7 +296,7 @@ function ajustarCaja(c){
   if(c.umbral>c.caja)c.umbral=Math.max(0,...LISTAS.umbral.filter(x=>x<=c.caja))}
 function idxCerca(list,v){let b=0;list.forEach((x,i)=>{if(Math.abs(x-v)<Math.abs(list[b]-v))b=i});return b}
 /* ---------- torneos ---------- */
-const TORNEO_DEF={modo:'torneo',precio:0,caja:10000,sb:50,bb:100,cadaMin:15,estructura:'normal',anteDesde:0,maxRecompras:1,hastaNivel:4,umbral:0,
+const TORNEO_DEF={modo:'torneo',precio:0,caja:10000,sb:50,bb:100,cadaMin:15,estructura:'normal',anteDesde:0,maxRecompras:1,hastaNivel:4,umbral:0,recompraCuando:'sinFichas',porMesa:9,mesaFinal:9,maxTotal:9,
   mismaRecompra:true,fichasRecompra:10000,precioRecompra:0,addon:false,fichasAddon:10000,precioAddon:0,premios:[65,35],maxJug:9,tiempo:30,entrada:'libre'};
 const PREMIOS=[[100],[65,35],[50,30,20],[45,25,18,12],[40,25,15,12,8]];
 const MULT_T=[1,1.5,2,3,4,5,6,8,10,12,15,20,25,30,40,50,60,80,100,120,150,200,250,300,400,500,600,800,1000];
@@ -306,12 +306,17 @@ const esTorneo=()=>!!(S&&S.cfg&&S.cfg.modo==='torneo');
 const plataT=(n,c)=>enU(n,{f:1,v:1,u:(c&&c.unidad)||'pesos'});
 const ciegaTxt=l=>`${fmt(l.sb)}/${fmt(l.bb)}${l.ante?` · ante ${fmt(l.ante)}`:''}`;
 const premiosTxt=L=>L.map((x,i)=>`${i+1}° ${String(x).replace('.',',')}%`).join(' · ');
+const cuandoRecTxt=c=>c.recompraCuando==='cualquiera'?'en cualquier momento':c.recompraCuando==='umbral'?`con ${fmt(c.umbral)} fichas o menos`:'apenas te quedás sin fichas';
+function mesasTxt(c){const P=c.porMesa||c.maxJug||9,M=c.maxTotal||P,F=c.mesaFinal||P;return M>P?`Hasta ${M} jugadores en mesas de ${P}; mesa final de ${F}`:`Hasta ${P} jugadores, en una mesa`}
+function planMesas(c){const P=c.porMesa||9,M=c.maxTotal||P,F=Math.min(c.mesaFinal||P,9);if(M<=P)return`Se juega en una sola mesa de hasta ${P}.`;
+  const k=Math.ceil(M/P),por=Math.ceil(M/k);
+  return`Si se anotan ${M}, arrancan ${k} mesas de ${por===Math.floor(M/k)?por:`${Math.floor(M/k)} o ${por}`}, armadas al azar. A medida que la gente queda afuera, las mesas se juntan solas y se pasa gente de una a otra para que queden parejas. Cuando quedan ${F}, se juega la mesa final.`}
 function reglasTorneoTxt(c){
-  const rec=c.maxRecompras?`${c.maxRecompras>=99?'Recompras sin límite':c.maxRecompras===1?'1 recompra':c.maxRecompras+' recompras'} por jugador${c.umbral?`, con ${fmt(c.umbral)} fichas o menos`:', cuando te quedás sin fichas'}: ${fmt(c.fichasRecompra)} fichas${c.precioRecompra?' por '+plataT(c.precioRecompra,c):''}`:'Sin recompras';
+  const rec=c.maxRecompras?`${c.maxRecompras>=99?'Recompras sin límite':c.maxRecompras===1?'1 recompra':c.maxRecompras+' recompras'} por jugador, ${cuandoRecTxt(c)}: ${fmt(c.fichasRecompra)} fichas${c.precioRecompra?' por '+plataT(c.precioRecompra,c):''}`:'Sin recompras';
   return[`Entrada${c.precio?' de '+plataT(c.precio,c):' gratis'}: ${fmt(c.caja)} fichas`,`Ciegas ${fmt(c.sb)}/${fmt(c.bb)} al empezar; suben cada ${c.cadaMin} minutos${c.estructura==='rapida'?' (se duplican)':''}`,
     c.anteDesde?`Ante desde el nivel ${c.anteDesde} (lo pone la ciega grande)`:'Sin ante',rec,
     c.addon?`Add-on una vez: ${fmt(c.fichasAddon)} fichas${c.precioAddon?' por '+plataT(c.precioAddon,c):''}`:'Sin add-on',
-    `Recompras, add-on y entrada tardía hasta el nivel ${c.hastaNivel}`,`Premios: ${premiosTxt(c.premios)}`,`Hasta ${c.maxJug} jugadores`,c.tiempo?`${c.tiempo} segundos por jugada`:'Sin tiempo por jugada']}
+    `Recompras, add-on y entrada tardía hasta el nivel ${c.hastaNivel}`,`Premios: ${premiosTxt(c.premios)}`,mesasTxt(c),c.tiempo?`${c.tiempo} segundos por jugada`:'Sin tiempo por jugada']}
 function abrirTorneo(g){let prev={};try{prev=JSON.parse(localStorage.getItem('pokerTorneo')||'{}')}catch(e){}
   const eqv=+g.eqV||0;cfgEdit={...TORNEO_DEF,precio:eqv&&String(g.unidad).toLowerCase()==='pesos'?5000:0,...prev,modo:'torneo',eqF:g.eqF,eqV:g.eqV,unidad:g.unidad,grupoId:g.id,grupoNombre:g.nombre,grupoCodigo:g.codigo,cuandoModo:'ahora',fecha:'',hora:'21:00'};
   enReglas=true;reglasAbiertas=false;vista();renderReglas();scrollTo(0,0)}
@@ -323,7 +328,7 @@ function fechaLarga(ts){const d=new Date(ts),hoy=new Date(),man=new Date(Date.no
   return(mismo(d,hoy)?'Hoy':mismo(d,man)?'Mañana':`${DIAS[d.getDay()][0].toUpperCase()+DIAS[d.getDay()].slice(1)} ${d.getDate()}/${d.getMonth()+1}`)+` a las ${h}`}
 function cuandoTorneo(c){if(c.cuandoModo!=='otro'||!c.fecha||!c.hora)return 0;const t=new Date(`${c.fecha}T${c.hora}`).getTime();return Number.isFinite(t)?t:0}
 function mensajeTorneo(c,cuando,link){
-  const rec=c.maxRecompras?`${c.maxRecompras>=99?'Sin límite':c.maxRecompras} (${fmt(c.fichasRecompra)} fichas${c.precioRecompra?' por '+plataT(c.precioRecompra,c):''}), hasta el nivel ${c.hastaNivel}`:'No hay';
+  const rec=c.maxRecompras?`${c.maxRecompras>=99?'Sin límite':c.maxRecompras}, ${cuandoRecTxt(c)} (${fmt(c.fichasRecompra)} fichas${c.precioRecompra?' por '+plataT(c.precioRecompra,c):''}), hasta el nivel ${c.hastaNivel}`:'No hay';
   return[`🏆 *Torneo de póker${c.grupoNombre?' · '+c.grupoNombre:''}*`,
     `📅 ${cuando?fechaLarga(cuando):'Ahora, arrancamos en un rato'}`,'',
     `💵 Entrada: ${c.precio?plataT(c.precio,c):'gratis'} → ${fmt(c.caja)} fichas`,
@@ -331,14 +336,14 @@ function mensajeTorneo(c,cuando,link){
     `🔁 Recompras: ${rec}`,
     c.addon?`➕ Add-on: ${fmt(c.fichasAddon)} fichas${c.precioAddon?' por '+plataT(c.precioAddon,c):''}, una vez`:'',
     `🏅 Premios: ${premiosTxt(c.premios)}`,
-    `👥 Hasta ${c.maxJug} jugadores${c.tiempo?` · ${c.tiempo} s por jugada`:''}`,'',
+    `👥 ${mesasTxt(c)}${c.tiempo?` · ${c.tiempo} s por jugada`:''}`,'',
     cuando?`Anotate en Pokerhood: ${link}`:`Entrá al grupo en Pokerhood: ${link}`].filter((x,i,a)=>x!==''||a[i-1]!=='').join('\n')}
 function torneosHtml(G){const L=G.torneos||[];if(!L.length)return'';
   return`<section class="box"><div class="ihd">${ic('gana',34)}<h2 style="font-size:17px">Próximos torneos</h2></div>${L.map(t=>{const r=t.reglas,n=t.anotados.length;
     return`<div class="tProx"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><span style="flex:1;min-width:0"><b class="tFecha">${t.sala?'Se está jugando':esc(fechaLarga(t.cuando))}</b>
       <span class="note" style="display:block">${r.precio?'Entrada '+esc(plataT(r.precio,r)):'Sin plata'} · ${fmt(r.caja)} fichas · ciegas ${fmt(r.sb)}/${fmt(r.bb)} cada ${r.cadaMin} min · ${r.maxRecompras?(r.maxRecompras>=99?'recompras libres':r.maxRecompras+' recompra'+(r.maxRecompras>1?'s':'')):'sin recompras'}${r.addon?' · add-on':''}</span>
       <span class="note" style="display:block">Premios ${esc(premiosTxt(r.premios))} · lo armó ${esc(t.creador)}</span></span></div>
-      <div class="anot"><span class="note">${n?`${n} anotado${n>1?'s':''}${n>=r.maxJug?' · está lleno':''}`:'Todavía no se anotó nadie'}</span><div class="anotL">${t.anotados.map(a=>`<span class="anotP" title="${esc(a.nombre)}">${av(a.foto,a.nombre,28)}<span>${esc(a.nombre)}</span></span>`).join('')}</div></div>
+      <div class="anot"><span class="note">${n?`${n} anotado${n>1?'s':''}${n>=(r.maxTotal||r.maxJug)?' · está lleno':''}`:'Todavía no se anotó nadie'}</span><div class="anotL">${t.anotados.map(a=>`<span class="anotP" title="${esc(a.nombre)}">${av(a.foto,a.nombre,28)}<span>${esc(a.nombre)}</span></span>`).join('')}</div></div>
       <div class="row" style="margin-top:10px">${t.sala?`<button class="small b-main" data-sala="${esc(t.sala)}">Ir al torneo</button>`
         :`<button class="small ${t.anotado?'b-ok':'b-acc'}" data-anot="${t.id}" data-si="${t.anotado?0:1}">${t.anotado?'✓ Anotado':'Anotarme'}</button>${t.maneja?`<button class="small b-main" data-tarr="${t.id}">Arrancar ahora</button>`:''}`}
         <button class="small" data-twa="${t.id}">WhatsApp</button>${t.maneja&&!t.sala?`<button class="small b-ghost" data-tcan="${t.id}">${confirmG==='t'+t.id?'¿Seguro?':'Cancelar'}</button>`:''}</div>
@@ -353,6 +358,7 @@ function bindTorneosGrupo(v,G){const g=G.grupo,link=location.origin+location.pat
 }
 function renderTorneo(){
   const c=cfgEdit;if(c.mismaRecompra){c.fichasRecompra=c.caja;c.precioRecompra=c.precio}
+  c.porMesa=c.porMesa||c.maxJug||9;c.maxJug=c.porMesa;c.maxTotal=Math.max(c.maxTotal||c.porMesa,2);c.mesaFinal=c.mesaFinal||c.porMesa;c.recompraCuando=c.recompraCuando||(c.umbral?'umbral':'sinFichas');
   const st=(k,label,txt,id)=>`<div class="st"><span style="font-size:15px">${label}</span><div class="ctl"><button type="button" data-ts="${k}" data-d="-1" aria-label="Menos">–</button>${id?`<input id="${id}" class="stIn" inputmode="numeric" autocomplete="off" value="${txt}">`:`<b class="num">${txt}</b>`}<button type="button" data-ts="${k}" data-d="1" aria-label="Más">+</button></div></div>`;
   const seg=(k,ops)=>`<div class="seg" role="group" style="grid-template-columns:repeat(${ops.length},minmax(0,1fr))">${ops.map(([v,l])=>`<button type="button" data-tseg="${k}" data-v="${v}" class="${String(c[k])===String(v)?'on':''}">${l}</button>`).join('')}</div>`;
   const tg=(k,label,on)=>`<button type="button" class="tg" role="switch" aria-checked="${on}" data-ttg="${k}"><span>${label}</span><i></i></button>`;
@@ -375,7 +381,8 @@ function renderTorneo(){
       <details class="niveles"><summary>Ver los niveles</summary><ol>${niv.map((l,i)=>`<li><span>Nivel ${i+1}</span><b class="num">${ciegaTxt(l)}</b><span class="note">min ${i*c.cadaMin}</span></li>`).join('')}</ol></details></section>
     <section class="box sec"><h2 style="font-size:16px">Recompras y add-on</h2>
       <div><div style="font-size:15px;margin-bottom:8px">Recompras por jugador</div>${seg('maxRecompras',[[0,'No hay'],[1,'1'],[2,'2'],[3,'3'],[99,'Sin límite']])}</div>
-      ${c.maxRecompras?`${st('umbral','Se recompra con',c.umbral?fmt(c.umbral)+' o menos':'0 fichas')}
+      ${c.maxRecompras?`<div><div style="font-size:15px;margin-bottom:8px">¿Cuándo se puede recomprar?</div>${seg('recompraCuando',[['sinFichas','Al quedarte sin fichas'],['umbral','Con pocas fichas'],['cualquiera','Cuando quieras']])}</div>
+        ${c.recompraCuando==='umbral'?st('umbral','Con',fmt(c.umbral)+' fichas o menos'):''}
         ${tg('mismaRecompra','Cuesta y da lo mismo que la entrada',!!c.mismaRecompra)}
         ${c.mismaRecompra?'':`<div class="tPar">${money('precioRecompra','Precio de la recompra')}${fichas('fichasRecompra','Fichas que da')}</div>`}`:''}
       ${tg('addon','Add-on (una sola vez por jugador)',!!c.addon)}
@@ -386,8 +393,12 @@ function renderTorneo(){
       <label class="campo">Otro reparto, en % <span class="note">(por ejemplo 60/25/15)</span><input id="tPremIn" inputmode="text" autocomplete="off" value="${prem<0?esc(c.premios.join('/')):''}" placeholder="60/25/15"></label>
       <p class="note" style="margin:0">${esc(premiosTxt(c.premios))}. Si juegan menos que los premios, se reparte entre los que haya.</p></section>
     <section class="box sec"><h2 style="font-size:16px">Jugadores y tiempo</h2>${tg('entrada','El líder acepta a cada uno que entra',c.entrada==='aprobacion')}
-      ${st('maxJug','Máximo en la mesa',c.maxJug)}
       <div><div style="font-size:15px;margin-bottom:8px">Tiempo por jugada</div>${seg('tiempo',[[0,'Sin tiempo'],[30,'30 s'],[60,'60 s']])}</div></section>
+    <section class="box sec"><h2 style="font-size:16px">Mesas</h2>
+      <div><div style="font-size:15px;margin-bottom:8px">Jugadores por mesa</div>${seg('porMesa',[[4,'4'],[5,'5'],[6,'6'],[8,'8'],[9,'9']])}</div>
+      ${st('maxTotal','Máximo de anotados',c.maxTotal)}
+      ${c.maxTotal>c.porMesa?`<div><div style="font-size:15px;margin-bottom:8px">La mesa final es de</div>${seg('mesaFinal',[[4,'4'],[5,'5'],[6,'6'],[7,'7'],[8,'8'],[9,'9']])}</div>`:''}
+      <p class="note" style="margin:0">${esc(planMesas(c))}</p></section>
     <section class="box sec"><h2 style="font-size:16px">Mensaje para el grupo</h2>
       <p class="note" style="margin:0">Mandalo antes de crearlo, así ven las reglas y confirman si juegan.</p>
       <pre class="tMsg" id="tMsg"></pre>
@@ -408,12 +419,15 @@ function renderTorneo(){
     else if(k==='cadaMin')c.cadaMin=paso([5,8,10,12,15,20,25,30,40,45,60],c.cadaMin);
     else if(k==='anteDesde')c.anteDesde=paso([0,2,3,4,5,6,8,10],c.anteDesde);
     else if(k==='hastaNivel')c.hastaNivel=paso([1,2,3,4,5,6,7,8,10,12],c.hastaNivel);
-    else if(k==='umbral')c.umbral=paso([0,500,1000,2000,2500,5000].filter(x=>x<c.caja),c.umbral);
+    else if(k==='umbral')c.umbral=paso([500,1000,2000,2500,5000,7500,10000,20000].filter(x=>x<c.caja),c.umbral);
+    else if(k==='maxTotal')c.maxTotal=paso([2,4,5,6,8,9,10,12,15,16,18,20,24,25,27,30,32,36,40,45,48,50,54,60,64,72,80,90,100,120,150,200],c.maxTotal);
     else if(k==='maxJug')c.maxJug=paso(LISTAS.maxJug,c.maxJug);
     re()});
   const tc=$('#tCaja');tc.onfocus=()=>{tc.value=String(c.caja);tc.select()};tc.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();tc.blur()}};
   tc.onblur=()=>{const n=parseInt(tc.value.replace(/\D/g,''),10);if(n)c.caja=Math.max(500,Math.min(1000000,n));if(c.bb>c.caja){c.sb=Math.max(1,Math.floor(c.caja/40));c.bb=Math.max(2,Math.floor(c.caja/20))}re()};
-  v.querySelectorAll('[data-tseg]').forEach(b=>b.onclick=()=>{const k=b.dataset.tseg;c[k]=k==='estructura'||k==='cuandoModo'?b.dataset.v:+b.dataset.v;
+  v.querySelectorAll('[data-tseg]').forEach(b=>b.onclick=()=>{const k=b.dataset.tseg;c[k]=['estructura','cuandoModo','recompraCuando'].includes(k)?b.dataset.v:+b.dataset.v;
+    if(k==='recompraCuando'&&c.recompraCuando==='umbral'&&!(c.umbral>0&&c.umbral<c.caja))c.umbral=Math.round(c.caja/2/500)*500||500;
+    if(k==='porMesa'){c.maxJug=c.porMesa;if(c.maxTotal<c.porMesa)c.maxTotal=c.porMesa;if(c.mesaFinal>9)c.mesaFinal=9}
     if(k==='cuandoModo'&&c.cuandoModo==='otro'&&!c.fecha)c.fecha=isoLocal(new Date(Date.now()+864e5));re()});
   v.querySelectorAll('[data-ttg]').forEach(b=>b.onclick=()=>{const k=b.dataset.ttg;if(k==='entrada')c.entrada=c.entrada==='aprobacion'?'libre':'aprobacion';else{c[k]=!c[k];
     if(k==='addon'&&c.addon){c.fichasAddon=c.caja;c.precioAddon=c.precio}}re()});
@@ -878,7 +892,7 @@ function renderGrupo(){
     ${(G.pedidos||[]).length?`<section class="box" id="pedidosBox"><div class="ihd">${ic('privado',32)}<h2 style="font-size:17px">Piden entrar (${G.pedidos.length})</h2></div>
       ${G.pedidos.map(u=>`<div class="pedido">${av(u.foto,u.nombre||u.usuario,36)}<span style="flex:1;min-width:0"><b>${esc(u.nombre||u.usuario)}</b><span class="note" style="display:block">@${esc(u.usuario)}</span></span><button class="small b-acc" data-acep="${Number(u.id)}">Aceptar</button><button class="small" data-rech="${Number(u.id)}">No</button></div>`).join('')}</section>`:''}
     ${torneosHtml(G)}
-    ${G.mesas.length?`<section class="box"><h2 style="font-size:17px">Jugándose ahora</h2>${G.mesas.map(m=>`<div class="row" style="padding:8px 0;flex-wrap:nowrap"><span style="flex:1"><b>${m.torneo?'Torneo':'Mesa'} ${esc(m.sala)}</b><span class="note" style="display:block">${m.guardada?`Guardada para otro día · ${esc(m.jugadores.join(', ')||'sin nadie')}`:m.jugadores.length?esc(m.jugadores.join(', ')):'Todavía no se sentó nadie'}</span></span><button class="small b-main" data-sala="${esc(m.sala)}">Entrar</button></div>`).join('')}</section>`:''}
+    ${G.mesas.length?`<section class="box"><h2 style="font-size:17px">Jugándose ahora</h2>${G.mesas.map(m=>`<div class="row" style="padding:8px 0;flex-wrap:nowrap"><span style="flex:1"><b>${m.torneo?(m.mesaNum?`Torneo · mesa ${m.mesaNum}`:'Torneo'):'Mesa'} ${esc(m.sala)}</b><span class="note" style="display:block">${m.guardada?`Guardada para otro día · ${esc(m.jugadores.join(', ')||'sin nadie')}`:m.jugadores.length?esc(m.jugadores.join(', ')):'Todavía no se sentó nadie'}</span></span><button class="small b-main" data-sala="${esc(m.sala)}">Entrar</button></div>`).join('')}</section>`:''}
     <section class="box"><div class="ihd">${ic('invitar',36)}<h2 style="font-size:17px">Invitar al grupo</h2></div><div style="height:8px"></div>
       <div class="row"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Pasar por WhatsApp</a><button class="small" id="bGCopy">Copiar link</button>${admin?'<button class="small b-ghost" id="bGCod">Cambiar link</button>':''}</div>
       <p class="note" style="margin:8px 0 0">Código: <b class="num">${esc(g.codigo)}</b></p></section>
@@ -979,6 +993,7 @@ socket.on('saldo',d=>{if(saldoInfo)saldoInfo.fichas=d.fichas;else saldoInfo={fic
 socket.on('yo',d=>{me=d;if(d.apodo)try{localStorage.setItem('apodo',d.apodo)}catch(e){};render()});
 socket.on('estado',d=>{if(d.sala!==sala)return;S=d;if(d.ahora)skew=d.ahora-Date.now();render()});
 socket.on('aviso',t=>flash(t));
+socket.on('mudar',d=>{if(!d||!d.sala)return;flash(d.mesa?`Te pasaron a la mesa ${d.mesa} del torneo`:'Esta mesa se juntó con otra');irSala(d.sala)});
 socket.on('cartas',d=>{if(d&&Array.isArray(d.cartas)){myCards=d.cartas.filter(okCard);myCardsMano=d.mano}else{myCards=null;myCardsMano=-1}render()});
 const enviar=(tipo,extra={})=>{sentV=S?S.v:-1;subiendo=false;socket.emit('accion',{tipo,...extra});render()};
 const cmd=(c,extra={})=>socket.emit('lider',{cmd:c,...extra});
@@ -1086,6 +1101,7 @@ function render(){
   $('#tSub').textContent=(s.mano?`Mano ${s.mano} · `:'')+`ciegas ${fmt(s.sb)}/${fmt(s.bb)}`+(s.prox?` → ${fmt(s.prox.sb)}/${fmt(s.prox.bb)}`:'');
   renderTorneoBar();renderGuardada();requestAnimationFrame(ajustarMesa);
   $('#bLider').hidden=!soyLider()||s.fase==='cerrada';
+  if(s.fase==='cerrada'&&!s.cierre&&s.cfg.torneoId&&s.cfg.torneoId!==sala){irSala(s.cfg.torneoId);return}
   const cerrada=s.fase==='cerrada';
   $('#cierreSec').hidden=!cerrada;$('#mesaSec').hidden=cerrada;$('#youSec').hidden=cerrada;$('#dock').hidden=cerrada;$('#seatPanel').hidden=cerrada;$('#cuentasPanel').hidden=cerrada||abierta;
   if(abierta&&autoSentar&&me&&cuenta){autoSentar=false;if(sIdx(me.pid)<0)socket.emit('sentarse',{})}
@@ -1114,7 +1130,11 @@ function render(){
   if(!n)html=`<div class="empty"><div>${ic('jugar',64)}<br>Mesa vacía. Sentate abajo y pasales el link con “Invitar”.</div></div>`;
   $('#table').dataset.color=(S&&S.cfg&&S.cfg.grupoColor)||'verde';
   const _antes=anima.snap();
-  $('#seats').innerHTML=html;$('#table').classList.toggle('vacia',!n);
+  const lobby=esTorneo()&&s.tor&&s.tor.anotados&&(s.cfg.maxTotal||0)>(s.cfg.porMesa||9);
+  if(lobby){const L=s.tor.anotados,P=s.cfg.porMesa||9,k=Math.max(1,Math.ceil(L.length/P));
+    html=`<div class="lobbyT"><b>${L.length} anotado${L.length===1?'':'s'} <span class="note">de ${s.cfg.maxTotal}</span></b><span class="note">${L.length>P?`Al empezar se arman ${k} mesas de hasta ${P}, al azar`:`Con más de ${P} anotados se arman varias mesas`}</span>
+      <div class="lobbyL">${L.map(x=>`<span class="anotP">${av(x.foto,x.nombre,26)}<span>${esc(x.nombre)}</span></span>`).join('')}</div></div>`}
+  $('#seats').innerHTML=html;$('#table').classList.toggle('vacia',!n||lobby);
   anima.despues(s,_antes,suspenso);
   const com=(s.comunidad||[]).filter(okCard);
   const cr=s.fase==='apuestas'&&s.corrida&&s.corrida.prox?s.corrida:null,bd=$('#board');
@@ -1320,7 +1340,7 @@ function renderTorneoBar(){
   b.innerHTML=`<div><span class="note">Nivel ${S.nivel+1}</span><b class="num">${ciegaTxt({sb:S.sb,bb:S.bb,ante:t.ante})}</b></div>
     <div><span class="note">${pend?'Suben en la próxima mano':t.iniciado?'Próximo nivel en':'El reloj arranca al empezar'}</span><b class="num">${pend?ciegaTxt(prox):`<span id="tbClock">${c.cadaMin}:00</span> · ${fmt(prox.sb)}/${fmt(prox.bb)}`}</b></div>
     <div><span class="note">Pozo · ${t.entradas} ${t.entradas===1?'entrada':'entradas'}${t.recompras?` + ${t.recompras} recompra${t.recompras>1?'s':''}`:''}${t.addons?` + ${t.addons} add-on`:''}</span><b class="num">${c.precio||t.pozo?plataT(t.pozo,c):'Sin plata'}</b></div>
-    <div><span class="note">Quedan</span><b class="num">${t.quedan} de ${t.entradas}</b></div>
+    <div><span class="note">${t.mesas&&t.mesas.length>1?`Mesa ${t.mesaNum} de ${t.mesas.length} · quedan`:t.iniciado&&t.mesas&&t.mesas.length===1&&t.entradas>(c.porMesa||9)?'Mesa final · quedan':'Quedan'}</span><b class="num">${t.quedan} de ${t.entradas}</b></div>
     ${t.iniciado&&t.abierta&&(c.maxRecompras||c.addon)?`<p class="note tbF">${c.maxRecompras&&c.addon?'Recompras, add-on':c.addon?'Add-on':'Recompras'} y entrada tardía hasta el nivel ${c.hastaNivel}.</p>`:''}`;
   updTorneo();
 }
@@ -1337,7 +1357,7 @@ function renderSeatTorneo(p,a,j){
   else if(c.pendR)x+=`<p class="aviso">Recompraste: ${fmt(cf.fichasRecompra)} fichas que entran en la próxima mano.</p>`;
   else if(a.fichas<=0&&puedeR)x+=`<div class="aviso"><b>Te quedaste sin fichas.</b> Podés recomprar ${fmt(cf.fichasRecompra)} fichas${precioR}${quedan}, o quedar afuera.<div class="row" style="margin-top:10px"><button class="b-acc" id="tRe">Recomprar</button><button id="tOut">Quedar afuera</button></div></div>`;
   else if(a.fichas<=0)x+=`<p class="aviso">Te quedaste sin fichas.</p>`;
-  else if(a.fichas<=cf.umbral&&puedeR)x+=`<div class="aviso">Te quedan ${fmt(a.fichas)} fichas: ya podés recomprar ${fmt(cf.fichasRecompra)}${precioR}${quedan}.<div class="row" style="margin-top:10px"><button class="b-acc" id="tRe">Recomprar</button></div></div>`;
+  else if(a.fichas<=cf.umbral&&puedeR)x+=`<div class="aviso">${cf.recompraCuando==='cualquiera'?'Podés recomprar cuando quieras':`Te quedan ${fmt(a.fichas)} fichas: ya podés recomprar`} ${fmt(cf.fichasRecompra)}${precioR}${quedan}.<div class="row" style="margin-top:10px"><button class="b-acc" id="tRe">Recomprar</button></div></div>`;
   if(c.pendA)x+=`<p class="aviso">Compraste el add-on: ${fmt(cf.fichasAddon)} fichas en la próxima mano.</p>`;
   else if(cf.addon&&!c.addon&&ini&&t.abierta&&a.fichas>0)x+=`<div class="aviso">Add-on: ${fmt(cf.fichasAddon)} fichas${cf.precioAddon?' por '+plataT(cf.precioAddon,cf):''}, una sola vez, hasta el nivel ${cf.hastaNivel}.<div class="row" style="margin-top:10px"><button class="b-acc" id="tAdd">Comprar add-on</button></div></div>`;
   const extra=c.recompras?` (${c.recompras} ${c.recompras===1?'recompra':'recompras'}${c.addon?' y add-on':''})`:c.addon?' (con add-on)':'';

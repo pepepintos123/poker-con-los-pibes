@@ -19,8 +19,8 @@ const crypto = require('crypto');
 const { Server } = require('socket.io');
 
 const PORT = process.env.PORT || 3000;
-const CORRIDA_MS = 15000; // si el que da las cartas no toca, salen solas
-const PAUSA = 9000; // tiempo para ver las cartas antes de la próxima mano
+const CORRIDA_MS = Number(process.env.CORRIDA_MS) || 15000; // si el que da las cartas no toca, salen solas
+const PAUSA = Number(process.env.PAUSA_MS) || 9000; // tiempo para ver las cartas antes de la próxima mano
 
 /* ---------- reglas de la mesa (se eligen al crearla) ---------- */
 const REGLAS = {
@@ -80,7 +80,13 @@ function reglasTorneo(r, caja) {
   return {
     modo: 'torneo', subida: 'tiempo', cadaMin: num(r.cadaMin, 3, 120, 15), estructura: r.estructura === 'rapida' ? 'rapida' : 'normal',
     anteDesde: num(r.anteDesde, 0, 40, 0), precio,
-    maxRecompras: num(r.maxRecompras, 0, 99, 1), hastaNivel: num(r.hastaNivel, 1, 40, 4), umbral: num(r.umbral, 0, caja, 0),
+    maxRecompras: num(r.maxRecompras, 0, 99, 1), hastaNivel: num(r.hastaNivel, 1, 40, 4),
+    // cuándo se puede recomprar: apenas te quedás sin fichas, con pocas fichas, o en cualquier momento
+    recompraCuando: ['sinFichas', 'umbral', 'cualquiera'].includes(r.recompraCuando) ? r.recompraCuando : (+r.umbral > 0 && +r.umbral < 1e8 ? 'umbral' : +r.umbral >= 1e8 ? 'cualquiera' : 'sinFichas'),
+    umbral: r.recompraCuando === 'cualquiera' || (!r.recompraCuando && +r.umbral >= 1e8) ? 1e9 : r.recompraCuando === 'sinFichas' ? 0 : num(r.umbral, 0, caja, r.recompraCuando === 'umbral' ? Math.round(caja / 2) : 0),
+    // varias mesas: cuántos por mesa, de cuántos es la mesa final y el máximo de anotados
+    porMesa: num(r.porMesa ?? r.maxJug, 2, 9, 9), mesaFinal: num(r.mesaFinal ?? r.porMesa ?? r.maxJug, 2, 9, num(r.porMesa ?? r.maxJug, 2, 9, 9)),
+    maxTotal: num(r.maxTotal ?? r.porMesa ?? r.maxJug, 2, 200, num(r.porMesa ?? r.maxJug, 2, 9, 9)), maxJug: num(r.porMesa ?? r.maxJug, 2, 9, 9),
     fichasRecompra: num(r.fichasRecompra, 100, 1000000, caja), precioRecompra: dec2(r.precioRecompra ?? precio, 0, 100000000, precio),
     addon: !!r.addon, fichasAddon: num(r.fichasAddon, 100, 1000000, caja), precioAddon: dec2(r.precioAddon ?? precio, 0, 100000000, precio),
     premios: limpiarPremios(r.premios), maxCajas: 0, aprobarCompras: false,
@@ -210,6 +216,13 @@ function completarMesa(s) {
 }
 const salas = {}; // code -> sala
 
+/* ---------- torneos de varias mesas ----------
+   Cada torneo tiene una mesa principal (su código es el del torneo). Las demás mesas comparten con ella
+   las cuentas de los jugadores y el reloj de las ciegas. Al terminar cada mano, la mesa que quedó libre
+   mira si hay que juntar mesas o pasar a alguien a la mesa con menos gente. */
+const torneos = {};   // torneoId -> sala principal
+const aliasSala = {}; // código de una mesa que se juntó con otra -> torneoId
+const mesasT = id => { const m = torneos[id]; return m && m.st.mtt ? m.st.mtt.mesas.map(c => salas[c]).filter(Boolean) : []; };
 function crearSala(code, guardado, reglas, extra) {
   let s = guardado && guardado.s ? completarMesa(guardado.s) : nuevaMesa(reglas);
   if (extra) s.cfg = { ...s.cfg, ...extra };
@@ -225,6 +238,72 @@ function crearSala(code, guardado, reglas, extra) {
   const arrancada = () => s.cfg.abierta || s.iniciada !== false; // mesas de antes (sin el dato) siguen como venían
   const nivelCiegas = n => { const x = ciegasNivel(s.cfg, n); return { sb: x.sb, bb: x.bb }; };
   const torneo = () => s.cfg.modo === 'torneo';
+  const multi = () => torneo() && !!s.cfg.torneoId && !!torneos[s.cfg.torneoId];
+  const T = () => (multi() ? torneos[s.cfg.torneoId].st.mtt : null);
+  const misMesas = () => (multi() ? mesasT(s.cfg.torneoId) : []);
+  const vivosT = () => Object.values(s.cuentas).filter(x => x.entradas && !x.eliminado).length; // las cuentas son las de todo el torneo
+  const capMesa = () => { const n = vivosT(); return n <= s.cfg.mesaFinal ? Math.max(s.cfg.mesaFinal, s.cfg.porMesa) : s.cfg.porMesa; };
+  const cuentaMesa = sa => sa.st.asientos.filter(a => !(s.cuentas[a.id] || {}).eliminado).length + ((T() && T().cola[sa.code]) || []).length;
+  function dondeEsta(pid) { for (const sa of misMesas()) if (sa.st.asientos.some(a => a.id === pid) || ((T().cola[sa.code]) || []).some(x => x.pid === pid)) return sa; return null; }
+  function avisarMudar(pid, dest) { for (const so of sockets[pid] || []) so.emit('mudar', { sala: dest.code, mesa: dest.st.cfg.mesaNum || 1 }); }
+  // pasar a un jugador (con sus fichas) a otra mesa del torneo: entra ahí en la próxima mano
+  function mover(a, dest) {
+    const p = players[a.id], i = s.asientos.indexOf(a); if (i < 0 || !p) return;
+    s.asientos.splice(i, 1); p.sentado = false; p.movido = dest.code;
+    log(`${nom(a.id)} se cambia a la mesa ${dest.st.cfg.mesaNum || ''}`);
+    dest.recibir({ pid: p.pid, token: p.token, apodo: p.apodo, usuarioId: p.usuarioId, foto: p.foto, miembro: p.miembro, aprobado: true }, a.fichas);
+    avisarMudar(a.id, dest);
+  }
+  function balancear() { // devuelve true si esta mesa se cerró para juntarse con otras
+    const t = T(), mesas = misMesas(); if (!t || mesas.length < 2 || !arrancada()) return false;
+    const N = vivosT(), objetivo = N <= s.cfg.mesaFinal ? 1 : Math.ceil(N / s.cfg.porMesa), cap = capMesa();
+    const otras = mesas.filter(m => m.code !== code), yo = s.asientos.filter(a => !(s.cuentas[a.id] || {}).eliminado);
+    if (mesas.length > objetivo && code !== s.cfg.torneoId) {
+      const noPrincipales = otras.filter(m => m.code !== s.cfg.torneoId).map(cuentaMesa);
+      if (!noPrincipales.length || yo.length <= Math.min(...noPrincipales)) { // se cierra esta mesa y su gente va a las otras
+        for (const a of yo.slice()) {
+          const dest = otras.filter(m => cuentaMesa(m) < cap).sort((x, y) => cuentaMesa(x) - cuentaMesa(y))[0] || otras[0];
+          mover(a, dest);
+        }
+        t.mesas = t.mesas.filter(c => c !== code); aliasSala[code] = s.cfg.torneoId;
+        const principal = salas[s.cfg.torneoId];
+        for (const pid of Object.keys(sockets)) if (principal) { const d = dondeEsta(pid) || principal; avisarMudar(pid, d); }
+        log(`La mesa ${s.cfg.mesaNum || ''} se juntó con las otras`); s.fase = 'cerrada'; s.cierre = null; s.v++; emitir();
+        torneos[s.cfg.torneoId].tocar(); if (t.mesas.length === 1) { const f = salas[t.mesas[0]]; if (f) f.avisoTodos('¡Mesa final!'); }
+        setTimeout(() => { delete salas[code]; db.borrarMesa(code).catch(() => {}); }, 4000);
+        return true;
+      }
+      return false;
+    }
+    if (mesas.length <= objetivo) { // balancear: si esta mesa tiene 2 o más que la más chica, pasa a uno
+      const chica = otras.slice().sort((x, y) => cuentaMesa(x) - cuentaMesa(y))[0];
+      if (chica && yo.length - cuentaMesa(chica) >= 2) {
+        const nb = s.botonId, a = yo.filter(x => x.id !== nb && x.fichas > 0).slice(-1)[0] || yo[yo.length - 1];
+        if (a) mover(a, chica);
+      }
+    }
+    return false;
+  }
+  function recibirCola() {
+    const t = T(); if (!t || !t.cola[code] || !t.cola[code].length) return;
+    for (const x of t.cola[code]) if (sIdx(x.pid) < 0) s.asientos.push({ id: x.pid, fichas: x.fichas, apuesta: 0, total: 0, estado: 'afuera', actuo: false, ult: '', gano: 0 });
+    t.cola[code] = []; torneos[s.cfg.torneoId].tocar();
+  }
+  function repartirMesas() { // al empezar: se arman las mesas al azar, parejas en cantidad
+    const t = T(), ids = s.asientos.map(a => a.id).sort(() => Math.random() - 0.5), k = Math.ceil(ids.length / s.cfg.porMesa);
+    const grupos = Array.from({ length: k }, () => []); ids.forEach((id, i) => grupos[i % k].push(id));
+    s.cfg.mesaNum = 1;
+    for (let g = 1; g < k; g++) {
+      const nc = codigoNuevo(); salas[nc] = crearSala(nc, null, s.cfg, { mesaNum: g + 1, torneoId: s.cfg.torneoId, grupoId: s.cfg.grupoId, grupoNombre: s.cfg.grupoNombre, grupoColor: s.cfg.grupoColor }); const ns = salas[nc];
+      ns.vincular(liderToken); t.mesas.push(nc);
+      for (const id of grupos[g]) { const a = s.asientos.find(z => z.id === id); if (a) mover(a, ns); }
+    }
+    log(`Se armaron ${k} mesas de hasta ${s.cfg.porMesa}`);
+  }
+  function finTorneoTodos() { // el cierre se calcula una vez con todas las mesas y lo ven todas
+    const cierre = cerrarTorneo();
+    for (const sa of misMesas()) sa.cerrarCon(cierre);
+  }
   // reloj del torneo: cuenta el tiempo jugado sin las pausas
   const jugado = () => { const r = s.reloj; if (!r || !r.desde) return 0; const now = r.pausaDesde || Date.now(); return Math.max(0, now - r.desde - r.pausado); };
   const durNivel = () => s.cfg.cadaMin * 60000;
@@ -243,7 +322,7 @@ function crearSala(code, guardado, reglas, extra) {
     s.guardada = 0; s.pausa = false; pausarReloj(false); s.relojParado = false; turnoKey = '';
     log(`${nom(pid)} retomó ${torneo() ? 'el torneo' : 'la mesa'}`); reloj();
   }
-  function arrancarReloj() { if (torneo() && !s.reloj.desde) { s.reloj = { desde: Date.now(), pausado: 0, pausaDesde: s.pausa ? Date.now() : 0 }; s.nivelDesde = Date.now(); } }
+  function arrancarReloj() { if (torneo() && !s.reloj.desde) { Object.assign(s.reloj, { desde: Date.now(), pausado: 0, pausaDesde: s.pausa ? Date.now() : 0 }); s.nivelDesde = Date.now(); } }
   function pausarReloj(on) {
     const r = s.reloj; if (!torneo() || !r.desde) return;
     if (on && !r.pausaDesde) r.pausaDesde = Date.now();
@@ -418,6 +497,7 @@ function crearSala(code, guardado, reglas, extra) {
       if (s.cfg.abierta) for (const a of s.asientos) if (a.fichas <= 0 && players[a.id] && players[a.id].sentado) {
         players[a.id].sentado = false; avisar(a.id, 'Te quedaste sin fichas en esta mesa. Podés volver a sentarte con fichas de tu saldo.');
       }
+      if (multi()) recibirCola();
       if (torneo()) { const fin = eliminar(); if (fin) return; }
       s.asientos = s.asientos.filter(a => {
         if (players[a.id] && players[a.id].sentado) return true;
@@ -429,12 +509,26 @@ function crearSala(code, guardado, reglas, extra) {
         if (s.cfg.abierta) devolver(a.id);
         return false;
       });
-      for (const p of Object.values(players)) if (p.sentado && sIdx(p.pid) < 0 && s.asientos.length < s.cfg.maxJug) {
+      for (const p of Object.values(players)) if (p.sentado && sIdx(p.pid) < 0 && (s.asientos.length < (multi() && !arrancada() ? s.cfg.maxTotal : s.cfg.maxJug) || (multi() && arrancada()))) {
+        if (multi() && ((T().cola[code]) || []).some(x => x.pid === p.pid)) continue;
         const c = cta(p.pid); let f = c.guard || 0; c.guard = 0;
+        if (multi() && arrancada() && !c.eliminado && !c.entradas) { // entrada tardía en un torneo de varias mesas
+          if (!periodoAbierto()) { p.sentado = false; avisar(p.pid, 'La inscripción del torneo ya cerró.'); continue; }
+          if (Object.values(s.cuentas).filter(x => x.entradas).length >= s.cfg.maxTotal) { p.sentado = false; avisar(p.pid, 'El torneo ya está lleno.'); continue; }
+          const dest = misMesas().filter(m => cuentaMesa(m) < capMesa()).sort((x, y) => cuentaMesa(x) - cuentaMesa(y))[0];
+          if (!dest) { p.sentado = false; avisar(p.pid, 'No hay lugar en ninguna mesa.'); continue; }
+          Object.assign(c, { entradas: 1, cajas: 1, recompras: 0, addon: 0, pagado: s.cfg.precio, nombre: nom(p.pid), uid: p.usuarioId || null });
+          if (dest.code !== code) { p.sentado = false; p.movido = dest.code; log(`${nom(p.pid)} entra al torneo (mesa ${dest.st.cfg.mesaNum})`);
+            dest.recibir({ pid: p.pid, token: p.token, apodo: p.apodo, usuarioId: p.usuarioId, foto: p.foto, miembro: p.miembro, aprobado: true }, s.cfg.caja); avisarMudar(p.pid, dest); continue; }
+          s.asientos.push({ id: p.pid, fichas: s.cfg.caja, apuesta: 0, total: 0, estado: 'afuera', actuo: false, ult: '', gano: 0 });
+          log(`${nom(p.pid)} entra al torneo (entrada tardía)`); continue;
+        }
+        if (multi() && arrancada() && s.asientos.length >= s.cfg.maxJug) { p.sentado = false; continue; }
         if (torneo()) {
           if (c.eliminado) { p.sentado = false; avisar(p.pid, `Ya quedaste afuera de este torneo (puesto ${c.puesto}).`); continue; }
           if (arrancada() && !periodoAbierto()) { p.sentado = false; avisar(p.pid, 'La inscripción del torneo ya cerró.'); continue; }
-          Object.assign(c, { entradas: 1, cajas: 1, recompras: 0, addon: 0, pagado: s.cfg.precio });
+          if (c.entradas && multi()) { p.sentado = false; continue; } // ya está jugando en otra mesa del torneo
+          Object.assign(c, { entradas: 1, cajas: 1, recompras: 0, addon: 0, pagado: s.cfg.precio, nombre: nom(p.pid), uid: p.usuarioId || null });
           s.asientos.push({ id: p.pid, fichas: s.cfg.caja, apuesta: 0, total: 0, estado: 'afuera', actuo: false, ult: '', gano: 0 });
           log(`${nom(p.pid)} entra al torneo${arrancada() ? ' (entrada tardía)' : ''}`); continue;
         }
@@ -447,6 +541,7 @@ function crearSala(code, guardado, reglas, extra) {
         if (c.pendA) { a.fichas += s.cfg.fichasAddon; c.addon = 1; c.retiro = false; c.pagado = Math.round((c.pagado + s.cfg.precioAddon) * 100) / 100; c.pendA = 0; }
       }
       for (const a of s.asientos) { const c = s.cuentas[a.id]; if (c && c.pend > 0) { a.fichas += c.pend * s.caja; c.cajas += c.pend; s.recompras += c.pend; c.pend = 0; } }
+      if (multi() && balancear()) return;
       if (!s.pausa && arrancada() && s.asientos.filter(a => a.fichas > 0).length >= 2) {
         if (s.fase === 'espera' && !s.esperaDesde) s.esperaDesde = Date.now();
         const left = s.fase === 'espera' ? 4000 - (Date.now() - s.esperaDesde) : s.finAt + PAUSA - Date.now();
@@ -463,19 +558,23 @@ function crearSala(code, guardado, reglas, extra) {
     const vivos = s.asientos.filter(a => !(s.cuentas[a.id] || {}).eliminado);
     const caen = vivos.filter(a => { const c = s.cuentas[a.id] || {}; return a.fichas <= 0 && !c.pendR && !c.pendA && (c.retiro || !puedeRecomprar(a.id)); })
       .sort((x, y) => (x.inicio || 0) - (y.inicio || 0)); // el que tenía menos al empezar la mano queda más abajo
+    const base = multi() ? vivosT() : vivos.length;
     caen.forEach((a, k) => {
-      const c = cta(a.id); c.eliminado = true; c.puesto = vivos.length - k;
+      const c = cta(a.id); c.eliminado = true; c.puesto = base - k;
       log(`${nom(a.id)} queda afuera en el puesto ${c.puesto}`); avisar(a.id, `Quedaste afuera del torneo en el puesto ${c.puesto}.`);
       if (players[a.id]) players[a.id].sentado = false;
     });
     if (caen.length) s.asientos = s.asientos.filter(a => !caen.includes(a));
+    if (multi()) { if (vivosT() === 1 && Object.values(s.cuentas).filter(x => x.entradas).length >= 2) { finTorneoTodos(); return true; } return false; }
     const quedan = s.asientos.filter(a => !(s.cuentas[a.id] || {}).eliminado);
     if (quedan.length === 1 && Object.values(s.cuentas).filter(x => x.entradas).length >= 2 && quedan[0].fichas > 0) { cerrarMesa(null); return true; }
     return false;
   }
   function cerrarTorneo() {
     const c = s.cfg, ids = Object.keys(s.cuentas).filter(id => s.cuentas[id].entradas);
-    const fichasDe = id => { const a = s.asientos[sIdx(id)], x = s.cuentas[id]; return (a ? a.fichas : 0) + (x.pendR ? c.fichasRecompra : 0) + (x.pendA ? c.fichasAddon : 0); };
+    const fichasDe = id => { const x = s.cuentas[id]; let f = 0;
+      for (const sa of (multi() ? misMesas() : [null])) { const st = sa ? sa.st : s, a = st.asientos.find(z => z.id === id); if (a) f += a.fichas + (st.fase === 'apuestas' ? a.total : 0); const q = sa && T().cola[sa.code]; if (q) for (const e of q) if (e.pid === id) f += e.fichas; }
+      return f + (x.pendR ? c.fichasRecompra : 0) + (x.pendA ? c.fichasAddon : 0); };
     for (const id of ids) { const x = s.cuentas[id]; // si se termina antes: lo que no se jugó se cobra igual (se pidió)
       if (x.pendR) { x.recompras = (x.recompras || 0) + 1; x.cajas++; x.pagado += c.precioRecompra; }
       if (x.pendA) { x.addon = 1; x.pagado += c.precioAddon; } }
@@ -485,7 +584,7 @@ function crearSala(code, guardado, reglas, extra) {
     let pr = c.premios.slice(0, ids.length); const tp = pr.reduce((a, b) => a + b, 0) || 1; pr = pr.map(x => x / tp);
     const premioC = pr.map(x => Math.floor(pozoC * x)); if (premioC.length) premioC[0] += pozoC - premioC.reduce((a, b) => a + b, 0);
     const filas = ids.map(id => { const x = s.cuentas[id], premio = premioC[x.puesto - 1] || 0, pag = Math.round(x.pagado * 100);
-      return { id, usuarioId: (players[id] && players[id].usuarioId) || null, nombre: nom(id), puesto: x.puesto, fichas: x.eliminado ? 0 : fichasDe(id),
+      return { id, usuarioId: (players[id] && players[id].usuarioId) || x.uid || null, nombre: players[id] ? nom(id) : (x.nombre || 'Jugador'), puesto: x.puesto, fichas: x.eliminado ? 0 : fichasDe(id),
         cajas: x.cajas || 1, recompras: x.recompras || 0, addon: x.addon || 0, pagado: pag / 100, premio: premio / 100, cent: premio - pag }; }).sort((a, b) => a.puesto - b.puesto);
     const pagos = pagosMinimos(filas.map(f => ({ ...f, neto: f.cent }))).map(p => ({ ...p, monto: p.monto / 100, fichas: 0 }));
     for (const f of filas) { f.neto = f.cent / 100; delete f.cent; }
@@ -496,6 +595,7 @@ function crearSala(code, guardado, reglas, extra) {
   // Cerrar la mesa: cuentas finales, quién le paga a quién, y se guarda en el balance de cada uno
   function cerrarMesa(pid) {
     if (s.fase === 'apuestas') return avisar(pid, 'Esperá que termine la mano para cerrar la mesa.');
+    if (multi()) { if (misMesas().some(sa => sa.st.fase === 'apuestas')) return avisar(pid, 'Esperá que terminen las manos en todas las mesas.'); finTorneoTodos(); return; }
     if (torneo()) { s.cierre = cerrarTorneo(); return cerrado(pid); }
     const c = s.cfg, filas = [], eq = equiv(c);
     for (const [id, x] of Object.entries(s.cuentas)) {
@@ -518,7 +618,7 @@ function crearSala(code, guardado, reglas, extra) {
     clearTimeout(tNext); clearTimeout(tTurno); turnoKey = ''; pausarReloj(true);
     s.fase = 'cerrada'; s.turno = null; s.turnoHasta = 0;
     log(pid ? `${nom(pid)} ${torneo() ? 'terminó el torneo' : 'cerró la mesa'}` : `Terminó el torneo: ganó ${s.cierre.filas[0] ? s.cierre.filas[0].nombre : ''}`);
-    db.guardarCierre(code, { ...s.cierre, reglas: c }).then(id => { s.cierre.guardado = !!id; s.cierre.id = id; s.v++; emitir(); guardar(); })
+    if (!multi() || code === s.cfg.torneoId) db.guardarCierre(code, { ...s.cierre, reglas: c }).then(id => { s.cierre.guardado = !!id; s.cierre.id = id; s.v++; emitir(); guardar(); })
       .catch(e => { console.error('No se pudo guardar el cierre', e.message); s.cierre.guardado = false; s.cierre.error = true; s.v++; emitir(); });
     s.v++; emitir(); guardar();
   }
@@ -563,8 +663,10 @@ function crearSala(code, guardado, reglas, extra) {
       tor = { iniciado: !!s.reloj.desde, jugado: jugado(), dur: durNivel(), nivelReloj: nivelAct(), abierta: periodoAbierto(),
         niveles: Array.from({ length: 30 }, (_, n) => ciegasNivel(s.cfg, n)), ante: ciegasNivel(s.cfg, s.nivel).ante,
         entradas: cs.length, recompras: cs.reduce((t, x) => t + (x.recompras || 0), 0), addons: cs.reduce((t, x) => t + (x.addon || 0), 0),
-        pozo: Math.round(cs.reduce((t, x) => t + x.pagado * 100, 0)) / 100, quedan: s.asientos.length,
-        afuera: Object.entries(s.cuentas).filter(([, x]) => x.eliminado).map(([id, x]) => ({ id, nombre: nom(id), puesto: x.puesto })).sort((a, b) => a.puesto - b.puesto) };
+        pozo: Math.round(cs.reduce((t, x) => t + x.pagado * 100, 0)) / 100, quedan: multi() && arrancada() ? vivosT() : s.asientos.length,
+        mesas: multi() ? misMesas().map(m => ({ sala: m.code, num: m.st.cfg.mesaNum || 1, n: cuentaMesa(m) })).sort((a, b) => a.num - b.num) : [],
+        mesaNum: s.cfg.mesaNum || 1, anotados: !arrancada() ? s.asientos.map(a => ({ id: a.id, nombre: nom(a.id), foto: players[a.id] && players[a.id].foto })) : null,
+        afuera: Object.entries(s.cuentas).filter(([, x]) => x.eliminado).map(([id, x]) => ({ id, nombre: players[id] ? nom(id) : (x.nombre || 'Jugador'), puesto: x.puesto })).sort((a, b) => a.puesto - b.puesto) };
     }
     return { ...s, sala: code, jugadores: jug, ahora: Date.now(), tor };
   }
@@ -588,6 +690,28 @@ function crearSala(code, guardado, reglas, extra) {
     get vacia() { return !Object.values(sockets).some(x => x.size); },
     datos: () => ({ s, Q, players, liderToken, ultimo }),
     setLider(tok) { liderToken = tok; },
+    get st() { return s; },
+    iniciarMtt() { s.cfg.torneoId = code; s.cfg.mesaNum = 1; s.mtt = { mesas: [code], cola: {} }; torneos[code] = this; guardar(); },
+    vincular(tok) { // una mesa del torneo usa las cuentas y el reloj de la principal
+      const m = torneos[s.cfg.torneoId]; if (!m || m.code === code) return;
+      s.cuentas = m.st.cuentas; s.reloj = m.st.reloj; if (tok) liderToken = tok;
+    },
+    arrancar() { s.iniciada = true; s.pausa = false; s.esperaDesde = 1; tick(); },
+    recibir(p, fichas) {
+      const t = T(); if (!t) return; players[p.pid] = { ...(players[p.pid] || {}), ...p, sentado: true }; delete players[p.pid].movido;
+      (t.cola[code] = t.cola[code] || []).push({ pid: p.pid, fichas }); torneos[s.cfg.torneoId].tocar(); tick();
+    },
+    tocar() { guardar(); },
+    tickExt() { tick(); },
+    avisoTodos(txt) { log(txt); for (const pid of Object.keys(sockets)) avisar(pid, txt); emitir(); },
+    cerrarCon(cierre) { if (s.fase === 'cerrada') return; s.cierre = cierre; cerrado(null); },
+    ctrl(cmd, pid) { // pausa, guardar y retomar se aplican en todas las mesas del torneo
+      if (cmd === 'guardar') congelar(`${nom(pid)} guardó el torneo para otro día`);
+      else if (cmd === 'retomar') descongelar(pid);
+      else if (cmd === 'pausaOn') { s.pausa = true; pausarReloj(true); log('El líder paró el reloj del torneo'); }
+      else if (cmd === 'pausaOff') { s.pausa = false; pausarReloj(false); log('Se reanuda el torneo'); }
+      tick();
+    },
     renombrar(uid, nombre) { let cambio = false; for (const p of Object.values(players)) if (p.usuarioId === uid) { p.apodo = nombre; cambio = true; } if (cambio) emitir(); },
     get info() { return { cfg: s.cfg, fase: s.fase, sentados: Object.values(players).filter(p => p.sentado).length, conectados: Object.values(players).filter(p => p.sentado && online(p.pid)).length, jugadores: s.asientos.map(a => nom(a.id)), guardada: s.guardada || 0 }; },
     devolverTodo() { // antes de borrar una mesa abierta: cada uno recupera sus fichas
@@ -599,6 +723,7 @@ function crearSala(code, guardado, reglas, extra) {
       if (!p) { const pid = crypto.randomBytes(6).toString('hex'); p = players[pid] = { pid, token: tok, apodo: '', sentado: false }; }
       if (user) { p.usuarioId = user.id; p.apodo = user.nombre; p.foto = fotoUrl(user); }
       p.miembro = !!extra.miembro; clearTimeout(ausentes[p.pid]); p.comprando = false;
+      if (multi() && arrancada() && sIdx(p.pid) < 0) { const d = dondeEsta(p.pid); if (d && d.code !== code) setTimeout(() => avisarMudar(p.pid, d), 300); }
       if (!s.lider && tok === liderToken) s.lider = p.pid;
       so.data.pid = p.pid; so.data.sala = code;
       (sockets[p.pid] = sockets[p.pid] || new Set()).add(so);
@@ -609,7 +734,7 @@ function crearSala(code, guardado, reglas, extra) {
     },
     salir(so) {
       const pid = so.data.pid; if (sockets[pid]) sockets[pid].delete(so);
-      if (torneo() && s.reloj.desde && !s.guardada && s.fase !== 'cerrada' && !Object.values(sockets).some(x => x.size)) { congelar('Se fueron todos: el torneo quedó guardado y el reloj se paró solo'); guardar(); }
+      if (torneo() && s.reloj.desde && !s.guardada && s.fase !== 'cerrada' && !Object.values(sockets).some(x => x.size) && !misMesas().some(m => m.code !== code && !m.vacia)) { congelar('Se fueron todos: el torneo quedó guardado y el reloj se paró solo'); guardar(); }
       emitir();
       // mesas abiertas: si te desconectás y no volvés en 90 segundos, te levantamos y tus fichas vuelven a tu saldo
       const p = players[pid];
@@ -646,7 +771,9 @@ function crearSala(code, guardado, reglas, extra) {
       if (arrancada() || s.fase === 'cerrada') return;
       const p = players[pid]; if (!esLider(pid) && !(p && p.sentado && !online(s.lider))) return;
       if (s.asientos.filter(a => a.fichas > 0).length < 2) return avisar(pid, 'Hacen falta al menos dos sentados para empezar.');
+      if (multi() && s.asientos.length > s.cfg.porMesa) repartirMesas();
       s.iniciada = true; s.pausa = false; s.esperaDesde = 1; arrancarReloj(); log(`${nom(pid)} arrancó ${torneo() ? 'el torneo' : 'la partida'}`); tick();
+      for (const sa of misMesas()) if (sa.code !== code) sa.arrancar();
     },
     revelar(pid, i) { revelar(pid, i); },
     orejaMov(pid, d) { orejaMov(pid, d); },
@@ -692,6 +819,12 @@ function crearSala(code, guardado, reglas, extra) {
         if (!a || t === pid) return;
         aplicar(t, d.tipo === 'fold' || a.apuesta < s.max ? 'fold' : 'check', 0, true);
       }
+      else if (multi() && ['guardar', 'retomar', 'pausa'].includes(d.cmd)) {
+        const c2 = d.cmd === 'pausa' ? (s.guardada ? 'retomar' : s.pausa ? 'pausaOff' : 'pausaOn') : d.cmd;
+        for (const sa of misMesas()) if (sa.code !== code) sa.ctrl(c2, pid);
+        if (c2 === 'guardar') congelar(`${nom(pid)} guardó el torneo para otro día`); else if (c2 === 'retomar') descongelar(pid);
+        else if (c2 === 'pausaOn') { s.pausa = true; pausarReloj(true); log('El líder paró el reloj del torneo'); } else { s.pausa = false; pausarReloj(false); log('Se reanuda el torneo'); }
+      }
       else if (d.cmd === 'guardar') congelar(`${nom(pid)} guardó ${torneo() ? 'el torneo' : 'la mesa'} para otro día`);
       else if (d.cmd === 'retomar') descongelar(pid);
       else if (d.cmd === 'pausa' && s.guardada) descongelar(pid);
@@ -735,7 +868,7 @@ function crearSala(code, guardado, reglas, extra) {
       else if (d.cmd === 'pasarMando' && jefe) {
         const p = players[String(d.pid)]; if (p && p.pid !== pid) { s.lider = p.pid; liderToken = p.token; s.colideres = s.colideres.filter(x => x !== p.pid); log(`${nom(p.pid)} ahora es el líder`); }
       }
-      else if (d.cmd === 'reset' && jefe) {
+      else if (d.cmd === 'reset' && jefe && !multi()) {
         const lider = s.lider, co = s.colideres, viejos = s.asientos.map(a => a.id), cfg0 = s.cfg; s = nuevaMesa(s.cfg); s.cfg = { ...s.cfg, grupoId: cfg0.grupoId, grupoNombre: cfg0.grupoNombre, grupoColor: cfg0.grupoColor }; s.lider = lider; s.colideres = co; Q = { mazo: [], cartas: {}, mano: 0 };
         viejos.forEach(id => { if (players[id]) players[id].sentado = true; }); log('Mesa reiniciada');
       }
@@ -792,7 +925,7 @@ const ack = f => (typeof f === 'function' ? f : () => {});
 const claveOk = c => /^\d{4}$/.test(c) || (c.length >= 6 && c.length <= 64);
 const nivelDe = id => NIVELES.find(n => n.id === id);
 // mesas de un grupo que siguen abiertas
-const mesasDeGrupo = gid => Object.values(salas).filter(sa => sa.info.cfg.grupoId === gid && sa.info.fase !== 'cerrada').map(sa => ({ sala: sa.code, jugadores: sa.info.jugadores, torneo: sa.info.cfg.modo === 'torneo', guardada: sa.info.guardada || 0 }));
+const mesasDeGrupo = gid => Object.values(salas).filter(sa => sa.info.cfg.grupoId === gid && sa.info.fase !== 'cerrada').map(sa => ({ sala: sa.code, jugadores: sa.info.jugadores, torneo: sa.info.cfg.modo === 'torneo', guardada: sa.info.guardada || 0, mesaNum: sa.info.cfg.torneoId && sa.info.cfg.torneoId !== sa.code ? sa.info.cfg.mesaNum : 0 }));
 async function datosGrupo(g, user) {
   const [ms, rk, ns] = await Promise.all([db.miembros(g.id), db.rankingGrupo(g.id, g.unidad), db.nochesGrupo(g.id, 15)]);
   return { grupo: { id: g.id, nombre: g.nombre, codigo: g.codigo, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, reglas: g.reglas, publico: g.publico, descripcion: g.descripcion, color: g.color, foto: fotoG(g), oficial: g.oficial },
@@ -944,12 +1077,12 @@ io.on('connection', so => {
       extra = { grupoId: g.id, grupoNombre: g.nombre, grupoColor: g.color };
       if (reglas.modo !== 'torneo' && !g.oficial) db.editarGrupo(g.id, { reglas: limpiarReglas(reglas) }).catch(() => {}); // "como siempre" del grupo
     }
-    const c = codigoNuevo(); salas[c] = crearSala(c, null, reglas, extra); salas[c].setLider(tok); guardarSala(c); cb({ sala: c });
+    const c = codigoNuevo(); salas[c] = crearSala(c, null, reglas, extra); salas[c].setLider(tok); if (salas[c].st.cfg.modo === 'torneo') salas[c].iniciarMtt(); guardarSala(c); cb({ sala: c });
   });
   /* torneos programados */
   const crearMesaGrupo = (g, reglas, tok) => {
     reglas = { ...reglas, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad };
-    const c = codigoNuevo(); salas[c] = crearSala(c, null, reglas, { grupoId: g.id, grupoNombre: g.nombre, grupoColor: g.color }); salas[c].setLider(tok); guardarSala(c); return c;
+    const c = codigoNuevo(); salas[c] = crearSala(c, null, reglas, { grupoId: g.id, grupoNombre: g.nombre, grupoColor: g.color }); salas[c].setLider(tok); if (salas[c].st.cfg.modo === 'torneo') salas[c].iniciarMtt(); guardarSala(c); return c;
   };
   async function torneoYRol(d, user) {
     const t = await db.torneoProg(Number(d && d.id)); if (!t) return {};
@@ -965,7 +1098,8 @@ io.on('connection', so => {
   so.on('torneoAnotar', async (d, cb) => { cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta.' });
     const { t, g, rol } = await torneoYRol(d, user); if (!t || !rol) return cb({ error: 'No sos parte de ese grupo.' });
     if (t.estado !== 'abierto') return cb({ error: 'Ese torneo ya arrancó: entrá a la mesa.' });
-    if (d.si && t.anotados.length >= t.reglas.maxJug && !t.anotados.includes(user.id)) return cb({ error: `Ya se anotaron ${t.reglas.maxJug}, que es el máximo de la mesa.` });
+    const tope = t.reglas.maxTotal || t.reglas.maxJug;
+    if (d.si && t.anotados.length >= tope && !t.anotados.includes(user.id)) return cb({ error: `Ya se anotaron ${tope}, que es el máximo del torneo.` });
     try { await db.anotarTorneo(t.id, user.id, !!d.si); cb(await datosGrupo(g, user)); } catch (e) { cb({ error: 'No se pudo. Probá de nuevo.' }); }
   });
   so.on('torneoArrancar', async (d, cb) => { cb = ack(cb); const { tok, user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta.' });
@@ -1143,6 +1277,7 @@ io.on('connection', so => {
   so.on('hola', async d => {
     const { tok, user } = await ident(d), c = codigo(d && d.sala);
     if (!user && tok.length < 16) return;
+    if (!salas[c] && aliasSala[c] && salas[aliasSala[c]]) { so.emit('mudar', { sala: aliasSala[c] }); return; }
     if (!salas[c]) { so.emit('noSala', { sala: c }); return; }
     if (so.data.sala && so.data.sala !== c && salas[so.data.sala]) salas[so.data.sala].salir(so);
     const gid = salas[c].info.cfg.grupoId, miembro = !!(gid && user && await db.rolEn(gid, user.id).catch(() => null));
@@ -1166,7 +1301,11 @@ io.on('connection', so => {
 
 (async () => {
   await db.init();
-  try { const m = await db.cargarMesas(18); for (const [c, g] of Object.entries(m)) salas[c] = crearSala(c, g); console.log(`Mesas recuperadas: ${Object.keys(m).length}`); }
+  try { const m = await db.cargarMesas(18); for (const [c, g] of Object.entries(m)) salas[c] = crearSala(c, g);
+    for (const [c, sa] of Object.entries(salas)) if (sa.st.mtt && sa.st.cfg.torneoId === c) torneos[c] = sa;
+    for (const sa of Object.values(salas)) if (sa.st.cfg.torneoId && !sa.st.mtt) sa.vincular();
+    for (const m of Object.values(torneos)) m.st.mtt.mesas = m.st.mtt.mesas.filter(c => salas[c]);
+    console.log(`Mesas recuperadas: ${Object.keys(m).length}`); }
   catch (e) { console.error('No se pudieron recuperar las mesas', e.message); }
   console.log(ADMINS.length ? `Admin: ${ADMINS.join(', ')}` : 'Admin: ninguno (falta ADMIN_USUARIO en Render)');
   server.listen(PORT, () => console.log(`Mesas abiertas en el puerto ${PORT}`));
