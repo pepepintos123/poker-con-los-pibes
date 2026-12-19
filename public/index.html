@@ -114,7 +114,7 @@ const sfx={ctx:null,
     g.gain.exponentialRampToValueAtTime(.12,c.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+.25);o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.3)}};
 ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{if(sonido&&!sfx.ctx)sfx.on()},{once:true}));
 let confirmMazo=0;
-let S=null,me=null,myCards=null,myCardsMano=-1,sentV=-1,confirmReset=false,confirmBuy=false,buyV=-1,skew=0,subiendo=false,montoSubir=0;
+let S=null,me=null,myCards=null,myCardsMano=-1,arriba=null,sentV=-1,confirmReset=false,confirmBuy=false,buyV=-1,skew=0,subiendo=false,montoSubir=0;
 const REGLAS_DEF={caja:5000,valor:5000,eqF:1,eqV:1,unidad:'pesos',sb:100,bb:200,subida:'manual',cadaMin:30,cadaCajas:4,umbral:1000,maxCajas:0,aprobarCompras:false,entrada:'libre',maxJug:9,tiempo:0};
 const cfgDe=()=>({...REGLAS_DEF,...(S&&S.cfg||{})});
 const soyLider=()=>!!(S&&me&&(S.lider===me.pid||(S.colideres||[]).includes(me.pid)));
@@ -296,7 +296,7 @@ function ajustarCaja(c){
   if(c.umbral>c.caja)c.umbral=Math.max(0,...LISTAS.umbral.filter(x=>x<=c.caja))}
 function idxCerca(list,v){let b=0;list.forEach((x,i)=>{if(Math.abs(x-v)<Math.abs(list[b]-v))b=i});return b}
 /* ---------- torneos ---------- */
-const TORNEO_DEF={modo:'torneo',precio:0,caja:10000,sb:50,bb:100,cadaMin:15,estructura:'normal',anteDesde:0,maxRecompras:1,hastaNivel:4,umbral:0,recompraCuando:'sinFichas',porMesa:9,mesaFinal:9,maxTotal:9,
+const TORNEO_DEF={modo:'torneo',precio:0,caja:10000,sb:50,bb:100,cadaMin:15,estructura:'normal',anteDesde:0,maxRecompras:1,hastaNivel:4,umbral:0,recompraCuando:'sinFichas',porMesa:9,mesaFinal:9,maxTotal:9,lugar:'azar',vistaArriba:false,
   mismaRecompra:true,fichasRecompra:10000,precioRecompra:0,addon:false,fichasAddon:10000,precioAddon:0,premios:[65,35],maxJug:9,tiempo:30,entrada:'libre'};
 const PREMIOS=[[100],[65,35],[50,30,20],[45,25,18,12],[40,25,15,12,8]];
 const MULT_T=[1,1.5,2,3,4,5,6,8,10,12,15,20,25,30,40,50,60,80,100,120,150,200,250,300,400,500,600,800,1000];
@@ -307,16 +307,17 @@ const plataT=(n,c)=>enU(n,{f:1,v:1,u:(c&&c.unidad)||'pesos'});
 const ciegaTxt=l=>`${fmt(l.sb)}/${fmt(l.bb)}${l.ante?` · ante ${fmt(l.ante)}`:''}`;
 const premiosTxt=L=>L.map((x,i)=>`${i+1}° ${String(x).replace('.',',')}%`).join(' · ');
 const cuandoRecTxt=c=>c.recompraCuando==='cualquiera'?'en cualquier momento':c.recompraCuando==='umbral'?`con ${fmt(c.umbral)} fichas o menos`:'apenas te quedás sin fichas';
-function mesasTxt(c){const P=c.porMesa||c.maxJug||9,M=c.maxTotal||P,F=c.mesaFinal||P;return M>P?`Hasta ${M} jugadores en mesas de ${P}; mesa final de ${F}`:`Hasta ${P} jugadores, en una mesa`}
+function mesasTxt(c){const P=c.porMesa||c.maxJug||9,M=c.maxTotal||P,F=c.mesaFinal||P;return M>P?`Hasta ${M} jugadores en mesas de ${P}; mesa final de ${F}; ${c.lugar==='elegir'?'cada uno elige su mesa':'las mesas se arman al azar'}`:`Hasta ${P} jugadores, en una mesa`}
+const arribaTxt=c=>c.vistaArriba?'El que queda afuera ve las cartas de todos':'El que queda afuera no ve las cartas de nadie';
 function planMesas(c){const P=c.porMesa||9,M=c.maxTotal||P,F=Math.min(c.mesaFinal||P,9);if(M<=P)return`Se juega en una sola mesa de hasta ${P}.`;
   const k=Math.ceil(M/P),por=Math.ceil(M/k);
-  return`Si se anotan ${M}, arrancan ${k} mesas de ${por===Math.floor(M/k)?por:`${Math.floor(M/k)} o ${por}`}, armadas al azar. A medida que la gente queda afuera, las mesas se juntan solas y se pasa gente de una a otra para que queden parejas. Cuando quedan ${F}, se juega la mesa final.`}
+  return`Si se anotan ${M}, arrancan ${k} mesas de ${por===Math.floor(M/k)?por:`${Math.floor(M/k)} o ${por}`}, ${c.lugar==='elegir'?'cada uno elige en cuál se sienta':'armadas al azar'}. A medida que la gente queda afuera, las mesas se juntan solas y se pasa gente de una a otra para que queden parejas. Cuando quedan ${F}, se juega la mesa final.`}
 function reglasTorneoTxt(c){
   const rec=c.maxRecompras?`${c.maxRecompras>=99?'Recompras sin límite':c.maxRecompras===1?'1 recompra':c.maxRecompras+' recompras'} por jugador, ${cuandoRecTxt(c)}: ${fmt(c.fichasRecompra)} fichas${c.precioRecompra?' por '+plataT(c.precioRecompra,c):''}`:'Sin recompras';
   return[`Entrada${c.precio?' de '+plataT(c.precio,c):' gratis'}: ${fmt(c.caja)} fichas`,`Ciegas ${fmt(c.sb)}/${fmt(c.bb)} al empezar; suben cada ${c.cadaMin} minutos${c.estructura==='rapida'?' (se duplican)':''}`,
     c.anteDesde?`Ante desde el nivel ${c.anteDesde} (lo pone la ciega grande)`:'Sin ante',rec,
     c.addon?`Add-on una vez: ${fmt(c.fichasAddon)} fichas${c.precioAddon?' por '+plataT(c.precioAddon,c):''}`:'Sin add-on',
-    `Recompras, add-on y entrada tardía hasta el nivel ${c.hastaNivel}`,`Premios: ${premiosTxt(c.premios)}`,mesasTxt(c),c.tiempo?`${c.tiempo} segundos por jugada`:'Sin tiempo por jugada']}
+    `Recompras, add-on y entrada tardía hasta el nivel ${c.hastaNivel}`,`Premios: ${premiosTxt(c.premios)}`,mesasTxt(c),arribaTxt(c),c.tiempo?`${c.tiempo} segundos por jugada`:'Sin tiempo por jugada']}
 function abrirTorneo(g){let prev={};try{prev=JSON.parse(localStorage.getItem('pokerTorneo')||'{}')}catch(e){}
   const eqv=+g.eqV||0;cfgEdit={...TORNEO_DEF,precio:eqv&&String(g.unidad).toLowerCase()==='pesos'?5000:0,...prev,modo:'torneo',eqF:g.eqF,eqV:g.eqV,unidad:g.unidad,grupoId:g.id,grupoNombre:g.nombre,grupoCodigo:g.codigo,cuandoModo:'ahora',fecha:'',hora:'21:00'};
   enReglas=true;reglasAbiertas=false;vista();renderReglas();scrollTo(0,0)}
@@ -336,7 +337,8 @@ function mensajeTorneo(c,cuando,link){
     `🔁 Recompras: ${rec}`,
     c.addon?`➕ Add-on: ${fmt(c.fichasAddon)} fichas${c.precioAddon?' por '+plataT(c.precioAddon,c):''}, una vez`:'',
     `🏅 Premios: ${premiosTxt(c.premios)}`,
-    `👥 ${mesasTxt(c)}${c.tiempo?` · ${c.tiempo} s por jugada`:''}`,'',
+    `👥 ${mesasTxt(c)}${c.tiempo?` · ${c.tiempo} s por jugada`:''}`,
+    c.vistaArriba?'👀 Cuando quedás afuera, ves las cartas de todos':'',
     cuando?`Anotate en Pokerhood: ${link}`:`Entrá al grupo en Pokerhood: ${link}`].filter((x,i,a)=>x!==''||a[i-1]!=='').join('\n')}
 function torneosHtml(G){const L=G.torneos||[];if(!L.length)return'';
   return`<section class="box"><div class="ihd">${ic('gana',34)}<h2 style="font-size:17px">Próximos torneos</h2></div>${L.map(t=>{const r=t.reglas,n=t.anotados.length;
@@ -398,7 +400,10 @@ function renderTorneo(){
       <div><div style="font-size:15px;margin-bottom:8px">Jugadores por mesa</div>${seg('porMesa',[[4,'4'],[5,'5'],[6,'6'],[8,'8'],[9,'9']])}</div>
       ${st('maxTotal','Máximo de anotados',c.maxTotal)}
       ${c.maxTotal>c.porMesa?`<div><div style="font-size:15px;margin-bottom:8px">La mesa final es de</div>${seg('mesaFinal',[[4,'4'],[5,'5'],[6,'6'],[7,'7'],[8,'8'],[9,'9']])}</div>`:''}
-      <p class="note" style="margin:0">${esc(planMesas(c))}</p></section>
+      ${c.maxTotal>c.porMesa?`<div><div style="font-size:15px;margin-bottom:8px">¿Dónde se sienta cada uno?</div>${seg('lugar',[['azar','Al azar'],['elegir','Cada uno elige']])}</div>`:''}
+      <p class="note" style="margin:0">${esc(planMesas(c))}</p>
+      ${tg('vistaArriba','Vista de arriba: el que queda afuera ve las cartas de todos',!!c.vistaArriba)}
+      ${c.vistaArriba?'<p class="note" style="margin:0">Ojo: el que quedó afuera podría pasarle las cartas a alguien que sigue jugando.</p>':''}</section>
     <section class="box sec"><h2 style="font-size:16px">Mensaje para el grupo</h2>
       <p class="note" style="margin:0">Mandalo antes de crearlo, así ven las reglas y confirman si juegan.</p>
       <pre class="tMsg" id="tMsg"></pre>
@@ -425,7 +430,7 @@ function renderTorneo(){
     re()});
   const tc=$('#tCaja');tc.onfocus=()=>{tc.value=String(c.caja);tc.select()};tc.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();tc.blur()}};
   tc.onblur=()=>{const n=parseInt(tc.value.replace(/\D/g,''),10);if(n)c.caja=Math.max(500,Math.min(1000000,n));if(c.bb>c.caja){c.sb=Math.max(1,Math.floor(c.caja/40));c.bb=Math.max(2,Math.floor(c.caja/20))}re()};
-  v.querySelectorAll('[data-tseg]').forEach(b=>b.onclick=()=>{const k=b.dataset.tseg;c[k]=['estructura','cuandoModo','recompraCuando'].includes(k)?b.dataset.v:+b.dataset.v;
+  v.querySelectorAll('[data-tseg]').forEach(b=>b.onclick=()=>{const k=b.dataset.tseg;c[k]=['estructura','cuandoModo','recompraCuando','lugar'].includes(k)?b.dataset.v:+b.dataset.v;
     if(k==='recompraCuando'&&c.recompraCuando==='umbral'&&!(c.umbral>0&&c.umbral<c.caja))c.umbral=Math.round(c.caja/2/500)*500||500;
     if(k==='porMesa'){c.maxJug=c.porMesa;if(c.maxTotal<c.porMesa)c.maxTotal=c.porMesa;if(c.mesaFinal>9)c.mesaFinal=9}
     if(k==='cuandoModo'&&c.cuandoModo==='otro'&&!c.fecha)c.fecha=isoLocal(new Date(Date.now()+864e5));re()});
@@ -994,7 +999,7 @@ socket.on('yo',d=>{me=d;if(d.apodo)try{localStorage.setItem('apodo',d.apodo)}cat
 socket.on('estado',d=>{if(d.sala!==sala)return;S=d;if(d.ahora)skew=d.ahora-Date.now();render()});
 socket.on('aviso',t=>flash(t));
 socket.on('mudar',d=>{if(!d||!d.sala)return;flash(d.mesa?`Te pasaron a la mesa ${d.mesa} del torneo`:'Esta mesa se juntó con otra');irSala(d.sala)});
-socket.on('cartas',d=>{if(d&&Array.isArray(d.cartas)){myCards=d.cartas.filter(okCard);myCardsMano=d.mano}else{myCards=null;myCardsMano=-1}render()});
+socket.on('cartas',d=>{arriba=d&&d.todas?{mano:d.mano,c:d.todas}:null;if(d&&Array.isArray(d.cartas)){myCards=d.cartas.filter(okCard);myCardsMano=d.mano}else{myCards=null;myCardsMano=-1}render()});
 const enviar=(tipo,extra={})=>{sentV=S?S.v:-1;subiendo=false;socket.emit('accion',{tipo,...extra});render()};
 const cmd=(c,extra={})=>socket.emit('lider',{cmd:c,...extra});
 let flashT;function flash(t){$('#msg').textContent=t;clearTimeout(flashT);flashT=setTimeout(render,4000)}
@@ -1011,9 +1016,22 @@ $('#bInvitar').onclick=()=>{$('#sheet').hidden=!$('#sheet').hidden};
 $('#bLider').onclick=()=>$('#hostPanel').scrollIntoView({behavior:'smooth',block:'start'});
 
 // Lugar de cada asiento: vos siempre abajo; los de los costados quedan fuera de la franja central (cartas y pozo)
+function mesitasHtml(s){ // antes de empezar: todas las mesas posibles, con quién está sentado en cada una
+  const L=s.tor.anotados,P=s.cfg.porMesa||9,k=Math.max(1,s.tor.mesitas||Math.ceil((L.length+1)/P)),yo=me&&L.find(x=>x.id===me.pid);
+  const elige=s.cfg.lugar==='elegir',puedo=elige&&cuenta&&(yo||!(S.cfg.grupoId&&me&&me.miembro===false))&&L.length<(s.cfg.maxTotal||P)+(yo?1:0);
+  const mesa=m=>{const ocup=new Map(L.filter(x=>x.m===m).map(x=>[x.i,x]));let h='';
+    for(let i=0;i<P;i++){const ang=-Math.PI/2+i*2*Math.PI/P,x=50+46*Math.cos(ang),y=50+44*Math.sin(ang),o=ocup.get(i);
+      h+=o?`<span class="mSeat${yo&&o.id===yo.id?' yo':''}" style="left:${x}%;top:${y}%" title="${esc(o.nombre)}">${av(o.foto,o.nombre,30)}</span>`
+        :`<${puedo?'button type="button"':'span'} class="mSeat libre" data-m="${m}" data-i="${i}" style="left:${x}%;top:${y}%" aria-label="Sentarme en la mesa ${m+1}">${puedo?'+':''}</${puedo?'button':'span'}>`}
+    const noms=[...ocup.values()].sort((a,b)=>a.i-b.i).map(o=>yo&&o.id===yo.id?'<b>Vos</b>':esc(o.nombre));
+    return`<div class="mesita${yo&&yo.m===m?' mia':''}"><div class="mTit"><b>Mesa ${m+1}</b><span>${ocup.size} de ${P}</span></div><div class="mOval"><div class="mFelt"></div>${h}</div><p class="mNoms">${noms.join(', ')||'Vacía'}</p></div>`};
+  return`<div class="lobbyT"><div class="lobbyH"><b>${L.length} anotado${L.length===1?'':'s'} <span class="note">de ${s.cfg.maxTotal}</span></b>
+    <span class="note">${yo?`Estás en la mesa ${yo.m+1}${elige?'. Tocá otro lugar libre para cambiarte':''}`:elige?'Tocá un lugar libre o sentate al azar':'Te sentamos en una mesa al azar'}. Al empezar se emparejan las mesas.</span></div>
+    <div class="mesitas">${Array.from({length:k},(_,m)=>mesa(m)).join('')}</div>
+    ${!yo&&s.fase!=='cerrada'?`<button class="b-main b-big lobbyBtn" id="bSitLobby">Sentarme</button>`:''}</div>`}
 function lugar(k,n){
   const ang=(90+k*360/n)*Math.PI/180,c=Math.cos(ang),s=Math.sin(ang);
-  const x=50+41*c,y=50+43*s;
+  const x=50+41*c,y=Math.max(12,50+43*s); // el de arriba no se sube encima de la barra
   return{x,y,lado:x<38?'l':x>62?'r':y<50?'t':'b'};
 }
 /* ===== Animación de la mesa =====
@@ -1120,6 +1138,7 @@ function render(){
     const dealt=c=>animAttr(anim.dealT+(c*orden._n+(orden[a.id]||0))*DEAL_GAP,DEAL_DUR,'dealIn',`--dx:${dx};--dy:${dy}`);
     let cards='',show=false;
     if(a.ver&&a.ver.length){show=true;cards=a.ver.map((c,i)=>card(c,anim.ver[a.id]!==undefined&&(nowMs()-anim.ver[a.id]<FLIP_DUR+200||anim.ver[a.id]>nowMs())?animAttr(anim.ver[a.id]+i*120,FLIP_DUR,'revealIn'):'')).join('')}
+    else if(!isMe&&arriba&&arriba.mano===s.mano&&arriba.c[a.id]&&(inHand||a.estado==='fold')&&nowMs()-anim.dealT>dealTotal(s)){show=true;cards=arriba.c[a.id].filter(okCard).map(c=>card(c)).join('').replace(/class="card/g,`class="card arr${a.estado==='fold'?' fo':''}`)}
     else if(!isMe&&(inHand||a.estado==='fold'))cards=a.estado==='fold'&&nowMs()-anim.dealT>dealTotal(s)?'':card(null,dealt(0))+card(null,dealt(1));
     else if(isMe&&a.estado!=='afuera'&&anim.dealT>nowMs()-dealTotal(s))cards=card(null,dealt(0))+card(null,dealt(1));
     const cls=['seat',P.lado==='r'?'r':'',s.turno===a.id?'turn':'',a.estado==='fold'?'fold':'',a.estado==='afuera'&&s.fase==='apuestas'?'out':'',!suspenso&&s.fase==='fin'&&winners.has(a.id)?'win':'',j.online===false?'off':''].join(' ');
@@ -1131,10 +1150,10 @@ function render(){
   $('#table').dataset.color=(S&&S.cfg&&S.cfg.grupoColor)||'verde';
   const _antes=anima.snap();
   const lobby=esTorneo()&&s.tor&&s.tor.anotados&&(s.cfg.maxTotal||0)>(s.cfg.porMesa||9);
-  if(lobby){const L=s.tor.anotados,P=s.cfg.porMesa||9,k=Math.max(1,Math.ceil(L.length/P));
-    html=`<div class="lobbyT"><b>${L.length} anotado${L.length===1?'':'s'} <span class="note">de ${s.cfg.maxTotal}</span></b><span class="note">${L.length>P?`Al empezar se arman ${k} mesas de hasta ${P}, al azar`:`Con más de ${P} anotados se arman varias mesas`}</span>
-      <div class="lobbyL">${L.map(x=>`<span class="anotP">${av(x.foto,x.nombre,26)}<span>${esc(x.nombre)}</span></span>`).join('')}</div></div>`}
-  $('#seats').innerHTML=html;$('#table').classList.toggle('vacia',!n||lobby);
+  if(lobby)html=mesitasHtml(s);
+  $('#seats').innerHTML=html;$('#table').classList.toggle('vacia',!n||lobby);$('#table').classList.toggle('lobby',!!lobby);
+  if(lobby){$('#seats').querySelectorAll('.mSeat.libre[data-m]').forEach(b=>b.onclick=()=>socket.emit('sentarse',{lugar:{m:+b.dataset.m,i:+b.dataset.i}}));
+    const bl=$('#bSitLobby');if(bl)bl.onclick=()=>{if(cuenta)return socket.emit('sentarse',{});const f=$('#fSit'),ap=$('#apodo');if(ap&&ap.value.trim())f.requestSubmit();else if(ap){ap.focus();flash('Poné tu nombre para sentarte.')}}}
   anima.despues(s,_antes,suspenso);
   const com=(s.comunidad||[]).filter(okCard);
   const cr=s.fase==='apuestas'&&s.corrida&&s.corrida.prox?s.corrida:null,bd=$('#board');
@@ -1222,6 +1241,8 @@ function renderDock(){
     if($('#bIrSentar'))$('#bIrSentar').onclick=()=>{const sp=$('#seatPanel');sp.scrollIntoView({behavior:'smooth',block:'center'});const f=sp.querySelector('input,button');if(f)setTimeout(()=>f.focus({preventScroll:true}),350)};
     if($('#bEmpezar'))$('#bEmpezar').onclick=e=>{e.currentTarget.disabled=true;socket.emit('empezar')};
     return}
+  const cE=esTorneo()&&me&&(s.cuentas||{})[me.pid];
+  if(!a&&cE&&cE.eliminado){acts.innerHTML=`<p class="status">Quedaste afuera en el puesto <b>${cE.puesto}</b>${s.cfg.vistaArriba?' · estás viendo las cartas de todos':' · estás mirando'}</p>`;return}
   if(!a){acts.innerHTML='<p class="status">Todavía no estás sentado.</p><button class="b-main b-big" id="bIrSentar">Sentarme en la mesa</button>';
     $('#bIrSentar').onclick=()=>{const sp=$('#seatPanel');sp.scrollIntoView({behavior:'smooth',block:'center'});const f=sp.querySelector('input,button');if(f)setTimeout(()=>f.focus({preventScroll:true}),350)};return}
   if(s.corrida&&s.fase==='apuestas'){
@@ -1305,7 +1326,10 @@ function renderSeatPanel0(){
   if(!a&&!j.sentado&&S.cfg.grupoId&&cuenta&&me.miembro===false){p.innerHTML=`<h2>Tu lugar</h2><p class="aviso">Esta mesa es del grupo <b>${esc(S.cfg.grupoNombre||'')}</b> y vos no estás en el grupo. Pedile a alguien el link del grupo para sumarte, y después volvé a abrir esta mesa.</p>`;return}
   if(!a&&!j.sentado&&S.cfg.grupoId&&!cuenta){p.innerHTML=`<h2>Tu lugar</h2><p class="note">Esta mesa es del grupo ${esc(S.cfg.grupoNombre||'')}. Entrá a tu cuenta para jugar.</p><a class="btn b-main" href="./">Entrar a mi cuenta</a>`;return}
   if(esTorneo()&&!a){const c0=(S.cuentas||{})[me.pid];
-    if(c0&&c0.eliminado){p.innerHTML=`<h2>Tu lugar</h2><p class="aviso">Quedaste afuera en el puesto <b>${c0.puesto}</b>. Podés seguir mirando el torneo.</p>`;return}
+    if(c0&&c0.eliminado){const M=(S.tor&&S.tor.mesas)||[];
+      p.innerHTML=`<h2>Tu lugar</h2><p class="aviso">Quedaste afuera en el puesto <b>${c0.puesto}</b>. Podés seguir mirando el torneo${S.cfg.vistaArriba?', y con la vista de arriba ves las cartas de todos':''}.</p>
+        ${M.length>1?`<div style="font-size:15px;margin:12px 0 8px">Mirar otra mesa</div><div class="row">${M.map(m=>`<button class="small${m.sala===S.sala?' on':''}" data-ver="${esc(m.sala)}" ${m.sala===S.sala?'disabled':''}>Mesa ${m.num} · ${m.n}</button>`).join('')}</div>`:''}`;
+      p.querySelectorAll('[data-ver]').forEach(b=>b.onclick=()=>irSala(b.dataset.ver));return}
     if(S.tor&&S.tor.iniciado&&!S.tor.abierta&&!j.sentado){p.innerHTML=`<h2>Tu lugar</h2><p class="note" style="margin:0">La inscripción de este torneo ya cerró. Podés mirarlo.</p>`;return}}
   if(!a&&((S.solic||{}).entradas||{})[me.pid]){
     p.innerHTML=`<h2>Tu lugar</h2><p class="aviso">Le avisamos al líder que te querés sentar. Esperá que te acepte.</p><div class="row" style="margin-top:10px"><button id="bUp">Cancelar</button></div>`;

@@ -89,6 +89,7 @@ function reglasTorneo(r, caja) {
     maxTotal: num(r.maxTotal ?? r.porMesa ?? r.maxJug, 2, 200, num(r.porMesa ?? r.maxJug, 2, 9, 9)), maxJug: num(r.porMesa ?? r.maxJug, 2, 9, 9),
     fichasRecompra: num(r.fichasRecompra, 100, 1000000, caja), precioRecompra: dec2(r.precioRecompra ?? precio, 0, 100000000, precio),
     addon: !!r.addon, fichasAddon: num(r.fichasAddon, 100, 1000000, caja), precioAddon: dec2(r.precioAddon ?? precio, 0, 100000000, precio),
+    lugar: r.lugar === 'elegir' ? 'elegir' : 'azar', vistaArriba: !!r.vistaArriba, // dónde se sienta cada uno; si los eliminados ven las cartas
     premios: limpiarPremios(r.premios), maxCajas: 0, aprobarCompras: false,
   };
 }
@@ -273,6 +274,9 @@ function crearSala(code, guardado, reglas, extra) {
         setTimeout(() => { delete salas[code]; db.borrarMesa(code).catch(() => {}); }, 4000);
         return true;
       }
+    }
+    if (mesas.length > objetivo) { // una mesa con uno solo no reparte y no se revisa sola: la despertamos para que se junte
+      for (const m of otras) if (cuentaMesa(m) < 2 && m.st.fase !== 'apuestas' && m.st.fase !== 'cerrada') setTimeout(() => m.tickExt(), 0);
       return false;
     }
     if (mesas.length <= objetivo) { // balancear: si esta mesa tiene 2 o más que la más chica, pasa a uno
@@ -289,9 +293,46 @@ function crearSala(code, guardado, reglas, extra) {
     for (const x of t.cola[code]) if (sIdx(x.pid) < 0) s.asientos.push({ id: x.pid, fichas: x.fichas, apuesta: 0, total: 0, estado: 'afuera', actuo: false, ult: '', gano: 0 });
     t.cola[code] = []; torneos[s.cfg.torneoId].tocar();
   }
-  function repartirMesas() { // al empezar: se arman las mesas al azar, parejas en cantidad
-    const t = T(), ids = s.asientos.map(a => a.id).sort(() => Math.random() - 0.5), k = Math.ceil(ids.length / s.cfg.porMesa);
-    const grupos = Array.from({ length: k }, () => []); ids.forEach((id, i) => grupos[i % k].push(id));
+  // antes de empezar: cada anotado tiene una mesita y un lugar (elegido o al azar); se muestran las mesas posibles
+  const mesasPosibles = () => Math.max(1, Math.ceil(s.cfg.maxTotal / s.cfg.porMesa));
+  function syncPre() {
+    if (!multi() || arrancada() || !s.mtt) return null;
+    const pre = s.mtt.pre || (s.mtt.pre = {}), P = s.cfg.porMesa, ids = new Set(s.asientos.map(a => a.id));
+    for (const id of Object.keys(pre)) if (!ids.has(id)) delete pre[id];
+    const k0 = () => Math.min(mesasPosibles(), Math.max(1, Math.ceil((ids.size + 1) / P), ...Object.values(pre).map(x => x.m + 1)));
+    for (const id of ids) if (!pre[id]) {
+      const k = k0(), ocup = Array.from({ length: k }, (_, m) => Object.values(pre).filter(x => x.m === m).map(x => x.i));
+      const lib = ocup.map((o, m) => ({ m, n: o.length })).filter(x => x.n < P).sort((a, b) => a.n - b.n || Math.random() - 0.5)[0];
+      if (!lib) continue;
+      const libres = Array.from({ length: P }, (_, i) => i).filter(i => !ocup[lib.m].includes(i));
+      pre[id] = { m: lib.m, i: libres[Math.floor(Math.random() * libres.length)] };
+    }
+    return { pre, k: k0() };
+  }
+  function elegirLugar(pid, l) { // cada uno elige mesita y lugar (si el torneo lo deja)
+    if (!multi() || arrancada() || s.cfg.lugar !== 'elegir' || !l) return false;
+    const m = Math.floor(+l.m), i = Math.floor(+l.i), info = syncPre() || { pre: s.mtt.pre || (s.mtt.pre = {}), k: 1 };
+    if (!(m >= 0 && m < Math.max(info.k, 1) && m < mesasPosibles() && i >= 0 && i < s.cfg.porMesa)) return false;
+    if (Object.entries(info.pre).some(([id, x]) => id !== pid && x.m === m && x.i === i)) { avisar(pid, 'Ese lugar ya lo agarró otro.'); return true; }
+    info.pre[pid] = { m, i }; return true;
+  }
+  function gruposPre(ids, k) { // arma k mesas respetando lo elegido, y las empareja (no difieren en más de uno)
+    const pre = (s.mtt && s.mtt.pre) || {}, porM = new Map();
+    for (const id of ids) { const m = pre[id] ? pre[id].m : -1; if (!porM.has(m)) porM.set(m, []); porM.get(m).push(id); }
+    for (const L of porM.values()) L.sort((a, b) => ((pre[a] || {}).i ?? 99) - ((pre[b] || {}).i ?? 99));
+    const orden = [...porM.entries()].filter(([m]) => m >= 0).sort((a, b) => b[1].length - a[1].length || a[0] - b[0]);
+    const grupos = orden.slice(0, k).map(([, L]) => [...L]), pool = [...(porM.get(-1) || []), ...orden.slice(k).flatMap(([, L]) => L)];
+    while (grupos.length < k) grupos.push([]);
+    const tope = Math.ceil(ids.length / k), mezclar = L => L.sort(() => Math.random() - 0.5);
+    for (const g of grupos) while (g.length > tope) pool.push(g.splice(Math.floor(Math.random() * g.length), 1)[0]);
+    for (const id of mezclar(pool)) grupos.sort((a, b) => a.length - b.length)[0].push(id);
+    for (;;) { grupos.sort((a, b) => a.length - b.length); const a = grupos[0], b = grupos[grupos.length - 1]; if (b.length - a.length <= 1) break; a.push(b.splice(Math.floor(Math.random() * b.length), 1)[0]); }
+    return grupos.sort((a, b) => b.length - a.length);
+  }
+  function repartirMesas() { // al empezar: se arman las mesas (como se sentaron en las mesitas), parejas en cantidad
+    syncPre();
+    const t = T(), ids = s.asientos.map(a => a.id), k = Math.ceil(ids.length / s.cfg.porMesa), grupos = gruposPre(ids, k);
+    const ord = new Map(grupos[0].map((id, i) => [id, i])); s.asientos.sort((a, b) => (ord.get(a.id) ?? 99) - (ord.get(b.id) ?? 99));
     s.cfg.mesaNum = 1;
     for (let g = 1; g < k; g++) {
       const nc = codigoNuevo(); salas[nc] = crearSala(nc, null, s.cfg, { mesaNum: g + 1, torneoId: s.cfg.torneoId, grupoId: s.cfg.grupoId, grupoNombre: s.cfg.grupoNombre, grupoColor: s.cfg.grupoColor }); const ns = salas[nc];
@@ -657,7 +698,7 @@ function crearSala(code, guardado, reglas, extra) {
   function publico() {
     const jug = {};
     for (const p of Object.values(players)) jug[p.pid] = { apodo: p.apodo, sentado: !!p.sentado, online: online(p.pid), invitado: !p.usuarioId, foto: p.foto || null };
-    let tor = null;
+    let tor = null; const pre = torneo() ? syncPre() : null;
     if (torneo()) {
       const cs = Object.values(s.cuentas).filter(x => x.entradas);
       tor = { iniciado: !!s.reloj.desde, jugado: jugado(), dur: durNivel(), nivelReloj: nivelAct(), abierta: periodoAbierto(),
@@ -665,12 +706,16 @@ function crearSala(code, guardado, reglas, extra) {
         entradas: cs.length, recompras: cs.reduce((t, x) => t + (x.recompras || 0), 0), addons: cs.reduce((t, x) => t + (x.addon || 0), 0),
         pozo: Math.round(cs.reduce((t, x) => t + x.pagado * 100, 0)) / 100, quedan: multi() && arrancada() ? vivosT() : s.asientos.length,
         mesas: multi() ? misMesas().map(m => ({ sala: m.code, num: m.st.cfg.mesaNum || 1, n: cuentaMesa(m) })).sort((a, b) => a.num - b.num) : [],
-        mesaNum: s.cfg.mesaNum || 1, anotados: !arrancada() ? s.asientos.map(a => ({ id: a.id, nombre: nom(a.id), foto: players[a.id] && players[a.id].foto })) : null,
+        mesaNum: s.cfg.mesaNum || 1, anotados: !arrancada() ? s.asientos.map(a => ({ id: a.id, nombre: nom(a.id), foto: players[a.id] && players[a.id].foto, m: pre && pre.pre[a.id] ? pre.pre[a.id].m : 0, i: pre && pre.pre[a.id] ? pre.pre[a.id].i : -1 })) : null,
+        mesitas: pre ? pre.k : 0,
         afuera: Object.entries(s.cuentas).filter(([, x]) => x.eliminado).map(([id, x]) => ({ id, nombre: players[id] ? nom(id) : (x.nombre || 'Jugador'), puesto: x.puesto })).sort((a, b) => a.puesto - b.puesto) };
     }
     return { ...s, sala: code, jugadores: jug, ahora: Date.now(), tor };
   }
-  const cartasDe = pid => Q.mano === s.mano && Q.cartas[pid] ? { mano: s.mano, cartas: Q.cartas[pid] } : null;
+  const cartasDe = pid => {
+    if (torneo() && s.cfg.vistaArriba && s.cuentas[pid] && s.cuentas[pid].eliminado && Q.mano === s.mano && s.fase !== 'cerrada') return { mano: s.mano, cartas: null, todas: Q.cartas }; // vista de arriba
+    return Q.mano === s.mano && Q.cartas[pid] ? { mano: s.mano, cartas: Q.cartas[pid] } : null;
+  };
   function emitir() {
     if (tEmit) return;
     tEmit = setTimeout(() => {
@@ -740,8 +785,9 @@ function crearSala(code, guardado, reglas, extra) {
       const p = players[pid];
       if (s.cfg.abierta && p && p.sentado && !online(pid)) { clearTimeout(ausentes[pid]); ausentes[pid] = setTimeout(() => { if (!online(pid) && p.sentado) { p.sentado = false; if (s.turno === pid) aplicar(pid, 'fold', 0, 'tiempo'); tick(); } }, 90000); }
     },
-    sentarse(pid, apodo) {
+    sentarse(pid, apodo, lugar) {
       const p = players[pid]; if (!p || s.fase === 'cerrada') return;
+      if (lugar && p.sentado && sIdx(pid) >= 0) { if (elegirLugar(pid, lugar)) { s.v++; emitir(); guardar(); } return; } // ya anotado: se cambia de lugar
       if (s.cfg.grupoId && !p.miembro) return avisar(pid, `Esta mesa es del grupo ${s.cfg.grupoNombre || ''}. Pedile a alguien del grupo el link para sumarte.`);
       if (s.cfg.abierta) { // te sentás con fichas de tu saldo (entre 40 y 100 ciegas grandes)
         if (!p.usuarioId) return avisar(pid, 'Entrá a tu cuenta para jugar en las mesas abiertas.');
@@ -763,6 +809,7 @@ function crearSala(code, guardado, reglas, extra) {
       if (s.cfg.entrada === 'aprobacion' && !p.aprobado && !esLider(pid) && sIdx(pid) < 0 && !(s.cuentas[pid])) {
         s.solic.entradas[pid] = true; log(`${nom(pid)} quiere sentarse`); s.v++; emitir(); guardar(); return;
       }
+      if (lugar) elegirLugar(pid, lugar);
       p.sentado = true; tick();
     },
     parar(pid) { pararReloj(pid); },
@@ -1283,7 +1330,7 @@ io.on('connection', so => {
     const gid = salas[c].info.cfg.grupoId, miembro = !!(gid && user && await db.rolEn(gid, user.id).catch(() => null));
     salas[c].entrar(so, tok, user, { miembro });
   });
-  so.on('sentarse', d => { const sa = sala(); if (sa) sa.sentarse(so.data.pid, limpio(d && d.apodo, 18)); });
+  so.on('sentarse', d => { const sa = sala(); if (sa) sa.sentarse(so.data.pid, limpio(d && d.apodo, 18), d && d.lugar && typeof d.lugar === 'object' ? { m: d.lugar.m, i: d.lugar.i } : null); });
   so.on('levantarse', () => { const sa = sala(); if (sa) sa.levantarse(so.data.pid); });
   so.on('accion', d => { const sa = sala(); if (sa && d) sa.accion(so.data.pid, d); });
   so.on('recompra', () => { const sa = sala(); if (sa) sa.recompra(so.data.pid); });
