@@ -300,10 +300,13 @@ const TORNEO_DEF={modo:'torneo',precio:0,caja:10000,sb:50,bb:100,cadaMin:15,estr
   mismaRecompra:true,fichasRecompra:10000,precioRecompra:0,addon:false,fichasAddon:10000,precioAddon:0,premios:[65,35],maxJug:9,tiempo:30,entrada:'libre'};
 const PREMIOS=[[100],[65,35],[50,30,20],[45,25,18,12],[40,25,15,12,8]];
 const MULT_T=[1,1.5,2,3,4,5,6,8,10,12,15,20,25,30,40,50,60,80,100,120,150,200,250,300,400,500,600,800,1000];
-function ciegasT(c,n){const m=c.estructura!=='rapida'?(n<MULT_T.length?MULT_T[n]:MULT_T[MULT_T.length-1]*2**(n-MULT_T.length+1)):2**n;
+function ciegasT(c,n){if(c.estructura==='personal'&&c.niveles&&c.niveles.length){const l=c.niveles[Math.min(n,c.niveles.length-1)];return{sb:l.sb,bb:l.bb,ante:l.ante||0}}
+  const m=c.estructura!=='rapida'?(n<MULT_T.length?MULT_T[n]:MULT_T[MULT_T.length-1]*2**(n-MULT_T.length+1)):2**n;
   const bb=Math.round(c.bb*m),sb=Math.max(1,Math.min(bb-1,Math.round(c.sb*m)));return{sb,bb,ante:c.anteDesde&&n+1>=c.anteDesde?bb:0}}
 const esTorneo=()=>!!(S&&S.cfg&&S.cfg.modo==='torneo');
 const plataT=(n,c)=>enU(n,{f:1,v:1,u:(c&&c.unidad)||'pesos'});
+const personalT=c=>c.estructura==='personal'&&c.niveles&&c.niveles.length;
+const subenTxt=c=>personalT(c)?`· ${c.niveles.length} niveles a mano`:`cada ${c.cadaMin} min`;
 const ciegaTxt=l=>`${fmt(l.sb)}/${fmt(l.bb)}${l.ante?` · ante ${fmt(l.ante)}`:''}`;
 const premiosTxt=L=>L.map((x,i)=>`${i+1}° ${String(x).replace('.',',')}%`).join(' · ');
 const cuandoRecTxt=c=>c.recompraCuando==='cualquiera'?'en cualquier momento':c.recompraCuando==='umbral'?`con ${fmt(c.umbral)} fichas o menos`:'apenas te quedás sin fichas';
@@ -314,8 +317,8 @@ function planMesas(c){const P=c.porMesa||9,M=c.maxTotal||P,F=Math.min(c.mesaFina
   return`Si se anotan ${M}, arrancan ${k} mesas de ${por===Math.floor(M/k)?por:`${Math.floor(M/k)} o ${por}`}, ${c.lugar==='elegir'?'cada uno elige en cuál se sienta':'armadas al azar'}. A medida que la gente queda afuera, las mesas se juntan solas y se pasa gente de una a otra para que queden parejas. Cuando quedan ${F}, se juega la mesa final.`}
 function reglasTorneoTxt(c){
   const rec=c.maxRecompras?`${c.maxRecompras>=99?'Recompras sin límite':c.maxRecompras===1?'1 recompra':c.maxRecompras+' recompras'} por jugador, ${cuandoRecTxt(c)}: ${fmt(c.fichasRecompra)} fichas${c.precioRecompra?' por '+plataT(c.precioRecompra,c):''}`:'Sin recompras';
-  return[`Entrada${c.precio?' de '+plataT(c.precio,c):' gratis'}: ${fmt(c.caja)} fichas`,`Ciegas ${fmt(c.sb)}/${fmt(c.bb)} al empezar; suben cada ${c.cadaMin} minutos${c.estructura==='rapida'?' (se duplican)':''}`,
-    c.anteDesde?`Ante desde el nivel ${c.anteDesde} (lo pone la ciega grande)`:'Sin ante',rec,
+  return[`Entrada${c.precio?' de '+plataT(c.precio,c):' gratis'}: ${fmt(c.caja)} fichas`,personalT(c)?`Ciegas a mano: ${c.niveles.map(l=>`${ciegaTxt(l)} (${l.min} min)`).join(' → ')}; después siguen como el último`:`Ciegas ${fmt(c.sb)}/${fmt(c.bb)} al empezar; suben cada ${c.cadaMin} minutos${c.estructura==='rapida'?' (se duplican)':''}`,
+    personalT(c)?'El ante lo pone la ciega grande':c.anteDesde?`Ante desde el nivel ${c.anteDesde} (lo pone la ciega grande)`:'Sin ante',rec,
     c.addon?`Add-on una vez: ${fmt(c.fichasAddon)} fichas${c.precioAddon?' por '+plataT(c.precioAddon,c):''}`:'Sin add-on',
     `Recompras, add-on y entrada tardía hasta el nivel ${c.hastaNivel}`,`Premios: ${premiosTxt(c.premios)}`,mesasTxt(c),arribaTxt(c),c.tiempo?`${c.tiempo} segundos por jugada`:'Sin tiempo por jugada']}
 function abrirTorneo(g){let prev={};try{prev=JSON.parse(localStorage.getItem('pokerTorneo')||'{}')}catch(e){}
@@ -333,7 +336,7 @@ function mensajeTorneo(c,cuando,link){
   return[`🏆 *Torneo de póker${c.grupoNombre?' · '+c.grupoNombre:''}*`,
     `📅 ${cuando?fechaLarga(cuando):'Ahora, arrancamos en un rato'}`,'',
     `💵 Entrada: ${c.precio?plataT(c.precio,c):'gratis'} → ${fmt(c.caja)} fichas`,
-    `⏱️ Ciegas: ${fmt(c.sb)}/${fmt(c.bb)}, suben cada ${c.cadaMin} min${c.estructura==='rapida'?' (se duplican)':''}${c.anteDesde?` · ante desde el nivel ${c.anteDesde}`:''}`,
+    personalT(c)?`⏱️ Ciegas:\n${c.niveles.map((l,i)=>`   ${i+1}. ${ciegaTxt(l)} · ${l.min} min`).join('\n')}`:`⏱️ Ciegas: ${fmt(c.sb)}/${fmt(c.bb)}, suben cada ${c.cadaMin} min${c.estructura==='rapida'?' (se duplican)':''}${c.anteDesde?` · ante desde el nivel ${c.anteDesde}`:''}`,
     `🔁 Recompras: ${rec}`,
     c.addon?`➕ Add-on: ${fmt(c.fichasAddon)} fichas${c.precioAddon?' por '+plataT(c.precioAddon,c):''}, una vez`:'',
     `🏅 Premios: ${premiosTxt(c.premios)}`,
@@ -343,7 +346,7 @@ function mensajeTorneo(c,cuando,link){
 function torneosHtml(G){const L=G.torneos||[];if(!L.length)return'';
   return`<section class="box"><div class="ihd">${ic('gana',34)}<h2 style="font-size:17px">Próximos torneos</h2></div>${L.map(t=>{const r=t.reglas,n=t.anotados.length;
     return`<div class="tProx"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><span style="flex:1;min-width:0"><b class="tFecha">${t.sala?'Se está jugando':esc(fechaLarga(t.cuando))}</b>
-      <span class="note" style="display:block">${r.precio?'Entrada '+esc(plataT(r.precio,r)):'Sin plata'} · ${fmt(r.caja)} fichas · ciegas ${fmt(r.sb)}/${fmt(r.bb)} cada ${r.cadaMin} min · ${r.maxRecompras?(r.maxRecompras>=99?'recompras libres':r.maxRecompras+' recompra'+(r.maxRecompras>1?'s':'')):'sin recompras'}${r.addon?' · add-on':''}</span>
+      <span class="note" style="display:block">${r.precio?'Entrada '+esc(plataT(r.precio,r)):'Sin plata'} · ${fmt(r.caja)} fichas · ciegas ${fmt(r.sb)}/${fmt(r.bb)} ${subenTxt(r)} · ${r.maxRecompras?(r.maxRecompras>=99?'recompras libres':r.maxRecompras+' recompra'+(r.maxRecompras>1?'s':'')):'sin recompras'}${r.addon?' · add-on':''}</span>
       <span class="note" style="display:block">Premios ${esc(premiosTxt(r.premios))} · lo armó ${esc(t.creador)}</span></span></div>
       <div class="anot"><span class="note">${n?`${n} anotado${n>1?'s':''}${n>=(r.maxTotal||r.maxJug)?' · está lleno':''}`:'Todavía no se anotó nadie'}</span><div class="anotL">${t.anotados.map(a=>`<span class="anotP" title="${esc(a.nombre)}">${av(a.foto,a.nombre,28)}<span>${esc(a.nombre)}</span></span>`).join('')}</div></div>
       <div class="row" style="margin-top:10px">${t.sala?`<button class="small b-main" data-sala="${esc(t.sala)}">Ir al torneo</button>`
@@ -358,6 +361,14 @@ function bindTorneosGrupo(v,G){const g=G.grupo,link=location.origin+location.pat
   v.querySelectorAll('[data-twa]').forEach(b=>b.onclick=()=>{const t=(G.torneos||[]).find(x=>x.id===+b.dataset.twa);if(!t)return;
     window.open('https://wa.me/?text='+encodeURIComponent(mensajeTorneo({...t.reglas,grupoNombre:g.nombre},t.sala?0:t.cuando,link)),'_blank','noopener')});
 }
+function editorNiveles(c){ // los niveles a mano: ciegas, ante y minutos de cada uno
+  const L=c.niveles,inp=(i,k,v,lab)=>`<input class="nvIn num" inputmode="numeric" autocomplete="off" data-nv="${i}" data-k="${k}" value="${v?fmt(v):k==='ante'?'':'0'}" aria-label="${lab} del nivel ${i+1}" placeholder="${k==='ante'?'–':''}">`;
+  let t=0;const filas=L.map((l,i)=>{const desde=t;t+=l.min;return`<div class="nvFila"><span class="nvN">${i+1}<i>min ${desde}</i></span>${inp(i,'sb',l.sb,'Ciega chica')}${inp(i,'bb',l.bb,'Ciega grande')}${inp(i,'ante',l.ante,'Ante')}${inp(i,'min',l.min,'Minutos')}
+    <button type="button" class="nvX" data-nvx="${i}" aria-label="Sacar el nivel ${i+1}" ${L.length<2?'disabled':''}>×</button></div>`}).join('');
+  return`<div class="niveEd"><div class="nvFila nvCab"><span>Nivel</span><span>Chica</span><span>Grande</span><span>Ante</span><span>Min</span><span></span></div>${filas}</div>
+    <div class="row"><button type="button" class="small" id="nvMas">+ Agregar nivel</button><button type="button" class="small" id="nvRe">Volver a la normal</button></div>
+    <p class="note" style="margin:0">Tocá cualquier número para cambiarlo. Después del último nivel las ciegas quedan como el último. El ante lo pone la ciega grande.</p>`}
+const redondoT=x=>{const p=10**Math.max(0,Math.floor(Math.log10(x))-1);return Math.max(2,Math.round(x/p)*p)};
 function renderTorneo(){
   const c=cfgEdit;if(c.mismaRecompra){c.fichasRecompra=c.caja;c.precioRecompra=c.precio}
   c.porMesa=c.porMesa||c.maxJug||9;c.maxJug=c.porMesa;c.maxTotal=Math.max(c.maxTotal||c.porMesa,2);c.mesaFinal=c.mesaFinal||c.porMesa;c.recompraCuando=c.recompraCuando||(c.umbral?'umbral':'sinFichas');
@@ -376,11 +387,12 @@ function renderTorneo(){
     <section class="box sec"><h2 style="font-size:16px">Entrada</h2>${money('precio','Cuánto cuesta entrar')}
       ${st('caja','Fichas al empezar',fmt(c.caja),'tCaja')}
       <p class="note" style="margin:0">Todo lo que se paga (entradas, recompras y add-ons) arma el pozo de premios.</p></section>
-    <section class="box sec"><h2 style="font-size:16px">Ciegas</h2>${st('ciegas','Al empezar',`${fmt(c.sb)}/${fmt(c.bb)}`)}
+    <section class="box sec"><h2 style="font-size:16px">Ciegas</h2>
+      <div><div style="font-size:15px;margin-bottom:8px">¿Cómo suben?</div>${seg('estructura',[['normal','Normal'],['rapida','Se duplican'],['personal','A mano']])}</div>
+      ${personalT(c)?editorNiveles(c):`${st('ciegas','Al empezar',`${fmt(c.sb)}/${fmt(c.bb)}`)}
       ${st('cadaMin','Suben cada',c.cadaMin+' min')}
-      <div><div style="font-size:15px;margin-bottom:8px">¿Cuánto suben?</div>${seg('estructura',[['normal','Normal'],['rapida','Se duplican']])}</div>
       ${st('anteDesde','Ante',c.anteDesde?'desde nivel '+c.anteDesde:'sin ante')}
-      <details class="niveles"><summary>Ver los niveles</summary><ol>${niv.map((l,i)=>`<li><span>Nivel ${i+1}</span><b class="num">${ciegaTxt(l)}</b><span class="note">min ${i*c.cadaMin}</span></li>`).join('')}</ol></details></section>
+      <details class="niveles"><summary>Ver los niveles</summary><ol>${niv.map((l,i)=>`<li><span>Nivel ${i+1}</span><b class="num">${ciegaTxt(l)}</b><span class="note">min ${i*c.cadaMin}</span></li>`).join('')}</ol></details>`}</section>
     <section class="box sec"><h2 style="font-size:16px">Recompras y add-on</h2>
       <div><div style="font-size:15px;margin-bottom:8px">Recompras por jugador</div>${seg('maxRecompras',[[0,'No hay'],[1,'1'],[2,'2'],[3,'3'],[99,'Sin límite']])}</div>
       ${c.maxRecompras?`<div><div style="font-size:15px;margin-bottom:8px">¿Cuándo se puede recomprar?</div>${seg('recompraCuando',[['sinFichas','Al quedarte sin fichas'],['umbral','Con pocas fichas'],['cualquiera','Cuando quieras']])}</div>
@@ -409,7 +421,7 @@ function renderTorneo(){
       <pre class="tMsg" id="tMsg"></pre>
       <div class="row"><a class="btn wa" id="tWa" target="_blank" rel="noopener">Mandar por WhatsApp</a><button class="small" id="tCopy">Copiar mensaje</button></div></section>
   </div>
-  <div class="foot"><p class="note" style="margin:0 0 10px">${c.precio?'Entrada '+esc(plataT(c.precio,c)):'Entrada gratis'} · ${fmt(c.caja)} fichas · ciegas ${fmt(c.sb)}/${fmt(c.bb)} cada ${c.cadaMin} min · ${c.maxRecompras?(c.maxRecompras>=99?'recompras libres':c.maxRecompras+' recompra'+(c.maxRecompras>1?'s':'')):'sin recompras'}</p>
+  <div class="foot"><p class="note" style="margin:0 0 10px">${c.precio?'Entrada '+esc(plataT(c.precio,c)):'Entrada gratis'} · ${fmt(c.caja)} fichas · ciegas ${fmt(c.sb)}/${fmt(c.bb)} ${subenTxt(c)} · ${c.maxRecompras?(c.maxRecompras>=99?'recompras libres':c.maxRecompras+' recompra'+(c.maxRecompras>1?'s':'')):'sin recompras'}</p>
     <button class="b-acc b-big" id="bCrearMesa">${c.cuandoModo==='otro'?'Publicar el torneo en el grupo':'Crear torneo'}</button><div class="err" id="eCfg"></div></div>`;
   const linkG=location.origin+location.pathname+(c.grupoCodigo?'?g='+c.grupoCodigo:''),msg=mensajeTorneo(c,cuandoTorneo(c),linkG);
   $('#tMsg').textContent=msg;$('#tWa').href='https://wa.me/?text='+encodeURIComponent(msg);
@@ -430,8 +442,17 @@ function renderTorneo(){
     re()});
   const tc=$('#tCaja');tc.onfocus=()=>{tc.value=String(c.caja);tc.select()};tc.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();tc.blur()}};
   tc.onblur=()=>{const n=parseInt(tc.value.replace(/\D/g,''),10);if(n)c.caja=Math.max(500,Math.min(1000000,n));if(c.bb>c.caja){c.sb=Math.max(1,Math.floor(c.caja/40));c.bb=Math.max(2,Math.floor(c.caja/20))}re()};
+  v.querySelectorAll('[data-nv]').forEach(inp=>{inp.onfocus=()=>{inp.value=inp.value.replace(/\D/g,'');inp.select()};inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();inp.blur()}};
+    inp.onchange=()=>{const l=c.niveles[+inp.dataset.nv],k=inp.dataset.k,n=parseInt(inp.value.replace(/\D/g,''),10)||0;
+      if(k==='sb')l.sb=Math.max(1,n);else if(k==='bb')l.bb=Math.max(2,n);else if(k==='ante')l.ante=n;else l.min=Math.max(1,Math.min(240,n||l.min));
+      if(k==='sb'&&l.bb<=l.sb)l.bb=l.sb*2;if(k==='bb'&&l.sb>=l.bb)l.sb=Math.max(1,Math.floor(l.bb/2));
+      c.sb=c.niveles[0].sb;c.bb=c.niveles[0].bb;c.cadaMin=c.niveles[0].min;re()}});
+  v.querySelectorAll('[data-nvx]').forEach(b=>b.onclick=()=>{if(c.niveles.length>1)c.niveles.splice(+b.dataset.nvx,1);c.sb=c.niveles[0].sb;c.bb=c.niveles[0].bb;re()});
+  const nm=$('#nvMas');if(nm)nm.onclick=()=>{const u=c.niveles[c.niveles.length-1],bb=redondoT(u.bb*1.5);if(c.niveles.length<40)c.niveles.push({sb:Math.floor(bb/2),bb,ante:u.ante?bb:0,min:u.min});re()};
+  const nr=$('#nvRe');if(nr)nr.onclick=()=>{c.estructura='normal';delete c.niveles;re()};
   v.querySelectorAll('[data-tseg]').forEach(b=>b.onclick=()=>{const k=b.dataset.tseg;c[k]=['estructura','cuandoModo','recompraCuando','lugar'].includes(k)?b.dataset.v:+b.dataset.v;
     if(k==='recompraCuando'&&c.recompraCuando==='umbral'&&!(c.umbral>0&&c.umbral<c.caja))c.umbral=Math.round(c.caja/2/500)*500||500;
+    if(k==='estructura'&&c.estructura==='personal'&&!(c.niveles&&c.niveles.length)){const base={...c,estructura:'normal'};c.niveles=Array.from({length:12},(_,n)=>({...ciegasT(base,n),min:c.cadaMin}))}
     if(k==='porMesa'){c.maxJug=c.porMesa;if(c.maxTotal<c.porMesa)c.maxTotal=c.porMesa;if(c.mesaFinal>9)c.mesaFinal=9}
     if(k==='cuandoModo'&&c.cuandoModo==='otro'&&!c.fecha)c.fecha=isoLocal(new Date(Date.now()+864e5));re()});
   v.querySelectorAll('[data-ttg]').forEach(b=>b.onclick=()=>{const k=b.dataset.ttg;if(k==='entrada')c.entrada=c.entrada==='aprobacion'?'libre':'aprobacion';else{c[k]=!c[k];
@@ -1362,14 +1383,14 @@ function renderTorneoBar(){
   const b=$('#torneoBar');if(!esTorneo()||S.fase==='cerrada'||!S.tor){b.hidden=true;return}
   const t=S.tor,c=S.cfg,pend=t.nivelReloj>S.nivel,prox=pend?t.niveles[t.nivelReloj]:t.niveles[S.nivel+1];b.hidden=false;
   b.innerHTML=`<div><span class="note">Nivel ${S.nivel+1}</span><b class="num">${ciegaTxt({sb:S.sb,bb:S.bb,ante:t.ante})}</b></div>
-    <div><span class="note">${pend?'Suben en la próxima mano':t.iniciado?'Próximo nivel en':'El reloj arranca al empezar'}</span><b class="num">${pend?ciegaTxt(prox):`<span id="tbClock">${c.cadaMin}:00</span> · ${fmt(prox.sb)}/${fmt(prox.bb)}`}</b></div>
+    <div><span class="note">${pend?'Suben en la próxima mano':t.iniciado?'Próximo nivel en':'El reloj arranca al empezar'}</span><b class="num">${pend?ciegaTxt(prox):`<span id="tbClock">${Math.round((t.dur||c.cadaMin*60000)/60000)}:00</span> · ${fmt(prox.sb)}/${fmt(prox.bb)}`}</b></div>
     <div><span class="note">Pozo · ${t.entradas} ${t.entradas===1?'entrada':'entradas'}${t.recompras?` + ${t.recompras} recompra${t.recompras>1?'s':''}`:''}${t.addons?` + ${t.addons} add-on`:''}</span><b class="num">${c.precio||t.pozo?plataT(t.pozo,c):'Sin plata'}</b></div>
     <div><span class="note">${t.mesas&&t.mesas.length>1?`Mesa ${t.mesaNum} de ${t.mesas.length} · quedan`:t.iniciado&&t.mesas&&t.mesas.length===1&&t.entradas>(c.porMesa||9)?'Mesa final · quedan':'Quedan'}</span><b class="num">${t.quedan} de ${t.entradas}</b></div>
     ${t.iniciado&&t.abierta&&(c.maxRecompras||c.addon)?`<p class="note tbF">${c.maxRecompras&&c.addon?'Recompras, add-on':c.addon?'Add-on':'Recompras'} y entrada tardía hasta el nivel ${c.hastaNivel}.</p>`:''}`;
   updTorneo();
 }
 function updTorneo(){const el=$('#tbClock');if(!el||!esTorneo()||!S.tor)return;const t=S.tor;if(!t.iniciado)return;
-  const pas=t.jugado+(S.pausa?0:Math.max(0,Date.now()+skew-S.ahora)),rem=Math.max(0,t.dur*(t.nivelReloj+1)-pas);
+  const pas=t.jugado+(S.pausa?0:Math.max(0,Date.now()+skew-S.ahora)),rem=Math.max(0,(t.finNivel||t.dur*(t.nivelReloj+1))-pas);
   el.textContent=S.pausa?'parado':`${Math.floor(rem/60000)}:${String(Math.floor(rem%60000/1000)).padStart(2,'0')}`}
 setInterval(updTorneo,1000);
 function renderSeatTorneo(p,a,j){

@@ -757,3 +757,14 @@ button.mSeat.libre:active{transform:translate(-50%,-50%) scale(.92)}
 @media (hover:hover) and (pointer:fine){button.mSeat.libre:hover{border-color:var(--acc);color:var(--acc)}}
 .lobbyBtn{align-self:center;min-width:min(260px,80%)}
 .seat .hc .card.arr{opacity:.92;box-shadow:0 0 0 1px rgba(255,255,255,.25)}.seat .hc .card.arr.fo{opacity:.4}
+/* niveles de ciegas armados a mano */
+.niveEd{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;margin:0 -2px;padding:0 2px}
+.nvFila{display:grid;grid-template-columns:40px repeat(3,minmax(0,1fr)) 48px 30px;gap:5px;align-items:center}
+.nvCab{position:sticky;top:0;background:var(--s1);z-index:1;padding:2px 0 4px;font-size:12px;color:var(--mut)}
+.nvCab span{text-align:right}.nvCab span:first-child{text-align:left}
+.nvN{font:600 15px inherit;display:flex;flex-direction:column;line-height:1.1}.nvN i{font-style:normal;font-size:10px;font-weight:400;color:var(--mut)}
+.nvIn{width:100%;min-width:0;height:38px;padding:0 6px;font-size:16px;text-align:right;border-radius:10px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:inherit}
+.nvIn:focus{outline:none;border-color:var(--acc);background:rgba(255,255,255,.07)}
+.nvX{width:30px;height:38px;min-width:0;min-height:0;padding:0;border-radius:10px;background:transparent;border:0;color:var(--mut);font-size:20px;line-height:1;cursor:pointer;touch-action:manipulation}
+.nvX:disabled{opacity:.3}
+@media (hover:hover) and (pointer:fine){.nvX:not(:disabled):hover{color:#e5534b}}

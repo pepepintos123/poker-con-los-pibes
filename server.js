@@ -75,10 +75,23 @@ function limpiarPremios(p) {
   L[0] = Math.round((L[0] + 100 - L.reduce((a, b) => a + b, 0)) * 10) / 10; // que sume 100 justo
   return L;
 }
+// niveles armados a mano: ciega chica, grande, ante y minutos de cada uno
+function limpiarNiveles(L) {
+  if (!Array.isArray(L)) return [];
+  return L.slice(0, 40).map(l => {
+    const bb = Math.floor(+(l && l.bb)); if (!(bb >= 2 && bb <= 1e8)) return null;
+    const sb0 = Math.floor(+l.sb), sb = sb0 >= 1 && sb0 < bb ? sb0 : Math.max(1, Math.floor(bb / 2));
+    const ante = Math.max(0, Math.min(bb * 2, Math.floor(+l.ante) || 0)), min = Math.max(1, Math.min(240, Math.round(+l.min) || 15));
+    return { sb, bb, ante, min };
+  }).filter(Boolean);
+}
 function reglasTorneo(r, caja) {
   const precio = dec2(r.precio, 0, 100000000, 0);
+  const niveles = r.estructura === 'personal' ? limpiarNiveles(r.niveles) : [];
+  const personal = niveles.length > 0;
   return {
-    modo: 'torneo', subida: 'tiempo', cadaMin: num(r.cadaMin, 3, 120, 15), estructura: r.estructura === 'rapida' ? 'rapida' : 'normal',
+    modo: 'torneo', subida: 'tiempo', cadaMin: personal ? niveles[0].min : num(r.cadaMin, 3, 120, 15), estructura: personal ? 'personal' : r.estructura === 'rapida' ? 'rapida' : 'normal',
+    ...(personal ? { niveles, sb: niveles[0].sb, bb: niveles[0].bb } : {}),
     anteDesde: num(r.anteDesde, 0, 40, 0), precio,
     maxRecompras: num(r.maxRecompras, 0, 99, 1), hastaNivel: num(r.hastaNivel, 1, 40, 4),
     // cuándo se puede recomprar: apenas te quedás sin fichas, con pocas fichas, o en cualquier momento
@@ -96,6 +109,7 @@ function reglasTorneo(r, caja) {
 // estructura normal: la típica de torneo (100/200, 150/300, 200/400, 300/600…); rápida: se duplican
 const MULT = [1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 200, 250, 300, 400, 500, 600, 800, 1000];
 function ciegasNivel(cfg, n) {
+  if (cfg.modo === 'torneo' && cfg.estructura === 'personal' && cfg.niveles && cfg.niveles.length) { const l = cfg.niveles[Math.min(n, cfg.niveles.length - 1)]; return { sb: l.sb, bb: l.bb, ante: l.ante }; }
   const m = cfg.modo === 'torneo' && cfg.estructura !== 'rapida' ? (n < MULT.length ? MULT[n] : MULT[MULT.length - 1] * 2 ** (n - MULT.length + 1)) : 2 ** n;
   const bb = Math.round(cfg.bb * m), sb = Math.max(1, Math.min(bb - 1, Math.round(cfg.sb * m)));
   return { sb, bb, ante: cfg.modo === 'torneo' && cfg.anteDesde && n + 1 >= cfg.anteDesde ? bb : 0 };
@@ -347,8 +361,11 @@ function crearSala(code, guardado, reglas, extra) {
   }
   // reloj del torneo: cuenta el tiempo jugado sin las pausas
   const jugado = () => { const r = s.reloj; if (!r || !r.desde) return 0; const now = r.pausaDesde || Date.now(); return Math.max(0, now - r.desde - r.pausado); };
-  const durNivel = () => s.cfg.cadaMin * 60000;
-  const nivelAct = () => (torneo() && s.reloj.desde ? Math.max(s.nivel, Math.floor(jugado() / durNivel())) : s.nivel);
+  const minNivel = n => (s.cfg.estructura === 'personal' && s.cfg.niveles && s.cfg.niveles.length ? s.cfg.niveles[Math.min(n, s.cfg.niveles.length - 1)].min : s.cfg.cadaMin);
+  const durNivel = (n = 0) => minNivel(n) * 60000;
+  const finNivel = n => { let t = 0; for (let i = 0; i <= n; i++) t += durNivel(i); return t; }; // cuándo termina el nivel n, contando desde que arrancó el reloj
+  const nivelPorReloj = () => { const j = jugado(); let n = 0, t = durNivel(0); while (j >= t && n < 200) { n++; t += durNivel(n); } return n; };
+  const nivelAct = () => (torneo() && s.reloj.desde ? Math.max(s.nivel, nivelPorReloj()) : s.nivel);
   const periodoAbierto = () => nivelAct() + 1 <= s.cfg.hastaNivel; // recompras, add-on y entrada tardía
   const puedeRecomprar = id => { const c = s.cuentas[id]; return !!c && !c.eliminado && periodoAbierto() && (c.recompras || 0) < s.cfg.maxRecompras; };
   // guardar para otro día: no se reparte, no corre el tiempo de nadie y el reloj del torneo se para; las fichas quedan como están
@@ -701,7 +718,7 @@ function crearSala(code, guardado, reglas, extra) {
     let tor = null; const pre = torneo() ? syncPre() : null;
     if (torneo()) {
       const cs = Object.values(s.cuentas).filter(x => x.entradas);
-      tor = { iniciado: !!s.reloj.desde, jugado: jugado(), dur: durNivel(), nivelReloj: nivelAct(), abierta: periodoAbierto(),
+      tor = { iniciado: !!s.reloj.desde, jugado: jugado(), dur: durNivel(nivelAct()), finNivel: finNivel(nivelAct()), nivelReloj: nivelAct(), abierta: periodoAbierto(),
         niveles: Array.from({ length: 30 }, (_, n) => ciegasNivel(s.cfg, n)), ante: ciegasNivel(s.cfg, s.nivel).ante,
         entradas: cs.length, recompras: cs.reduce((t, x) => t + (x.recompras || 0), 0), addons: cs.reduce((t, x) => t + (x.addon || 0), 0),
         pozo: Math.round(cs.reduce((t, x) => t + x.pagado * 100, 0)) / 100, quedan: multi() && arrancada() ? vivosT() : s.asientos.length,
