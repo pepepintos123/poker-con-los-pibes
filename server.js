@@ -1061,7 +1061,11 @@ const usuarioDe = n => { const u = String(n).normalize('NFD').replace(/[\u0300-\
 const claveOk = c => /^\d{4}$/.test(c) || (c.length >= 6 && c.length <= 64);
 const nivelDe = id => NIVELES.find(n => n.id === id);
 // mesas de un grupo que siguen abiertas
-const mesasDeGrupo = gid => Object.values(salas).filter(sa => sa.info.cfg.grupoId === gid && sa.info.fase !== 'cerrada').map(sa => ({ sala: sa.code, jugadores: sa.info.jugadores, torneo: sa.info.cfg.modo === 'torneo', lider: sa.info.lider, jugando: sa.info.fase === 'apuestas' || sa.info.fase === 'fin', guardada: sa.info.guardada || 0, mesaNum: sa.info.cfg.torneoId && sa.info.cfg.torneoId !== sa.code ? sa.info.cfg.mesaNum : 0 }));
+// mesa vieja: hace rato que no hay nadie conectado y nadie la cerró. Va aparte, para que nadie se siente ahí por error
+const MESA_VIEJA = Number(process.env.VIEJA_MS) || 15 * 60000, mesaVieja = sa => !sa.info.guardada && !sa.info.conectados && Date.now() - sa.ultimo > MESA_VIEJA;
+const enJuego = gid => mesasDeGrupo(gid).filter(m => !m.vieja && !m.guardada);
+const mesasDeGrupo = gid => Object.values(salas).filter(sa => sa.info.cfg.grupoId === gid && sa.info.fase !== 'cerrada')
+  .sort((a, b) => b.info.conectados - a.info.conectados || b.ultimo - a.ultimo).map(sa => ({ vieja: mesaVieja(sa), sala: sa.code, jugadores: sa.info.jugadores, torneo: sa.info.cfg.modo === 'torneo', lider: sa.info.lider, jugando: sa.info.fase === 'apuestas' || sa.info.fase === 'fin', guardada: sa.info.guardada || 0, mesaNum: sa.info.cfg.torneoId && sa.info.cfg.torneoId !== sa.code ? sa.info.cfg.mesaNum : 0 }));
 async function datosGrupo(g, user) {
   const [ms, rk, ns] = await Promise.all([db.miembros(g.id), db.rankingGrupo(g.id, g.unidad), db.nochesGrupo(g.id, 15)]);
   return { grupo: { id: g.id, nombre: g.nombre, codigo: g.codigo, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, reglas: g.reglas, publico: g.publico, descripcion: g.descripcion, color: g.color, foto: fotoG(g), oficial: g.oficial },
@@ -1276,7 +1280,7 @@ io.on('connection', so => {
   /* grupos */
   so.on('grupos', async (d, cb) => { cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ grupos: [] });
     try { const pend = new Map((await db.pedidosPendientes(user.id)).map(x => [x.grupo_id, x.n]));
-      cb({ grupos: (await db.misGrupos(user.id)).map(g => ({ id: g.id, pedidos: pend.get(g.id) || 0, nombre: g.nombre, oficial: g.oficial, rol: g.rol, foto: fotoG(g), color: g.color, miembros: g.miembros, publico: g.publico, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, mesas: mesasDeGrupo(g.id).length, abiertas: mesasDeGrupo(g.id).map(m => m.sala), vivas: mesasDeGrupo(g.id) })) }); }
+      cb({ grupos: (await db.misGrupos(user.id)).map(g => ({ id: g.id, pedidos: pend.get(g.id) || 0, nombre: g.nombre, oficial: g.oficial, rol: g.rol, foto: fotoG(g), color: g.color, miembros: g.miembros, publico: g.publico, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, mesas: enJuego(g.id).length, abiertas: enJuego(g.id).map(m => m.sala) })) }); }
     catch (e) { cb({ error: 'No se pudieron cargar los grupos.' }); } });
   so.on('crearGrupo', async (d, cb) => {
     cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta para crear un grupo.' });
@@ -1297,14 +1301,14 @@ io.on('connection', so => {
   });
   so.on('verGrupo', async (d, cb) => { // vista previa de la invitación, antes de unirse
     cb = ack(cb); try { const g = await db.grupoPor('codigo', codigo(d && d.codigo)); if (!g) return cb({ error: 'Esa invitación no existe o ya cambió. Pedí el link de nuevo.' });
-      const { user } = await ident(d); const ms = await db.miembros(g.id), du = ms.find(m => m.rol === 'dueno'); cb({ nombre: g.nombre, foto: fotoG(g), oficial: g.oficial, dueno: du ? du.nombre : '', mesas: mesasDeGrupo(g.id).length, miembros: ms.length, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, id: g.id, soyMiembro: !!(user && await db.rolEn(g.id, user.id)) }); }
+      const { user } = await ident(d); const ms = await db.miembros(g.id), du = ms.find(m => m.rol === 'dueno'); cb({ nombre: g.nombre, foto: fotoG(g), oficial: g.oficial, dueno: du ? du.nombre : '', mesas: enJuego(g.id).length, miembros: ms.length, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, id: g.id, soyMiembro: !!(user && await db.rolEn(g.id, user.id)) }); }
     catch (e) { cb({ error: 'No se pudo abrir la invitación.' }); } });
   so.on('buscarGrupos', async (d, cb) => {
     cb = ack(cb); try {
       const { user } = await ident(d), mios = user ? new Set((await db.misGrupos(user.id)).map(g => g.id)) : new Set();
       const pedidos = user ? new Set(await db.misSolicitudes(user.id)) : new Set();
       cb({ grupos: (await db.buscarGrupos(limpio(d && d.q, 30))).map(g => ({ id: g.id, nombre: g.nombre, oficial: g.oficial, foto: fotoG(g), descripcion: g.publico ? g.descripcion : '', miembros: g.miembros, publico: !!g.publico, pedido: pedidos.has(g.id),
-        eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, soyMiembro: mios.has(g.id), mesas: g.publico ? mesasDeGrupo(g.id).length : 0 })) });
+        eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, soyMiembro: mios.has(g.id), mesas: g.publico ? enJuego(g.id).length : 0 })) });
     } catch (e) { console.error('buscarGrupos', e.message); cb({ error: 'No se pudo buscar.' }); }
   });
   so.on('unirsePublico', async (d, cb) => {

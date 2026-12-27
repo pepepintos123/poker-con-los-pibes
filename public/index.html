@@ -990,7 +990,8 @@ function renderGrupo(){
   if(G.cargando||G.error){v.innerHTML=`<div class="hdr">${volver}</div>${G.error?`<p class="err">${esc(G.error)}</p>`:'<p class="note">Cargando el grupo…</p>'}`;$('#bGVolver').onclick=cerrarGrupo;return}
   const g=G.grupo,eq=eqDeG(g),admin=esAdmG(G.rol),dueno=G.rol==='dueno',link=location.origin+location.pathname+'?g='+g.codigo;
   const txt=g.oficial?`Vení a jugar al póker conmigo en Pokerhood 🃏\nTocá el link, creá tu cuenta y ya estás adentro:\n${link}`:`Te invito a nuestro grupo de póker "${g.nombre}" 🃏\nTocá el link, creá tu cuenta y ya estás adentro:\n${link}`;
-  const abiertas=G.mesas.filter(m=>!m.guardada),guardadas=G.mesas.filter(m=>m.guardada),solo=G.miembros.length<2&&!g.oficial;
+  const abiertas=G.mesas.filter(m=>!m.guardada&&!m.vieja),guardadas=G.mesas.filter(m=>m.guardada),viejas=G.mesas.filter(m=>m.vieja),solo=G.miembros.length<2&&!g.oficial;
+  const filaMesa=m=>`<div class="row" style="padding:8px 0;flex-wrap:nowrap"><span style="flex:1"><b>${esc(nomMesa(m))}</b><span class="note" style="display:block">${esc(m.jugadores.join(', ')||'Sin nadie sentado')}</span></span><button class="small b-main" data-sala="${esc(m.sala)}">Abrir</button></div>`;
   const nomMesa=m=>m.torneo?(m.mesaNum?`Torneo · mesa ${m.mesaNum}`:m.lider?`El torneo de ${m.lider}`:'Torneo'):m.lider?`La mesa de ${m.lider}`:'Mesa';
   const invitar=`<section class="box${solo?' paso1':''}"><div class="ihd">${ic('invitar',36)}<h2 style="font-size:${solo?20:17}px">${solo?'Primero, invitá a tus amigos':'Invitar gente'}</h2></div>
       <p class="note" style="margin:0 0 12px">${solo?'Mandales el link por WhatsApp. Lo tocan, crean su cuenta y quedan en el grupo.':'El que toca el link queda en el grupo.'}</p>
@@ -1009,7 +1010,8 @@ function renderGrupo(){
     ${(G.pedidos||[]).length?`<section class="box" id="pedidosBox"><div class="ihd">${ic('privado',32)}<h2 style="font-size:17px">Piden entrar (${G.pedidos.length})</h2></div>
       ${G.pedidos.map(u=>`<div class="pedido">${av(u.foto,u.nombre||u.usuario,36)}<span style="flex:1;min-width:0"><b>${esc(u.nombre||u.usuario)}</b><span class="note" style="display:block">@${esc(u.usuario)}</span></span><button class="small b-acc" data-acep="${Number(u.id)}">Aceptar</button><button class="small" data-rech="${Number(u.id)}">No</button></div>`).join('')}</section>`:''}
     ${torneosHtml(G)}
-    ${guardadas.length?`<section class="box"><h2 style="font-size:17px">Guardadas para otro día</h2>${guardadas.map(m=>`<div class="row" style="padding:8px 0;flex-wrap:nowrap"><span style="flex:1"><b>${esc(nomMesa(m))}</b><span class="note" style="display:block">${esc(m.jugadores.join(', ')||'Sin nadie sentado')}</span></span><button class="small b-main" data-sala="${esc(m.sala)}">Abrir</button></div>`).join('')}</section>`:''}
+    ${guardadas.length?`<section class="box"><h2 style="font-size:17px">Guardadas para otro día</h2>${guardadas.map(filaMesa).join('')}</section>`:''}
+    ${viejas.length?`<section class="box"><h2 style="font-size:17px">Quedaron sin terminar</h2><p class="note" style="margin:4px 0 6px">Hace rato que no hay nadie. Para hacer las cuentas, el que manejaba la mesa entra y toca “Terminar”.</p>${viejas.map(filaMesa).join('')}</section>`:''}
     ${solo?'':invitar}
     <section class="box"><h2 style="font-size:17px">${G.miembros.length===1?'Por ahora estás solo vos':`Son ${G.miembros.length} en el grupo`}</h2><div class="err" id="eGrp"></div>
       ${G.miembros.map(m=>{const yo=m.usuario===yoU,abierto=G.gestion===m.id,toco=!yo&&puedo(m);return`<div class="miembro">
