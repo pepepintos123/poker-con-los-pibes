@@ -1,34 +1,51 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b110e"><meta name="color-scheme" content="dark">
 <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml"><link rel="icon" href="/favicon-32.png?v=2" sizes="32x32"><link rel="icon" href="/favicon-64.png?v=2" sizes="64x64"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2"><link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="Pokerhood">
-<title>Términos · Pokerhood</title>
+<title>Términos y privacidad · Pokerhood</title>
+<meta name="description" content="Cómo funciona Pokerhood, qué datos guarda y cómo borrar tu cuenta.">
+<link rel="preload" href="/fonts/figtree-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/app.css">
 <style>
-body{margin:0;background:#101418;color:#F4F1EA;font:16px/1.55 Inter,system-ui,sans-serif}
-main{max-width:640px;margin:0 auto;padding:24px 18px 60px}
-h1{font:700 26px Sora,Inter,sans-serif;margin:8px 0 4px}h2{font:700 18px Sora,Inter,sans-serif;margin:26px 0 6px}
-p,li{color:#D5DBE1}a{color:#F4F1EA}.note{color:#A3ADB7;font-size:14px}
-.box{background:#171C22;border:1px solid #262D36;border-radius:16px;padding:14px 16px;margin-top:14px}
+main{max-width:680px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 72px}
+.aTop{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px;min-height:48px}
+main h1{font-size:30px;margin:0 0 6px}main h2{font-size:20px;margin:32px 0 10px}
+main p,main li{color:var(--sec);font-size:16px;line-height:1.55}main p+p{margin-top:12px}main b{color:var(--ink)}
+main ul{margin:0;padding-left:20px}main li{margin:8px 0}
+.box{background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0) 110px),var(--s1);border:1px solid var(--line2);border-radius:var(--r3);padding:16px;margin-top:18px}
+.box ul{padding-left:18px}
 </style></head><body><main>
-<a href="./">← Volver</a>
-<h1>Términos y cómo funciona</h1>
-<p class="note">Versión del 14 de diciembre de 2026.</p>
-<div class="box"><b>En resumen:</b> acá se juega al póker por diversión. La página no recibe, no guarda y no paga plata, y no cobra nada por jugar.</div>
-<h2>1. Solo mayores de 18</h2>
+<header class="aTop"><a href="./" class="logo" aria-label="Pokerhood, volver al inicio"><img class="marca" src="/marca-fila.svg" height="30" alt="Pokerhood" style="height:30px;width:auto"></a><a href="./" class="btn small">Volver</a></header>
+<h1>Términos y privacidad</h1>
+<p class="note">Última actualización: 27 de diciembre de 2026.</p>
+<div class="box"><p style="margin:0"><b>En resumen</b></p><ul style="margin-top:4px">
+<li>Es para jugar al póker por diversión, y solo para mayores de 18.</li>
+<li>La página no recibe, no guarda y no paga plata, y no cobra nada por jugar.</li>
+<li>Guardamos lo justo para que funcione, y podés borrar tu cuenta cuando quieras.</li></ul></div>
+<h2>Solo mayores de 18</h2>
 <p>Para crear una cuenta tenés que ser mayor de 18 años.</p>
-<h2>2. La página no maneja plata</h2>
+<h2>La página no maneja plata</h2>
 <ul>
-<li>En las <b>mesas de grupo</b> y las <b>mesas sueltas</b>, cada grupo decide, si quiere, a qué equivale una ficha (por ejemplo "1.000 fichas = 1 birra"). La página solo hace la cuenta y muestra quién le debe cuánto a quién, como un anotador.</li>
-<li>Lo que los jugadores arreglen entre ellos es cosa de ellos. La página no interviene, no cobra, no garantiza pagos ni resuelve deudas.</li>
-<li>En las <b>mesas abiertas</b> se juega con fichas de juego que no valen nada: no se compran, no se venden y no se cambian por nada. Se recargan gratis.</li>
+<li><b>En tu grupo</b>, ustedes deciden si juegan por algo y cuánto vale una ficha. La página solo hace la cuenta y muestra quién le debe cuánto a quién, como un anotador.</li>
+<li>Lo que arreglen entre ustedes es cosa de ustedes: la página no cobra, no garantiza pagos y no resuelve deudas.</li>
+<li><b>En “Jugar online”</b> se usan fichas de juego que no valen nada: no se compran, no se venden y no se cambian por nada.</li>
 </ul>
-<h2>3. Juego limpio</h2>
+<h2>Juego limpio</h2>
 <ul>
-<li>Las cartas las reparte el servidor al azar, y nadie ve las cartas de los demás.</li>
-<li>No se permite jugar en equipo con otro en la misma mesa, usar más de una cuenta ni usar programas que jueguen por vos. Los admins pueden sacar a quien lo haga.</li>
-<li>Nombres y fotos ofensivas se borran.</li>
+<li>Las cartas las reparte el servidor al azar. Durante la mano, cada uno ve solo las suyas.</li>
+<li>En los torneos que tengan prendida la “vista de arriba”, los que ya quedaron afuera ven las cartas de todos. El que arma el torneo lo elige, y figura en las reglas.</li>
+<li>No se puede jugar en equipo con otro de la misma mesa, usar más de una cuenta ni programas que jueguen por vos.</li>
+<li>Los nombres y las fotos ofensivas se borran.</li>
 </ul>
-<h2>4. Tus datos</h2>
-<p>Guardamos tu usuario, tu contraseña cifrada, tu foto si ponés una, tus grupos y los resultados de las mesas cerradas. No los vendemos ni los compartimos. Si querés borrar tu cuenta, pedíselo al administrador de la página.</p>
-<h2>5. Si el juego deja de ser diversión</h2>
-<p>Si sentís que jugar te está trayendo problemas, hablalo con alguien de confianza. En Argentina podés consultar los programas de prevención del juego problemático de tu provincia.</p>
+<h2>Qué guardamos</h2>
+<ul>
+<li>Tu nombre, tu mail (para que puedas recuperar la contraseña), tu contraseña cifrada y tu foto, si pusiste una.</li>
+<li>Tus grupos y los resultados de las partidas terminadas.</li>
+<li>En tu teléfono o tu compu, lo necesario para que no tengas que entrar cada vez.</li>
+</ul>
+<p style="margin-top:12px">No vendemos ni compartimos tus datos. Los que están en tu grupo ven tu nombre, tu foto y tus resultados en ese grupo; tu mail no lo ve nadie.</p>
+<h2>Borrar tu cuenta</h2>
+<p>Entrá a <b>Mi perfil</b> y tocá <b>Borrar mi cuenta</b>, abajo de todo. Se borra en el momento. En las partidas que ya jugaste queda solo tu nombre, para que las cuentas de los demás no cambien.</p>
+<h2>Si deja de ser divertido</h2>
+<p>Si sentís que jugar te está trayendo problemas, hablalo con alguien de confianza. En Argentina, tu provincia tiene programas de ayuda por juego problemático.</p>
 </main></body></html>

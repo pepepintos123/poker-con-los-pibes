@@ -11,13 +11,13 @@ let pool = null;
 const ARCHIVO = path.join(__dirname, 'datos.json');
 // grupos de la página: públicos, sin dueño, con fichas que no valen plata
 const OFICIALES = [
-  { codigo: 'PHINIC', nombre: 'Pokerhood · Principiantes', color: 'verde', descripcion: 'Para aprender jugando, sin apuro: ciegas bajas que no suben y un minuto por jugada.',
+  { codigo: 'PHINIC', nombre: 'Pokerhood · Principiantes', color: 'verde', descripcion: 'Para aprender jugando, sin apuro.',
     reglas: { caja: 5000, sb: 50, bb: 100, subida: 'manual', umbral: 1000, maxCajas: 0, tiempo: 60, maxJug: 9, entrada: 'libre' } },
-  { codigo: 'PHRAPI', nombre: 'Pokerhood · Mesas rápidas', color: 'azul', descripcion: 'Partidas cortas: las ciegas suben cada 10 minutos y hay 30 segundos por jugada.',
+  { codigo: 'PHRAPI', nombre: 'Pokerhood · Mesas rápidas', color: 'azul', descripcion: 'Partidas cortas: 30 segundos por jugada.',
     reglas: { caja: 3000, sb: 100, bb: 200, subida: 'tiempo', cadaMin: 10, umbral: 500, maxCajas: 0, tiempo: 30, maxJug: 9, entrada: 'libre' } },
-  { codigo: 'PHLARG', nombre: 'Pokerhood · Noche larga', color: 'bordo', descripcion: 'Para los que se quedan hasta tarde: caja grande, ciegas que suben cada 45 minutos.',
+  { codigo: 'PHLARG', nombre: 'Pokerhood · Noche larga', color: 'bordo', descripcion: 'Partidas largas, para quedarse hasta tarde.',
     reglas: { caja: 10000, sb: 50, bb: 100, subida: 'tiempo', cadaMin: 45, umbral: 2000, maxCajas: 3, tiempo: 0, maxJug: 9, entrada: 'libre' } },
-  { codigo: 'PHTORN', nombre: 'Pokerhood · Torneos', color: 'negro', descripcion: 'Torneos con fichas de juego: el que quiere arma uno y los demás se anotan.',
+  { codigo: 'PHTORN', nombre: 'Pokerhood · Torneos', color: 'negro', descripcion: 'Arrancan todos iguales y juegan hasta que queda uno.',
     reglas: { caja: 5000, sb: 100, bb: 200, subida: 'tiempo', cadaMin: 20, umbral: 1000, maxCajas: 0, tiempo: 30, maxJug: 9, entrada: 'libre' } },
 ];
 let mem = { usuarios: [], sesiones: {}, mesas: {}, cierres: [], grupos: [], miembros: [], solicitudes: [], resets: [], sig: 1, sigG: 1 };
@@ -140,7 +140,7 @@ async function init() {
       update usuarios set fichas = 20000 where manos = 0 and fichas = 10000;`);
     try { await pool.query('create unique index if not exists usuarios_email on usuarios (lower(email)) where email is not null'); } catch (e) { console.error('índice de mails:', e.message); }
     for (const o of OFICIALES) await pool.query(`insert into grupos (nombre, codigo, creador, eqf, eqv, unidad, publico, oficial, descripcion, color, reglas)
-      values ($1,$2,null,1,0,'fichas',true,true,$3,$4,$5) on conflict (codigo) do nothing`, [o.nombre, o.codigo, o.descripcion, o.color, o.reglas]);
+      values ($1,$2,null,1,0,'fichas',true,true,$3,$4,$5) on conflict (codigo) do update set descripcion=excluded.descripcion where grupos.oficial`, [o.nombre, o.codigo, o.descripcion, o.color, o.reglas]);
     console.log('Base de datos: Postgres');
   } else {
     try { mem = { ...mem, ...JSON.parse(fs.readFileSync(ARCHIVO, 'utf8')) }; } catch (e) { /* vacío */ }
@@ -239,6 +239,14 @@ async function usuarioPorSesion(t) {
   if (!t || t.length < 20) return null;
   if (pool) return fila((await pool.query('select u.* from sesiones s join usuarios u on u.id=s.usuario_id where s.token=$1', [t])).rows[0]) || null;
   const id = mem.sesiones[t]; return mem.usuarios.find(u => u.id === id) || null;
+}
+// borra la cuenta y lo que cuelga de ella (sesiones, grupos, foto, mail). En las partidas ya jugadas queda solo el nombre que se usó
+async function borrarUsuario(id) {
+  if (pool) { await pool.query('update grupos set creador=null where creador=$1', [id]); await pool.query('delete from usuarios where id=$1', [id]); return; }
+  mem.usuarios = mem.usuarios.filter(u => u.id !== id); mem.miembros = mem.miembros.filter(m => m.usuario_id !== id);
+  if (mem.solicitudes) mem.solicitudes = mem.solicitudes.filter(x => x.usuario_id !== id);
+  for (const [t, uid] of Object.entries(mem.sesiones)) if (uid === id) delete mem.sesiones[t];
+  persistir();
 }
 async function borrarSesion(t) {
   if (pool) await pool.query('delete from sesiones where token=$1', [t]);
@@ -558,4 +566,4 @@ async function actualizarCierre(id, datos) {
   const c = mem.cierres.find(x => x.id === id); if (c) { c.datos = datos; persistir(); }
 }
 
-module.exports = { crearTorneoProg, torneosGrupo, torneoProg, anotarTorneo, setTorneoProg, setFotoGrupo, fotoGrupo, setTitulo, usuarioPorEmail, setEmail, crearReset, usarReset, esPesos, crearGrupo, buscarGrupos, pedirGrupo, borrarSolicitud, solicitudesDe, misSolicitudes, pedidosPendientes, grupoPor, misGrupos, miembros, rolEn, unirseGrupo, salirGrupo, setRol, editarGrupo, borrarGrupo, rankingGrupo, nochesGrupo, moverFichas, recargar, saldo, RECARGA, sumarRating, rankingAbierto, usuarioGoogle, existeGoogle, setNombre, setEmail, setFoto, fotoDe, actualizarCierre, historial, ranking, guardarCierre, init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };
+module.exports = { crearTorneoProg, torneosGrupo, torneoProg, anotarTorneo, setTorneoProg, setFotoGrupo, fotoGrupo, setTitulo, usuarioPorEmail, setEmail, crearReset, usarReset, esPesos, crearGrupo, buscarGrupos, pedirGrupo, borrarSolicitud, solicitudesDe, misSolicitudes, pedidosPendientes, grupoPor, misGrupos, miembros, rolEn, unirseGrupo, salirGrupo, setRol, editarGrupo, borrarGrupo, rankingGrupo, nochesGrupo, moverFichas, recargar, saldo, RECARGA, sumarRating, rankingAbierto, usuarioGoogle, existeGoogle, setNombre, setEmail, setFoto, fotoDe, actualizarCierre, historial, ranking, guardarCierre, init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, borrarUsuario, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };

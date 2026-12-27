@@ -33,6 +33,7 @@ la página guarda todo en una base Postgres gratis de Neon.
 En Render → tu servicio → Environment, agregá:
 - `DATABASE_URL`: la "connection string" que te da Neon (empieza con `postgresql://`).
 - `ADMIN_USUARIO`: tu usuario de la página (por ejemplo `nacho`). Ese usuario puede resetear PINs.
+- `CONTACTO`: a dónde te escribe la gente si algo no anda. Un mail (`hola@algo.com`) o un link de WhatsApp (`https://wa.me/549...`). Si está vacío, no se muestra.
 
 Sin `DATABASE_URL` la página funciona igual, pero las cuentas se borran cada vez que el servidor se duerme.
 
