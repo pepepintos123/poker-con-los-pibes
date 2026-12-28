@@ -118,6 +118,8 @@ function ciegasNivel(cfg, n) {
 }
 const SALA_VIEJA = 1000 * 60 * 60 * 18; // se borran salas sin uso por 18 horas
 const GUARDADA_VIEJA = 1000 * 60 * 60 * 24 * 30; // las guardadas para otro día, a los 30 días
+// el modo online (mesas con gente de la página y fichas de juego) está apagado. Para prenderlo: ONLINE=1 en Render
+const ONLINE = process.env.ONLINE === '1';
 const ABIERTA_VIEJA = 1000 * 60 * 20;     // las mesas abiertas vacías, a los 20 minutos
 // mesas abiertas: fichas de juego sin valor, por nivel de ciegas
 const NIVELES = [ // se elige solo por el valor de la ciega
@@ -135,6 +137,7 @@ const app = express();
 // la página, con el título y la imagen que muestra WhatsApp al pegar un link (con el nombre del grupo si es una invitación)
 const fs = require('fs');
 const escH = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+app.use(require('compression')());
 let paginaHtml = '';
 const pagina = () => { if (!paginaHtml || process.env.MAILS_PRUEBA) paginaHtml = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8'); return paginaHtml; };
 app.get(['/', '/index.html'], async (req, res) => {
@@ -151,7 +154,7 @@ app.get(['/', '/index.html'], async (req, res) => {
     .replace(/<meta property="og:image"[^>]*>/, `<meta property="og:image" content="${escH(base)}/tarjeta.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:type" content="website"><meta property="og:url" content="${escH(base)}/"><meta name="twitter:card" content="summary_large_image">`));
 });
 app.get('/robots.txt', (_, r) => r.type('text/plain').send('User-agent: *\nAllow: /\n'));
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (r, f) => { if (/\.(webp|woff2)$/.test(f)) r.set('Cache-Control', 'public, max-age=2592000'); } }));
 app.get('/salud', (_, r) => r.send('ok'));
 // fotos de perfil: se sirven aparte para no mandarlas en cada jugada
 const cacheFotos = new Map();
@@ -187,7 +190,8 @@ const RANGO = { dueno: 2, admin: 1, miembro: 0 };
 const esAdmG = rol => rol === 'admin' || rol === 'dueno';
 const COLORES = ['verde', 'azul', 'bordo', 'negro'];
 const server = http.createServer(app);
-const io = new Server(server);
+// las jugadas viajan comprimidas: gasta mucho menos datos en el celu y del tráfico que incluye Render
+const io = new Server(server, { perMessageDeflate: { threshold: 1024, serverNoContextTakeover: true, clientNoContextTakeover: true, concurrencyLimit: 4, zlibDeflateOptions: { level: 4, memLevel: 7 } } });
 
 /* ---------- evaluación de manos ---------- */
 const RANKS = '23456789TJQKA';
@@ -798,8 +802,9 @@ function crearSala(code, guardado, reglas, extra) {
   function emitir() {
     if (tEmit) return;
     tEmit = setTimeout(() => {
-      tEmit = null; const est = publico();
-      for (const [pid, set] of Object.entries(sockets)) for (const so of set) { so.emit('estado', est); so.emit('cartas', cartasDe(pid)); }
+      // el historial de manos es lo más pesado: se manda solo cuando cambió
+      tEmit = null; const est = publico(), clave = code + JSON.stringify(s.manos || []), { manos, ...liviano } = est;
+      for (const [pid, set] of Object.entries(sockets)) for (const so of set) { so.emit('estado', so.data.manosK === clave ? liviano : est); so.data.manosK = clave; so.emit('cartas', cartasDe(pid)); }
     }, 30);
   }
 
@@ -853,6 +858,7 @@ function crearSala(code, guardado, reglas, extra) {
       so.data.pid = p.pid; so.data.sala = code;
       (sockets[p.pid] = sockets[p.pid] || new Set()).add(so);
       so.emit('yo', { pid: p.pid, apodo: p.apodo, miembro: p.miembro, nuevo: !!extra.nuevo, gCod: extra.gCod || null, gPub: !!extra.gPub });
+      so.data.manosK = code + JSON.stringify(s.manos || []);
       so.emit('estado', publico()); so.emit('cartas', cartasDe(p.pid));
       if (!turnoKey && s.fase === 'apuestas') reloj(); // mesa recuperada: arranca el reloj de nuevo
       if (s.titular === p.pid && s.fase !== 'cerrada') { s.lider = p.pid; s.titular = null; log(`Volvió ${nom(p.pid)} y maneja la mesa de nuevo`); s.v++; }
@@ -1393,19 +1399,21 @@ io.on('connection', so => {
       cb({ cuenta: pubCuenta({ ...user, usuario, nombre }) });
     } catch (e) { cb({ error: 'Ese usuario ya está tomado. Probá con otro.' }); }
   });
-  so.on('config', (d, cb) => ack(cb)({ google: GOOGLE_ID || null, contacto: CONTACTO, mails: mailsConfigurados() || !!process.env.MAILS_PRUEBA, niveles: NIVELES, recarga: db.RECARGA }));
+  so.on('config', (d, cb) => ack(cb)({ online: ONLINE, google: GOOGLE_ID || null, contacto: CONTACTO, mails: mailsConfigurados() || !!process.env.MAILS_PRUEBA, niveles: NIVELES, recarga: db.RECARGA }));
   so.on('saldo', async (d, cb) => { cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta.' });
     const sal = await db.saldo(user.id); cb({ ...sal, rating: user.rating ?? 1000, manos: user.manos || 0 }); });
   so.on('recargar', async (d, cb) => { cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta.' });
     cb({ error: 'Muy pronto vas a poder conseguir más fichas mirando un anuncio.' }); }); // la recarga gratis queda apagada
   so.on('lobby', (d, cb) => {
+    if (!ONLINE) return ack(cb)({ niveles: [] });
     ack(cb)({ niveles: NIVELES.map(n => {
       const ms = Object.values(salas).filter(sa => sa.info.cfg.abierta === n.id && sa.info.fase !== 'cerrada');
       return { ...n, mesas: ms.length, jugando: ms.reduce((t, sa) => t + sa.info.sentados, 0), minimo: 40 * n.bb, maximo: 100 * n.bb };
     }) });
   });
   so.on('jugarAbierta', async (d, cb) => {
-    cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta para jugar en las mesas abiertas.' });
+    cb = ack(cb); if (!ONLINE) return cb({ error: 'Las mesas online no están disponibles por ahora.' });
+    const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta para jugar en las mesas abiertas.' });
     const n = nivelDe(d && d.nivel); if (!n) return cb({ error: 'Ese nivel no existe.' });
     const sal = await db.saldo(user.id); if (!sal || sal.fichas < 40 * n.bb) return cb({ error: `Para este nivel necesitás al menos ${fmt(40 * n.bb)} fichas.` });
     // la mesa con más gente que todavía tenga lugar; si no hay, una nueva
@@ -1472,6 +1480,8 @@ io.on('connection', so => {
 (async () => {
   await db.init();
   try { const m = await db.cargarMesas(18); for (const [c, g] of Object.entries(m)) salas[c] = crearSala(c, g);
+    // con el online apagado, las mesas que quedaron se cierran y cada uno recupera sus fichas
+    if (!ONLINE) for (const [c, sa] of Object.entries(salas)) if (sa.st.cfg.abierta) { sa.devolverTodo(); delete salas[c]; db.borrarMesa(c).catch(() => {}); }
     for (const [c, sa] of Object.entries(salas)) if (sa.st.mtt && sa.st.cfg.torneoId === c) torneos[c] = sa;
     for (const sa of Object.values(salas)) if (sa.st.cfg.torneoId && !sa.st.mtt) sa.vincular();
     for (const m of Object.values(torneos)) m.st.mtt.mesas = m.st.mtt.mesas.filter(c => salas[c]);

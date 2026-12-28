@@ -40,7 +40,7 @@ Sin `DATABASE_URL` la página funciona igual, pero las cuentas se borran cada ve
 ## Grupos, mesas abiertas y aprender
 - **Grupos:** cada uno crea su grupo, invita con un link (`?g=CODIGO`) y define cuánto vale una ficha
   (pesos, birras, lo que quieran). Las mesas del grupo son solo para sus miembros y tienen su propio ranking.
-- **Mesas abiertas (Online):** se juega con cualquiera, con fichas de juego que no valen nada y no se compran.
+- **Mesas abiertas (Online), apagadas:** se prenden con `ONLINE=1` en Render. Se juega con cualquiera, con fichas de juego que no valen nada y no se compran.
   Cada cuenta arranca con 10.000; si te quedan menos de 2.000, recargás gratis hasta 10.000 una vez cada 12 horas.
   El rating sube o baja según las ciegas grandes ganadas o perdidas en cada mano.
 - **Aprender:** `aprender.html`, con las manos, trucos y un jueguito de "¿qué mano gana?".

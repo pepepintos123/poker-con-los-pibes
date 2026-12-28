@@ -42,7 +42,7 @@
 <nav class="nav" id="nav" hidden aria-label="Secciones"><div>
   <a href="./" class="navLogo logo" aria-label="Pokerhood, inicio"><img class="marca" src="/marca-fila.svg" height="34" alt="Pokerhood" style="height:34px;width:auto"></a>
   <button data-tab="jugar" class="on"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5V20h-5v-5.5H9V20H4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Inicio</button>
-  <button data-tab="online"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Jugar online</button>
+  <button data-tab="online" hidden><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Jugar online</button>
   <button data-tab="balance"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Mi perfil</button>
   <a href="aprender.html" class="navApr">Aprender</a>
   <button data-tab="admin" hidden><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Admin</button>
@@ -272,14 +272,14 @@ $$('#nav button').forEach(b=>b.onclick=()=>{const t=b.dataset.tab;
   tab=t;perfilAbierto=null;if(grupoAbierto)cerrarGrupo();vista();scrollTo(0,0);if(t==='ranking')cargarRanking();if(t==='online')cargarOnline();if(t==='jugar'||t==='grupos'){cargarGrupos();buscarGrupos()}if(t==='admin'){adminLista=null;renderAdmin()}});
 function irSala(c){sala=c;S=null;me=null;myCards=null;enReglas=false;history.replaceState(null,'','?sala='+c);vista();render();scrollTo(0,0);socket.emit('hola',{token,sesion,sala,g:gLink||undefined})}
 socket.on('connect',()=>{$('#conn').style.display='none';
-  if(!CONFIG.cargada)socket.emit('config',{},r=>{Object.assign(CONFIG,r||{},{cargada:true});renderCuenta()});
+  if(!CONFIG.cargada)socket.emit('config',{},r=>{Object.assign(CONFIG,r||{},{cargada:true});$('#nav [data-tab="online"]').hidden=!CONFIG.online;renderCuenta();if(cuenta&&CONFIG.online)renderGrupos()});
   socket.emit('cuenta',{sesion},c=>{cuenta=c;cuentaCargada=true;if(!c&&sesion)guardarSesion('');miResumen=null;renderCuenta();if(sala)socket.emit('hola',{token,sesion,sala,g:gLink||undefined});
     else{if(!c&&salaPendiente&&!mesaLink)socket.emit('verSala',{sala:salaPendiente},r=>{mesaLink=r||{existe:false};if(!mesaLink.existe){salaPendiente='';avisoLink='Esa mesa ya terminó. Podés entrar igual y jugar otra.'}if(!cuenta)renderCuenta()});
       cargarRanking();cargarGrupos();const q=new URLSearchParams(location.search);
       if(q.get('g')&&!q.get('sala'))verInvitacion(q.get('g'));
       else if(q.get('grupo')&&c&&!grupoAbierto)abrirGrupo(+q.get('grupo'));
       else if(q.get('ver')==='perfil'&&c){history.replaceState(null,'',location.pathname);abrirPerfil()}
-      else if(q.get('ver')==='online'&&c){history.replaceState(null,'',location.pathname);tab='online';vista()}
+      else if(q.get('ver')==='online'&&c&&CONFIG.online){history.replaceState(null,'',location.pathname);tab='online';vista()}
       if(tab==='online')cargarOnline()}})});
 socket.on('noSala',()=>{sala='';S=null;history.replaceState(null,'',location.pathname);tab='jugar';vista();cargarGrupos();buscarGrupos();renderCuenta();scrollTo(0,0);
   avisoCrear('Esa mesa ya terminó o el link está mal escrito. Pedile a tu amigo el link de nuevo, o entrá a tu grupo acá abajo.')});
@@ -825,7 +825,7 @@ function renderAdmin(){
 /* ---------- login: contraseña o Google ---------- */
 function entroCuenta(r){guardarSesion(r.sesion);cuenta=r.cuenta;miResumen=null;avisoLink='';eligiendoNombre=!!r.nuevo;const conMesa=!!salaPendiente;renderCuenta();cargarGrupos();scrollTo(0,0);if(invit&&!invit.error&&!conMesa&&!eligiendoNombre)sumarmeInvit();else if(invit)renderInvit();if(tab==='online')cargarOnline()}
 function borrarCuenta(){const h=$('#cuentaIn'),conG=cuenta&&cuenta.google;
-  h.innerHTML=`<h2>¿Borrar tu cuenta?</h2><p class="note" style="margin:6px 0 14px;font-size:15px">Se borran tu mail, tu foto, tus grupos y tus fichas de juego, y no se puede recuperar. En las partidas que ya jugaste queda solo tu nombre, para que las cuentas de tus amigos no cambien.</p>
+  h.innerHTML=`<h2>¿Borrar tu cuenta?</h2><p class="note" style="margin:6px 0 14px;font-size:15px">Se borran tu mail, tu foto y tus grupos, y no se puede recuperar. En las partidas que ya jugaste queda solo tu nombre, para que las cuentas de tus amigos no cambien.</p>
     <form id="fBorrar" class="stack" style="gap:8px">${conG?'':'<label class="campo">Tu contraseña, para confirmar<input type="password" id="bPin" maxlength="64" autocomplete="current-password"></label>'}<div class="err" id="eBorrar" role="alert"></div>
     <button type="button" class="b-main b-big" data-cerrar>No, volver</button><button class="b-big b-fold">Sí, borrar mi cuenta</button></form>`;
   $('#fBorrar').onsubmit=ev=>{ev.preventDefault();socket.emit('borrarCuenta',{sesion,pin:conG?'':$('#bPin').value},r=>{if(r.error){$('#eBorrar').textContent=r.error;return}cerrarHoja('#hojaCuenta');cerrarSesion();flash('Listo, tu cuenta quedó borrada.')})};
@@ -863,7 +863,7 @@ function ponerGoogle(){ // botón propio (mismo estilo que la página) que abre 
 
 /* ---------- grupos ---------- */
 const eqDeG=g=>eqDe({eqF:g.eqF,eqV:g.eqV,unidad:g.unidad});
-function cargarGrupos(){if(cuenta&&busq.res===null&&!cargarGrupos.b){cargarGrupos.b=1;buscarGrupos()}if(cuenta&&!saldoInfo)socket.emit('saldo',{sesion},r=>{if(!r.error){saldoInfo=r;renderJugarPc()}});if(!cuenta){grupos=null;renderGrupos();return}socket.emit('grupos',{sesion},r=>{grupos=r.grupos||[];renderGrupos()})}
+function cargarGrupos(){if(cuenta&&busq.res===null&&!cargarGrupos.b){cargarGrupos.b=1;buscarGrupos()}if(cuenta&&!saldoInfo&&CONFIG.online)socket.emit('saldo',{sesion},r=>{if(!r.error){saldoInfo=r;renderJugarPc()}});if(!cuenta){grupos=null;renderGrupos();return}socket.emit('grupos',{sesion},r=>{grupos=r.grupos||[];renderGrupos()})}
 function eqEditor(o,pref){ // cuánto valen las fichas, dicho como lo diría una persona
   const u=String(o.unidad||'').toLowerCase(),otra=o.eqV&&u!=='pesos'&&u!=='dólares';
   return`<div class="opc4" role="group">${[['','Por diversión','las fichas no valen nada'],['pesos','Por pesos','la página hace las cuentas'],['dólares','Por dólares','la página hace las cuentas'],['birras','Por otra cosa','birras, facturas, lavar los platos']].map(([k,l,d])=>`<button type="button" data-${pref}u="${k}" class="${(k===''?!o.eqV:k==='birras'?otra:o.eqV&&u===k)?'on':''}"><b>${l}</b><span>${d}</span></button>`).join('')}</div>
@@ -930,7 +930,7 @@ function renderGrupos(){
     ${gs.map(g=>`<div class="gfila">${tarjetaG(g)}${(g.abiertas||[]).length?`<button class="bJugar ir" data-jg="${Number(g.id)}">Entrar a jugar</button>`:''}</div>`).join('')}<p class="note" style="margin:10px 0 0">Tocá un grupo para armar una mesa o invitar gente.</p>`
       :`<h2 style="font-size:22px;margin-bottom:12px">¿Qué querés hacer?</h2><div class="opcs">
         <button class="opc prim" data-ir="crearG">${ic('grupos',46)}<span><b>Jugar con mis amigos</b><small>Armás un grupo y les pasás el link por WhatsApp</small></span>${CHEV}</button>
-        <button class="opc" data-ir="online">${ic('online',46)}<span><b>Jugar con gente de la página</b><small>Con fichas de juego, que no valen plata</small></span>${CHEV}</button>
+        ${CONFIG.online?`<button class="opc" data-ir="online">${ic('online',46)}<span><b>Jugar con gente de la página</b><small>Con fichas de juego, que no valen plata</small></span>${CHEV}</button>`:''}
         <a class="opc" href="aprender.html">${ic('aprender',46)}<span><b>Aprender a jugar</b><small>Lo básico, en 5 minutos</small></span>${CHEV}</a></div>
         <p class="note" style="margin:14px 0 0">¿Un amigo te pasó un link? Abrilo desde el chat de WhatsApp y entrás directo a su grupo.</p>`;
   b.insertAdjacentHTML('beforeend','<div class="err" id="eG"></div>');
@@ -1128,7 +1128,7 @@ $('#bSalirMesa').onclick=ev=>{ev.preventDefault();const ir=()=>{location.href=S&
   $('#bIrme').onclick=()=>{socket.emit('levantarse');setTimeout(ir,150)};abrirHoja('#hojaSalir')};
 socket.on('saldo',d=>{if(saldoInfo)saldoInfo.fichas=d.fichas;else saldoInfo={fichas:d.fichas};if(S)renderSeatPanel();if(tab==='online')renderOnline()});
 socket.on('yo',d=>{me=d;if(d.apodo)try{localStorage.setItem('apodo',d.apodo)}catch(e){};render()});
-socket.on('estado',d=>{if(d.sala!==sala)return;S=d;if(d.ahora)skew=d.ahora-Date.now();render()});
+socket.on('estado',d=>{if(d.sala!==sala)return;if(!d.manos)d.manos=S&&S.sala===d.sala&&S.manos||[];S=d;if(d.ahora)skew=d.ahora-Date.now();render()});
 socket.on('aviso',t=>flash(t));
 socket.on('mudar',d=>{if(!d||!d.sala)return;flash(d.mesa?`Te pasaron a la mesa ${d.mesa} del torneo`:'Esta mesa se juntó con otra');irSala(d.sala)});
 socket.on('cartas',d=>{arriba=d&&d.todas?{mano:d.mano,c:d.todas}:null;if(d&&Array.isArray(d.cartas)){myCards=d.cartas.filter(okCard);myCardsMano=d.mano}else{myCards=null;myCardsMano=-1}render()});
