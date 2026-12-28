@@ -1047,6 +1047,7 @@ const codigo = c => limpio(c, 8).toUpperCase().replace(/[^A-Z0-9]/g, '');
 const esAdmin = u => !!(u && ADMINS.includes(u.usuario));
 const pubCuenta = u => u && { usuario: u.usuario, nombre: u.nombre, admin: esAdmin(u), foto: fotoUrl(u), email: u.email || null, google: !!u.google };
 /* mails (recuperar contraseña): Brevo por su API web, porque Render gratis bloquea SMTP */
+const { mailClave } = require('./mails');
 const URL_PUBLICA = (process.env.URL_PUBLICA || 'https://pokerhood.onrender.com').replace(/\/$/, '');
 const mailOk = m => typeof m === 'string' && m.length <= 120 && /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(m);
 const MAIL_FROM = process.env.MAIL_FROM || MAIL_PAGINA; // tiene que estar verificado en Brevo como remitente
@@ -1150,12 +1151,8 @@ io.on('connection', so => {
       const u = await db.usuarioPorEmail(email);
       if (u) {
         const link = `${URL_PUBLICA}/?clave=${await db.crearReset(u.id)}`;
-        await mandarMail(email, 'Recuperá tu contraseña de Pokerhood',
-          `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#1c1c1e;max-width:480px">
-            <p>Hola ${u.nombre.replace(/[<>&]/g, '')},</p><p>Alguien pidió cambiar la contraseña de tu cuenta <b>@${u.usuario}</b> en Pokerhood.</p>
-            <p><a href="${link}" style="display:inline-block;background:#E8A33D;color:#1c1307;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:bold">Elegir contraseña nueva</a></p>
-            <p style="color:#666;font-size:14px">El link sirve una sola vez y vence en 1 hora. Si no lo pediste vos, ignorá este mail: tu contraseña no cambia.</p></div>`,
-          `Hola ${u.nombre}. Para elegir una contraseña nueva para @${u.usuario} en Pokerhood entrá acá (sirve una vez, vence en 1 hora):\n${link}\nSi no lo pediste vos, ignorá este mail.`);
+        const m = mailClave({ base: URL_PUBLICA, nombre: u.nombre, usuario: u.usuario, link, contacto: CONTACTO.startsWith('mailto:') ? CONTACTO.slice(7) : '' });
+        await mandarMail(email, m.asunto, m.html, m.texto);
       }
       // mientras los mails no salgan se le dice lo mismo a cualquiera, tenga cuenta o no
       if (falloMail && Date.now() - falloMail.t < 10 * 60 * 1000) { delete pidioReset[email]; return cb(noSale()); }
