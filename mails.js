@@ -34,4 +34,14 @@ function mailClave({ base, nombre, usuario, link, contacto }) {
     texto: `Hola ${nombre}:\n\nPediste cambiar tu contraseña de Pokerhood. Entrá acá para elegir una nueva (sirve una sola vez y vence en 1 hora):\n\n${link}\n\nTu usuario es ${usuario}.\n¿No fuiste vos? Ignorá este mail: tu contraseña sigue siendo la misma.${contacto ? `\n\n¿Necesitás ayuda? ${contacto}` : ''}`,
   };
 }
-module.exports = { mailClave };
+function mailMensual({ base, n }) {
+  const lista = [[n.cuentas, 'cuentas'], [n.grupos, 'grupos'], [n.partidas, 'partidas terminadas'], [n.mes, 'de ellas, en los últimos 30 días']];
+  return {
+    asunto: 'Pokerhood: los mails andan bien',
+    html: tarjeta({ base, link: base, titulo: 'Todo en orden', resumen: 'Los mails de la página están saliendo bien.', boton: 'Abrir Pokerhood',
+      parrafos: ['Los mails de la página están saliendo bien. No tenés que hacer nada.', lista.map(([x, t]) => `<b style="color:${C.tinta}">${Number(x) || 0}</b> ${esc(t)}`).join('<br>')],
+      pie: ['Este mail sale una vez por mes, mientras alguien use la página. Si un mes no llega, revisá la clave de Brevo en Render: sin ella, nadie puede recuperar su contraseña.'] }),
+    texto: `Los mails de Pokerhood están saliendo bien. No tenés que hacer nada.\n\n${lista.map(([x, t]) => `- ${Number(x) || 0} ${t}`).join('\n')}\n\nEste mail sale una vez por mes, mientras alguien use la página. Si un mes no llega, revisá la clave de Brevo en Render: sin ella, nadie puede recuperar su contraseña.`,
+  };
+}
+module.exports = { mailClave, mailMensual };

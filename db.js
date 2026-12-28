@@ -10,7 +10,10 @@ let pool = null;
 /* ---------- archivo local (para probar o mientras no hay Neon) ---------- */
 const ARCHIVO = path.join(__dirname, 'datos.json');
 // grupos de la página: públicos, sin dueño, con fichas que no valen plata
-const OFICIALES = [
+// grupos públicos (los "De Pokerhood" y los que cualquiera podía encontrar): apagados. Para prenderlos: GRUPOS_PUBLICOS=1 en Render.
+// Apagados no se borra nada: todos los grupos pasan a funcionar como privados y los de la página no se muestran
+const PUBLICOS = process.env.GRUPOS_PUBLICOS === '1';
+const OFICIALES = !PUBLICOS ? [] : [
   { codigo: 'PHINIC', nombre: 'Pokerhood · Principiantes', color: 'verde', descripcion: 'Para aprender jugando, sin apuro.',
     reglas: { caja: 5000, sb: 50, bb: 100, subida: 'manual', umbral: 1000, maxCajas: 0, tiempo: 60, maxJug: 9, entrada: 'libre' } },
   { codigo: 'PHRAPI', nombre: 'Pokerhood · Mesas rápidas', color: 'azul', descripcion: 'Partidas cortas: 30 segundos por jugada.',
@@ -88,6 +91,7 @@ async function init() {
       );
       create index if not exists miembros_usuario on grupo_miembros(usuario_id);
       -- pedidos para entrar a un grupo privado: el creador (o un admin) los acepta
+      create table if not exists ajustes (clave text primary key, valor text not null);
       create table if not exists grupo_solicitudes (
         grupo_id int references grupos(id) on delete cascade,
         usuario_id int references usuarios(id) on delete cascade,
@@ -327,7 +331,7 @@ async function ranking() {
 /* ---------- grupos ---------- */
 const LETRAS_G = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const codigoGrupo = () => { let c = ''; for (let i = 0; i < 6; i++) c += LETRAS_G[crypto.randomInt(LETRAS_G.length)]; return c; };
-const filaG = g => g && { id: g.id, nombre: g.nombre, codigo: g.codigo, creador: g.creador, eqF: Number(g.eqf ?? g.eqF), eqV: Number(g.eqv ?? g.eqV), unidad: g.unidad, reglas: g.reglas || null, publico: !!g.publico,
+const filaG = g => g && { id: g.id, nombre: g.nombre, codigo: g.codigo, creador: g.creador, eqF: Number(g.eqf ?? g.eqF), eqV: Number(g.eqv ?? g.eqV), unidad: g.unidad, reglas: g.reglas || null, publico: PUBLICOS && !!g.publico,
   descripcion: g.descripcion || '', color: g.color || 'verde', oficial: !!g.oficial, fotoV: g.foto_v ?? g.fotoV ?? 0 };
 async function crearGrupo(nombre, uid, eq, publico = false) {
   for (let i = 0; i < 5; i++) {
@@ -344,9 +348,9 @@ async function crearGrupo(nombre, uid, eq, publico = false) {
   }
   throw new Error('sin código');
 }
-async function grupoPor(campo, valor) { // campo: 'id' | 'codigo'
-  if (pool) return filaG((await pool.query(`select * from grupos where ${campo === 'id' ? 'id' : 'codigo'}=$1`, [valor])).rows[0]) || null;
-  return filaG(mem.grupos.find(g => g[campo] === valor)) || null;
+async function grupoPor(campo, valor, todos = false) { // campo: 'id' | 'codigo' · todos: también los de la página cuando están apagados (para terminar una mesa empezada)
+  const g = filaG(pool ? (await pool.query(`select * from grupos where ${campo === 'id' ? 'id' : 'codigo'}=$1`, [valor])).rows[0] : mem.grupos.find(x => x[campo] === valor));
+  return g && (PUBLICOS || todos || !g.oficial) ? g : null;
 }
 async function misGrupos(uid) {
   if (pool) return (await pool.query(`select g.*, m.rol, (select count(*)::int from grupo_miembros x where x.grupo_id=g.id) as miembros
@@ -464,10 +468,25 @@ async function editarGrupo(gid, c) { // c: {nombre?, eq?, reglas?, codigo?}
 // buscador de grupos públicos: los que tienen más gente, primero
 async function buscarGrupos(q, n = 40) {
   const t = String(q || '').trim().toLowerCase().replace(/[%_\\]/g, '');
+  if (!PUBLICOS && t.length < 3) return []; // sin grupos públicos solo se busca por nombre
   if (pool) return (await pool.query(`select g.*, (select count(*)::int from grupo_miembros m where m.grupo_id=g.id) as miembros
-    from grupos g where (g.publico and $1 = '') or ($1 <> '' and lower(g.nombre) like '%' || $1 || '%') order by g.oficial desc, case when g.oficial then g.id end, miembros desc, g.creado desc limit $2`, [t, n])).rows.map(g => ({ ...filaG(g), miembros: g.miembros }));
-  return mem.grupos.filter(g => t ? g.nombre.toLowerCase().includes(t) : g.publico)
+    from grupos g where ((g.publico and $1 = '') or ($1 <> '' and lower(g.nombre) like '%' || $1 || '%')) and ($3 or not g.oficial) order by g.oficial desc, case when g.oficial then g.id end, miembros desc, g.creado desc limit $2`, [t, n, PUBLICOS])).rows.map(g => ({ ...filaG(g), miembros: g.miembros }));
+  return mem.grupos.filter(g => (PUBLICOS || !g.oficial) && (t ? g.nombre.toLowerCase().includes(t) : g.publico))
     .map(g => ({ ...filaG(g), miembros: mem.miembros.filter(m => m.grupo_id === g.id).length })).sort((a, b) => (b.oficial - a.oficial) || (a.oficial ? a.id - b.id : b.miembros - a.miembros)).slice(0, n);
+}
+// tareas cada tanto: el primero que la toma la hace, aunque haya dos servidores prendidos a la vez. Devuelve el valor anterior, o false si no toca
+async function tomarTurno(clave, cadaMs) {
+  const ya = Date.now();
+  if (!pool) { mem.ajustes = mem.ajustes || {}; const v = mem.ajustes[clave] || '0'; if (ya - Number(v) < cadaMs) return false; mem.ajustes[clave] = String(ya); persistir(); return v; }
+  await pool.query("insert into ajustes (clave, valor) values ($1,'0') on conflict do nothing", [clave]);
+  const v = (await pool.query('select valor from ajustes where clave=$1', [clave])).rows[0].valor; if (ya - Number(v) < cadaMs) return false;
+  return (await pool.query('update ajustes set valor=$2 where clave=$1 and valor=$3', [clave, String(ya), v])).rowCount ? v : false;
+}
+async function fijarAjuste(clave, valor) { if (pool) await pool.query('update ajustes set valor=$2 where clave=$1', [clave, valor]); else { mem.ajustes[clave] = valor; persistir(); } }
+async function resumenPagina() {
+  if (!pool) return { cuentas: mem.usuarios.length, grupos: mem.grupos.filter(g => !g.oficial).length, partidas: mem.cierres.length, mes: 0 };
+  return (await pool.query(`select (select count(*)::int from usuarios) as cuentas, (select count(*)::int from grupos where not oficial) as grupos,
+    (select count(*)::int from cierres) as partidas, (select count(*)::int from cierres where cerrada > now() - interval '30 days') as mes`)).rows[0];
 }
 async function borrarGrupo(gid) {
   if (pool) { await pool.query('delete from grupos where id=$1', [gid]); return; }
@@ -566,4 +585,4 @@ async function actualizarCierre(id, datos) {
   const c = mem.cierres.find(x => x.id === id); if (c) { c.datos = datos; persistir(); }
 }
 
-module.exports = { crearTorneoProg, torneosGrupo, torneoProg, anotarTorneo, setTorneoProg, setFotoGrupo, fotoGrupo, setTitulo, usuarioPorEmail, setEmail, crearReset, usarReset, esPesos, crearGrupo, buscarGrupos, pedirGrupo, borrarSolicitud, solicitudesDe, misSolicitudes, pedidosPendientes, grupoPor, misGrupos, miembros, rolEn, unirseGrupo, salirGrupo, setRol, editarGrupo, borrarGrupo, rankingGrupo, nochesGrupo, moverFichas, recargar, saldo, RECARGA, sumarRating, rankingAbierto, usuarioGoogle, existeGoogle, setNombre, setEmail, setFoto, fotoDe, actualizarCierre, historial, ranking, guardarCierre, init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, borrarUsuario, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };
+module.exports = { PUBLICOS, tomarTurno, fijarAjuste, resumenPagina, crearTorneoProg, torneosGrupo, torneoProg, anotarTorneo, setTorneoProg, setFotoGrupo, fotoGrupo, setTitulo, usuarioPorEmail, setEmail, crearReset, usarReset, esPesos, crearGrupo, buscarGrupos, pedirGrupo, borrarSolicitud, solicitudesDe, misSolicitudes, pedidosPendientes, grupoPor, misGrupos, miembros, rolEn, unirseGrupo, salirGrupo, setRol, editarGrupo, borrarGrupo, rankingGrupo, nochesGrupo, moverFichas, recargar, saldo, RECARGA, sumarRating, rankingAbierto, usuarioGoogle, existeGoogle, setNombre, setEmail, setFoto, fotoDe, actualizarCierre, historial, ranking, guardarCierre, init, pinOk, crearUsuario, usuarioPorNombre, listarUsuarios, setPin, crearSesion, usuarioPorSesion, borrarSesion, borrarUsuario, guardarMesas, borrarMesa, cargarMesas, get usaPostgres() { return !!pool; } };

@@ -1047,7 +1047,7 @@ const codigo = c => limpio(c, 8).toUpperCase().replace(/[^A-Z0-9]/g, '');
 const esAdmin = u => !!(u && ADMINS.includes(u.usuario));
 const pubCuenta = u => u && { usuario: u.usuario, nombre: u.nombre, admin: esAdmin(u), foto: fotoUrl(u), email: u.email || null, google: !!u.google };
 /* mails (recuperar contraseña): Brevo por su API web, porque Render gratis bloquea SMTP */
-const { mailClave } = require('./mails');
+const { mailClave, mailMensual } = require('./mails');
 const URL_PUBLICA = (process.env.URL_PUBLICA || 'https://pokerhood.onrender.com').replace(/\/$/, '');
 const mailOk = m => typeof m === 'string' && m.length <= 120 && /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(m);
 const MAIL_FROM = process.env.MAIL_FROM || MAIL_PAGINA; // tiene que estar verificado en Brevo como remitente
@@ -1064,6 +1064,16 @@ async function mandarMail(para, asunto, html, texto) {
   const cuerpo = await r.text().catch(() => '');
   if (!r.ok) { falloMail = { cod: motivoBrevo(r.status, cuerpo), t: Date.now() }; console.error('brevo', r.status, falloMail.cod, cuerpo.slice(0, 300)); return false; }
   falloMail = null; console.log('brevo: mail aceptado'); return true;
+}
+// una vez por mes la página se manda un mail a sí misma: Brevo da de baja las claves que pasan 90 días sin uso,
+// y así también se nota si los mails dejaron de andar
+async function avisoMensual() {
+  if (!mailsConfigurados()) return;
+  try {
+    const previo = await db.tomarTurno('mail_mensual', Number(process.env.MENSUAL_MS) || 30 * 24 * 60 * 60 * 1000); if (previo === false) return;
+    const para = CONTACTO.startsWith('mailto:') ? CONTACTO.slice(7) : MAIL_FROM, m = mailMensual({ base: URL_PUBLICA, n: await db.resumenPagina() });
+    if (!(await mandarMail(para, m.asunto, m.html, m.texto))) await db.fijarAjuste('mail_mensual', previo); // no salió: se prueba de nuevo más tarde
+  } catch (e) { console.error('aviso mensual', e.message); }
 }
 const pidioReset = {}; // mail -> última vez que pidió el link (frena el spam)
 const intentos = {}; // usuario -> {n, hasta}: frena a quien prueba PINs al azar
@@ -1294,12 +1304,12 @@ io.on('connection', so => {
   /* grupos */
   so.on('grupos', async (d, cb) => { cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ grupos: [] });
     try { const pend = new Map((await db.pedidosPendientes(user.id)).map(x => [x.grupo_id, x.n]));
-      cb({ grupos: (await db.misGrupos(user.id)).map(g => ({ id: g.id, pedidos: pend.get(g.id) || 0, nombre: g.nombre, oficial: g.oficial, rol: g.rol, foto: fotoG(g), color: g.color, miembros: g.miembros, publico: g.publico, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, mesas: enJuego(g.id).length, abiertas: enJuego(g.id).map(m => m.sala) })) }); }
+      cb({ grupos: (await db.misGrupos(user.id)).filter(g => db.PUBLICOS || !g.oficial).map(g => ({ id: g.id, pedidos: pend.get(g.id) || 0, nombre: g.nombre, oficial: g.oficial, rol: g.rol, foto: fotoG(g), color: g.color, miembros: g.miembros, publico: g.publico, eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, mesas: enJuego(g.id).length, abiertas: enJuego(g.id).map(m => m.sala) })) }); }
     catch (e) { cb({ error: 'No se pudieron cargar los grupos.' }); } });
   so.on('crearGrupo', async (d, cb) => {
     cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta para crear un grupo.' });
     const nombre = limpio(d && d.nombre, 30); if (nombre.length < 2) return cb({ error: 'Ponele un nombre al grupo.' });
-    try { const g = await db.crearGrupo(nombre, user.id, eqLimpia(d), !!(d && d.publico)); cb({ id: g.id }); } catch (e) { cb({ error: 'No se pudo crear el grupo. Probá de nuevo.' }); }
+    try { const g = await db.crearGrupo(nombre, user.id, eqLimpia(d), !!(d && d.publico) && db.PUBLICOS); cb({ id: g.id }); } catch (e) { cb({ error: 'No se pudo crear el grupo. Probá de nuevo.' }); }
   });
   so.on('grupo', async (d, cb) => {
     cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta.' });
@@ -1320,6 +1330,7 @@ io.on('connection', so => {
   so.on('buscarGrupos', async (d, cb) => {
     cb = ack(cb); try {
       const { user } = await ident(d), mios = user ? new Set((await db.misGrupos(user.id)).map(g => g.id)) : new Set();
+      if (!user && !db.PUBLICOS) return cb({ grupos: [] });
       const pedidos = user ? new Set(await db.misSolicitudes(user.id)) : new Set();
       cb({ grupos: (await db.buscarGrupos(limpio(d && d.q, 30))).map(g => ({ id: g.id, nombre: g.nombre, oficial: g.oficial, foto: fotoG(g), descripcion: g.publico ? g.descripcion : '', miembros: g.miembros, publico: !!g.publico, pedido: pedidos.has(g.id),
         eqF: g.eqF, eqV: g.eqV, unidad: g.unidad, soyMiembro: mios.has(g.id), mesas: g.publico ? enJuego(g.id).length : 0 })) });
@@ -1387,7 +1398,7 @@ io.on('connection', so => {
         if (data !== null && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data) || data.length > 300000)) return cb({ error: 'Esa foto no sirve. Probá con otra.' });
         await db.setFotoGrupo(g.id, data); cacheFotosG.delete(g.id);
       }
-      else if (d.cmd === 'editar') { const nombre = limpio(d.nombre, 30); await db.editarGrupo(g.id, { nombre: nombre.length >= 2 ? nombre : null, eq: d.eqF !== undefined ? eqLimpia(d) : null, publico: typeof d.publico === 'boolean' ? d.publico : null,
+      else if (d.cmd === 'editar') { const nombre = limpio(d.nombre, 30); await db.editarGrupo(g.id, { nombre: nombre.length >= 2 ? nombre : null, eq: d.eqF !== undefined ? eqLimpia(d) : null, publico: db.PUBLICOS && typeof d.publico === 'boolean' ? d.publico : null,
         descripcion: typeof d.descripcion === 'string' ? limpio(d.descripcion, 140) : null, color: COLORES.includes(d.color) ? d.color : null }); }
       else if (d.cmd === 'codigo') { for (let i = 0; i < 5; i++) { let c = ''; for (let k = 0; k < 6; k++) c += LETRAS[crypto.randomInt(LETRAS.length)]; if (!(await db.grupoPor('codigo', c))) { await db.editarGrupo(g.id, { codigo: c }); break; } } }
       cb(await datosGrupo(await db.grupoPor('id', g.id), user));
@@ -1407,7 +1418,7 @@ io.on('connection', so => {
       cb({ cuenta: pubCuenta({ ...user, usuario, nombre }) });
     } catch (e) { cb({ error: 'Ese usuario ya está tomado. Probá con otro.' }); }
   });
-  so.on('config', (d, cb) => ack(cb)({ online: ONLINE, google: GOOGLE_ID || null, contacto: CONTACTO, mails: mailsConfigurados() || !!process.env.MAILS_PRUEBA, niveles: NIVELES, recarga: db.RECARGA }));
+  so.on('config', (d, cb) => ack(cb)({ online: ONLINE, publicos: db.PUBLICOS, google: GOOGLE_ID || null, contacto: CONTACTO, mails: mailsConfigurados() || !!process.env.MAILS_PRUEBA, niveles: NIVELES, recarga: db.RECARGA }));
   so.on('saldo', async (d, cb) => { cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta.' });
     const sal = await db.saldo(user.id); cb({ ...sal, rating: user.rating ?? 1000, manos: user.manos || 0 }); });
   so.on('recargar', async (d, cb) => { cb = ack(cb); const { user } = await ident(d); if (!user) return cb({ error: 'Entrá a tu cuenta.' });
@@ -1463,9 +1474,9 @@ io.on('connection', so => {
     if (!salas[c] && aliasSala[c] && salas[aliasSala[c]]) { so.emit('mudar', { sala: aliasSala[c] }); return; }
     if (!salas[c]) { so.emit('noSala', { sala: c }); return; }
     if (so.data.sala && so.data.sala !== c && salas[so.data.sala]) salas[so.data.sala].salir(so);
-    const gid = salas[c].info.cfg.grupoId, g = gid ? await db.grupoPor('id', gid).catch(() => null) : null;
+    const gid = salas[c].info.cfg.grupoId, g = gid ? await db.grupoPor('id', gid, true).catch(() => null) : null;
     let miembro = !!(g && user && await db.rolEn(gid, user.id).catch(() => null)), nuevo = false;
-    if (g && user && !miembro && d.g && codigo(d.g) === g.codigo) { try { await db.unirseGrupo(gid, user.id); miembro = nuevo = true; } catch (e) { /* sigue como mirón */ } } // el link de la mesa trae la invitación al grupo
+    if (g && user && !miembro && d.g && codigo(d.g) === g.codigo && (db.PUBLICOS || !g.oficial)) { try { await db.unirseGrupo(gid, user.id); miembro = nuevo = true; } catch (e) { /* sigue como mirón */ } } // el link de la mesa trae la invitación al grupo
     if (!salas[c]) { so.emit('noSala', { sala: c }); return; }
     salas[c].entrar(so, tok, user, { miembro, nuevo, gCod: miembro ? g.codigo : null, gPub: !!(g && g.publico) });
   });
@@ -1497,4 +1508,5 @@ io.on('connection', so => {
   catch (e) { console.error('No se pudieron recuperar las mesas', e.message); }
   console.log(ADMINS.length ? `Admin: ${ADMINS.join(', ')}` : 'Admin: ninguno (falta ADMIN_USUARIO en Render)');
   server.listen(PORT, () => console.log(`Mesas abiertas en el puerto ${PORT}`));
+  setTimeout(avisoMensual, Number(process.env.MENSUAL_MS) ? 1000 : 60000); setInterval(avisoMensual, 6 * 60 * 60 * 1000);
 })();

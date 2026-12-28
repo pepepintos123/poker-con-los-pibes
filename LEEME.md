@@ -40,6 +40,8 @@ Sin `DATABASE_URL` la página funciona igual, pero las cuentas se borran cada ve
 ## Grupos, mesas abiertas y aprender
 - **Grupos:** cada uno crea su grupo, invita con un link (`?g=CODIGO`) y define cuánto vale una ficha
   (pesos, birras, lo que quieran). Las mesas del grupo son solo para sus miembros y tienen su propio ranking.
+- **Grupos públicos, apagados:** los de la página (Principiantes, Torneos…) y los que cualquiera podía encontrar se prenden con `GRUPOS_PUBLICOS=1` en Render. Apagados no se borra nada: todos los grupos son privados.
+- **Mail mensual:** la página se manda un mail por mes al contacto, para que la clave de Brevo no se venza por falta de uso.
 - **Mesas abiertas (Online), apagadas:** se prenden con `ONLINE=1` en Render. Se juega con cualquiera, con fichas de juego que no valen nada y no se compran.
   Cada cuenta arranca con 10.000; si te quedan menos de 2.000, recargás gratis hasta 10.000 una vez cada 12 horas.
   El rating sube o baja según las ciegas grandes ganadas o perdidas en cada mano.
