@@ -1051,13 +1051,18 @@ const URL_PUBLICA = (process.env.URL_PUBLICA || 'https://pokerhood.onrender.com'
 const mailOk = m => typeof m === 'string' && m.length <= 120 && /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(m);
 const MAIL_FROM = process.env.MAIL_FROM || MAIL_PAGINA; // tiene que estar verificado en Brevo como remitente
 const mailsConfigurados = () => !!process.env.BREVO_API_KEY;
+// si Brevo rechaza un mail, se guarda por qué (en una palabra) para decirlo en pantalla en vez de prometer algo que no va a llegar
+let falloMail = null; // {cod, t}
+const motivoBrevo = (st, txt) => /activat|suspend|disabled/i.test(txt) ? 'ACTIVAR' : /\bip\b/i.test(txt) ? 'IP' : st === 401 ? 'CLAVE' : /sender/i.test(txt) ? 'REMITENTE' : st === 403 ? 'PERMISO' : st === 402 || st === 429 ? 'TOPE' : 'OTRO-' + st;
 async function mandarMail(para, asunto, html, texto) {
-  if (!mailsConfigurados()) { console.log(`[mail sin configurar] para ${para}: ${asunto}\n${texto}`); return false; }
-  const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST',
-    headers: { 'api-key': process.env.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({ sender: { name: 'Pokerhood', email: MAIL_FROM }, to: [{ email: para }], subject: asunto, htmlContent: html, textContent: texto }) });
-  if (!r.ok) { console.error('brevo', r.status, (await r.text()).slice(0, 300)); return false; }
-  return true;
+  if (!mailsConfigurados()) { console.log(`[mail sin configurar] para ${para}: ${asunto}\n${texto}`); return true; }
+  const r = await fetch(process.env.BREVO_URL || 'https://api.brevo.com/v3/smtp/email', { method: 'POST', signal: AbortSignal.timeout(15000),
+    headers: { 'api-key': process.env.BREVO_API_KEY.trim(), 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({ sender: { name: 'Pokerhood', email: MAIL_FROM }, to: [{ email: para }], subject: asunto, htmlContent: html, textContent: texto }) })
+    .catch(e => ({ ok: false, status: 0, text: async () => e.message }));
+  const cuerpo = await r.text().catch(() => '');
+  if (!r.ok) { falloMail = { cod: motivoBrevo(r.status, cuerpo), t: Date.now() }; console.error('brevo', r.status, falloMail.cod, cuerpo.slice(0, 300)); return false; }
+  falloMail = null; console.log('brevo: mail aceptado'); return true;
 }
 const pidioReset = {}; // mail -> última vez que pidió el link (frena el spam)
 const intentos = {}; // usuario -> {n, hasta}: frena a quien prueba PINs al azar
@@ -1138,6 +1143,7 @@ io.on('connection', so => {
     cb = ack(cb); const email = limpio(d && d.email, 120).toLowerCase();
     if (!mailOk(email)) return cb({ error: 'Poné el mail con el que creaste la cuenta.' });
     if (!mailsConfigurados() && process.env.DATABASE_URL && !process.env.MAILS_PRUEBA) return cb({ error: CONTACTO ? 'Por ahora no podemos mandarte el mail. Escribinos y te ayudamos a entrar.' : 'Todavía no está activado el envío de mails. Pedile a quien administra la página que te resetee la contraseña.' });
+    const noSale = () => ({ error: `No pudimos mandar el mail. Escribinos y te ayudamos a entrar. (Código: ${falloMail.cod})` });
     const ahora = Date.now(); if (pidioReset[email] > ahora - 2 * 60 * 1000) return cb({ ok: true });
     pidioReset[email] = ahora;
     try {
@@ -1151,6 +1157,8 @@ io.on('connection', so => {
             <p style="color:#666;font-size:14px">El link sirve una sola vez y vence en 1 hora. Si no lo pediste vos, ignorá este mail: tu contraseña no cambia.</p></div>`,
           `Hola ${u.nombre}. Para elegir una contraseña nueva para @${u.usuario} en Pokerhood entrá acá (sirve una vez, vence en 1 hora):\n${link}\nSi no lo pediste vos, ignorá este mail.`);
       }
+      // mientras los mails no salgan se le dice lo mismo a cualquiera, tenga cuenta o no
+      if (falloMail && Date.now() - falloMail.t < 10 * 60 * 1000) { delete pidioReset[email]; return cb(noSale()); }
       cb({ ok: true });
     } catch (e) { console.error('olvide', e.message); cb({ error: 'No se pudo mandar el mail. Probá de nuevo en un rato.' }); }
   });
