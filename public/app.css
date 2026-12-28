@@ -955,3 +955,5 @@ body.creandoG #cuentaBox,body.creandoG #buscarBox,body.creandoG #inicio .top{dis
 /* mesa llena */
 @media (max-width:699px){.muchos .board:not(.corr){gap:3px}.muchos .board:not(.corr) .card,.muchos .board:not(.corr) .slot{width:34px;height:49px}.muchos .board:not(.corr) .card b{font-size:18px}.muchos .seat .hc.show .card{width:29px;height:41px}}
 @media (min-width:1100px) and (max-height:760px){.muchos .seat{transform:translate(-50%,-50%)}.muchos .seat.abajo{transform:translate(-50%,-26%)}}
+/* la pantalla que entra se desliza sin ensanchar la página */
+html{overflow-x:clip}

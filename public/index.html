@@ -179,6 +179,9 @@ function ordenReparto(s){
 const dealTotal=s=>{const o=ordenReparto(s);return o._n?(2*o._n-1)*DEAL_GAP+DEAL_DUR:0};
 function animAttr(start,dur,cls,extra=''){const el=nowMs()-start;if(el>=dur)return extra?` style="${extra}"`:'';return ` data-a="${cls}" style="--d:${Math.round(-el)}ms;${extra}"`}
 
+// contacto: si es un mail se muestra escrito (en la compu muchos no tienen programa de correo y el link no abre nada)
+const mailContacto=()=>/^mailto:/.test(CONFIG.contacto||'')?esc(CONFIG.contacto.slice(7)):'';
+const linkContacto=()=>mailContacto()?`href="mailto:${mailContacto()}?subject=Ayuda%20con%20Pokerhood" title="${mailContacto()}"`:`href="${esc(CONFIG.contacto)}" target="_blank" rel="noopener"`;
 const CONFIG={google:null,niveles:[],recarga:{hasta:10000,menosDe:2000}};
 let grupos=null,grupoAbierto=null,creandoGrupo=false,gNuevo={nombre:'',eqF:5000,eqV:5000,unidad:'pesos',publico:false},busq={q:'',res:null,t:0},invit=null,saldoInfo=null,lobby=null,rankOn=null,autoSentar=false,confirmG='';
 const qIni=new URLSearchParams(location.search);
@@ -251,7 +254,8 @@ const mov={
     if(primera){p.dataset.lista=1;p.offsetWidth;p.style.transition=''}
   }
 };
-addEventListener('resize',()=>{const p=$('.navPill');if(p){p.style.transition='none';mov.pastilla();p.offsetWidth;p.style.transition=''}});
+const rePill=()=>{const p=$('.navPill');if(p){p.style.transition='none';mov.pastilla();p.offsetWidth;p.style.transition=''}};
+addEventListener('resize',rePill);if(window.ResizeObserver){let w=0;new ResizeObserver(([x])=>{const n=Math.round(x.contentRect.width);if(w&&n!==w)rePill();w=n}).observe($('#nav>div'))}
 // error nuevo en un formulario: temblor corto para que se vea que algo falló
 new MutationObserver(ms=>{if(mov.quieto())return;const vistos=new Set();ms.forEach(m=>{const e=(m.target.nodeType===1?m.target:m.target.parentElement);const err=e&&e.closest&&e.closest('.err');
   if(err&&!vistos.has(err)&&err.textContent.trim()){vistos.add(err);err.animate([{transform:'translateX(0)'},{transform:'translateX(-5px)'},{transform:'translateX(4px)'},{transform:'translateX(-2px)'},{transform:'none'}],{duration:300,easing:'ease-out'})}})})
@@ -639,7 +643,7 @@ function renderCuenta(){
     SOBRE='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m4.5 7.5 7.5 6 7.5-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
     PERSONA='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 19.5a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   const campo=(id,icono,label,attrs,pin)=>`<div class="cmp"><label class="fl${pin?' conOjo':''}">${icono}<input id="${id}" ${attrs} placeholder=" "><span>${label}</span></label>${pin?OJO:''}<p class="errC" id="e_${id}" hidden></p></div>`;
-  const ayudaTxt=CONFIG.contacto?`<a href="${esc(CONFIG.contacto)}" target="_blank" rel="noopener">Escribinos</a>`:'';
+  const ayudaTxt=CONFIG.contacto?`<a ${linkContacto()}>Escribinos</a>`:'';
   b.innerHTML=`<div class="portal">
     <header class="pTop"><span class="logo"><img class="marca" src="/marca-fila.svg" height="30" alt="Pokerhood" style="height:30px;width:auto"></span>
       <div class="pTopBtns"><button type="button" class="pTopBtn${modo==='entrar'?' on':''}" data-tab="entrar">Entrar</button><button type="button" class="pTopBtn${cr?' on':''}" data-tab="crear">Crear cuenta</button></div></header>
@@ -732,7 +736,7 @@ const _renderPerfil=renderPerfil;
 renderPerfil=function(){_renderPerfil();const p=perfilAbierto,v=$('#perfilView');if(!p||p.cargando||p.error||!p.propio)return;
   v.insertAdjacentHTML('beforeend',`<section class="box" style="margin-top:18px;padding:4px 14px">
     <a class="gcard" href="aprender.html" style="text-decoration:none;color:inherit">${ic('aprender',36)}<span style="flex:1"><b>Aprender a jugar</b><span class="note">Lo básico, en 5 minutos</span></span>${CHEV}</a>
-    ${CONFIG.contacto?`<a class="gcard" href="${esc(CONFIG.contacto)}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">${ic('invitar',36)}<span style="flex:1"><b>¿Algo no anda? Escribinos</b><span class="note">Te contestamos por ahí</span></span>${CHEV}</a>`:''}
+    ${CONFIG.contacto?`<a class="gcard" ${linkContacto()} style="text-decoration:none;color:inherit">${ic('invitar',36)}<span style="flex:1"><b>¿Algo no anda? Escribinos</b><span class="note" style="overflow-wrap:anywhere">${mailContacto()||'Te contestamos por ahí'}</span></span>${CHEV}</a>`:''}
     <a class="gcard" href="terminos.html" style="text-decoration:none;color:inherit">${ic('privado',36)}<span style="flex:1"><b>Términos y privacidad</b><span class="note">Qué guardamos y para qué</span></span>${CHEV}</a></section>
     <button class="b-ghost" id="bLogout" style="width:100%;margin:14px 0 4px;color:var(--neg)">Cerrar sesión</button>
     <button class="linkBtn" id="bBorrarCta" style="align-self:center;margin:0 auto;padding:0">Borrar mi cuenta</button>`);

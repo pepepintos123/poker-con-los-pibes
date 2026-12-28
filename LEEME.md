@@ -33,7 +33,7 @@ la página guarda todo en una base Postgres gratis de Neon.
 En Render → tu servicio → Environment, agregá:
 - `DATABASE_URL`: la "connection string" que te da Neon (empieza con `postgresql://`).
 - `ADMIN_USUARIO`: tu usuario de la página (por ejemplo `nacho`). Ese usuario puede resetear PINs.
-- `CONTACTO`: a dónde te escribe la gente si algo no anda. Un mail (`hola@algo.com`) o un link de WhatsApp (`https://wa.me/549...`). Si está vacío, no se muestra.
+- `CONTACTO`: a dónde te escribe la gente si algo no anda. Si no la cargás, se usa `pokerhood.contacto@proton.me`. Puede ser otro mail o un link (`https://...`).
 
 Sin `DATABASE_URL` la página funciona igual, pero las cuentas se borran cada vez que el servidor se duerme.
 
@@ -71,11 +71,8 @@ La dirección `.onrender.com` no se puede cambiar. Para pasar a otra:
 Render gratis bloquea el envío de mails por SMTP, así que la página manda los mails por la API web de **Brevo** (gratis hasta 300 por día).
 
 1. Creá una cuenta gratis en brevo.com.
-2. En *Senders, domains & dedicated IPs → Senders*, agregá y verificá el mail que va a aparecer como remitente (por ejemplo tu Gmail).
+2. En *Senders, domains & dedicated IPs → Senders*, agregá y verificá el mail que va a aparecer como remitente (`pokerhood.contacto@proton.me`).
 3. En *SMTP & API → API keys*, creá una clave.
-4. En Render → el servicio pokerhood → *Environment*, agregá:
-   - `BREVO_API_KEY` = la clave de Brevo
-   - `MAIL_FROM` = el mail que verificaste en el paso 2
-   - `URL_PUBLICA` = `https://pokerhood.onrender.com`
+4. En Render → el servicio pokerhood → *Environment*, agregá `BREVO_API_KEY` con esa clave.
 
-Sin esas variables, "¿Te olvidaste la contraseña?" avisa que el envío de mails todavía no está activado.
+`MAIL_FROM` y `URL_PUBLICA` solo hacen falta si cambian el remitente o la dirección de la página. Sin `BREVO_API_KEY`, "¿Te olvidaste la contraseña?" avisa que el envío de mails todavía no está activado.

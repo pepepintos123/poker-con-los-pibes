@@ -127,8 +127,10 @@ const NIVELES = [ // se elige solo por el valor de la ciega
   { id: 'grandes', sb: 100, bb: 200 }, { id: 'n250', sb: 250, bb: 500 }, { id: 'altas', sb: 500, bb: 1000 }, { id: 'n1000', sb: 1000, bb: 2000 },
 ].map(n => ({ ...n, nombre: `${n.sb.toLocaleString('es-AR')}/${n.bb.toLocaleString('es-AR')}` }));
 const GOOGLE_ID = process.env.GOOGLE_CLIENT_ID || '';
-// a dónde escribe la gente si necesita ayuda: un mail o un link de WhatsApp (https://wa.me/549...). Vacío = no se muestra
-const CONTACTO = (() => { const c = String(process.env.CONTACTO || '').trim(); return /^https:\/\/\S+$/.test(c) ? c : /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(c) ? 'mailto:' + c : ''; })();
+// el mail de la página: contacto y remitente, salvo que en Render digan otra cosa
+const MAIL_PAGINA = 'pokerhood.contacto@proton.me';
+// a dónde escribe la gente si necesita ayuda: un mail o un link (https://...). CONTACTO vacío en Render = no se muestra
+const CONTACTO = (() => { const c = String(process.env.CONTACTO ?? MAIL_PAGINA).trim(); return /^https:\/\/\S+$/.test(c) ? c : /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(c) ? 'mailto:' + c : ''; })();
 // tu usuario: puede resetear PINs (se ignoran mayúsculas y espacios; se pueden poner varios separados por coma)
 const ADMINS = String(process.env.ADMIN_USUARIO || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1047,12 +1049,13 @@ const pubCuenta = u => u && { usuario: u.usuario, nombre: u.nombre, admin: esAdm
 /* mails (recuperar contraseña): Brevo por su API web, porque Render gratis bloquea SMTP */
 const URL_PUBLICA = (process.env.URL_PUBLICA || 'https://pokerhood.onrender.com').replace(/\/$/, '');
 const mailOk = m => typeof m === 'string' && m.length <= 120 && /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(m);
-const mailsConfigurados = () => !!(process.env.BREVO_API_KEY && process.env.MAIL_FROM);
+const MAIL_FROM = process.env.MAIL_FROM || MAIL_PAGINA; // tiene que estar verificado en Brevo como remitente
+const mailsConfigurados = () => !!process.env.BREVO_API_KEY;
 async function mandarMail(para, asunto, html, texto) {
   if (!mailsConfigurados()) { console.log(`[mail sin configurar] para ${para}: ${asunto}\n${texto}`); return false; }
   const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST',
     headers: { 'api-key': process.env.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({ sender: { name: 'Pokerhood', email: process.env.MAIL_FROM }, to: [{ email: para }], subject: asunto, htmlContent: html, textContent: texto }) });
+    body: JSON.stringify({ sender: { name: 'Pokerhood', email: MAIL_FROM }, to: [{ email: para }], subject: asunto, htmlContent: html, textContent: texto }) });
   if (!r.ok) { console.error('brevo', r.status, (await r.text()).slice(0, 300)); return false; }
   return true;
 }
